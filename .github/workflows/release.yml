@@ -1,0 +1,203 @@
+# ==============================================================================
+# 工作流：ateng-solid-admin-web-vben 自动化发版流水线 (GitHub Release)
+# 说明：构建 apps/web-solid 静态产物 dist 并归档 Release 附件与校验和
+# ==============================================================================
+
+name: Frontend Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '发布版本号 (必须以 v 开头，符合 SemVer 规范，如 v1.0.0)'
+        required: true
+        type: string
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  gate-test:
+    name: 发版前置质量门禁 (Node 22 / pnpm)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: 检出源码
+        uses: actions/checkout@v4
+
+      - name: 校验生态隔离与依赖锁定（禁止 @atengk/* 与本地路径依赖）
+        run: |
+          if grep -rnE '@atengk/' package.json pnpm-workspace.yaml pnpm-lock.yaml apps packages 2>/dev/null; then
+            echo "::error::发版前禁止存在 @atengk/* 依赖！"
+            exit 1
+          fi
+          while IFS= read -r -d '' manifest; do
+            if grep -Eq 'file:\.yalc/|file:\.\./|link:|yalc:|file:.*\.tgz' "$manifest"; then
+              echo "::error file=$manifest::发版前禁止残留 yalc / link / file:../ / .tgz 本地路径依赖！"
+              exit 1
+            fi
+          done < <(find . -maxdepth 4 \( -name 'package.json' -o -name 'pnpm-lock.yaml' \) -not -path '*/node_modules/*' -print0)
+
+      - name: 安装 pnpm (按 packageManager 自动匹配)
+        uses: pnpm/action-setup@v4
+
+      - name: 设置 Node.js 22 环境
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: 执行质量门禁与测试
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run typecheck
+          pnpm run lint
+          pnpm run test
+          pnpm run build
+
+  build-artifacts:
+    name: 编译前端静态产物与校验和
+    runs-on: ubuntu-latest
+    needs: [gate-test]
+    timeout-minutes: 25
+    outputs:
+      tag_name: ${{ steps.meta.outputs.tag_name }}
+      raw_version: ${{ steps.meta.outputs.raw_version }}
+      is_prerelease: ${{ steps.meta.outputs.is_prerelease }}
+    steps:
+      - name: 检出源码
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 解析与校验发版版本号
+        id: meta
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            CURRENT_REF="${{ github.ref_name }}"
+            DEFAULT_BRANCH="${{ github.event.repository.default_branch }}"
+            DEFAULT_BRANCH="${DEFAULT_BRANCH:-main}"
+            if [ "$CURRENT_REF" != "$DEFAULT_BRANCH" ]; then
+              echo "::error::禁止在非默认主干分支 [$CURRENT_REF] 发版！"
+              exit 1
+            fi
+            TAG_NAME="${{ inputs.version }}"
+            if [[ "$TAG_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]]; then TAG_NAME="v$TAG_NAME"; fi
+            if ! echo "$TAG_NAME" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$'; then
+              echo "::error::版本号 [$TAG_NAME] 不符合 SemVer 规范！"
+              exit 1
+            fi
+            if git ls-remote --tags origin "refs/tags/$TAG_NAME" | grep -q "$TAG_NAME"; then
+              echo "::error::远程仓库已存在标签 [$TAG_NAME]！"
+              exit 1
+            fi
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git tag -a "$TAG_NAME" -m "Release $TAG_NAME"
+            git push origin "$TAG_NAME"
+          else
+            TAG_NAME="${{ github.ref_name }}"
+            if ! echo "$TAG_NAME" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$'; then
+              echo "::error::标签 [$TAG_NAME] 不符合 SemVer 规范！"
+              exit 1
+            fi
+            DEFAULT_BRANCH="${{ github.event.repository.default_branch }}"
+            DEFAULT_BRANCH="${DEFAULT_BRANCH:-main}"
+            git fetch origin "$DEFAULT_BRANCH"
+            TAG_COMMIT=$(git rev-parse HEAD)
+            if ! git merge-base --is-ancestor "$TAG_COMMIT" "origin/$DEFAULT_BRANCH"; then
+              echo "::error::标签 [$TAG_NAME] 未合入主干分支 [$DEFAULT_BRANCH]！"
+              exit 1
+            fi
+          fi
+
+          RAW_VERSION="${TAG_NAME#v}"
+          echo "tag_name=$TAG_NAME" >> "$GITHUB_OUTPUT"
+          echo "raw_version=$RAW_VERSION" >> "$GITHUB_OUTPUT"
+          if [[ "$TAG_NAME" =~ - ]]; then
+            echo "is_prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "is_prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 安装 pnpm (按 packageManager 自动匹配)
+        uses: pnpm/action-setup@v4
+
+      - name: 设置 Node.js 22 环境
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: 打包 apps/web-solid dist 并生成 SHA-256
+        run: |
+          mkdir -p release-assets
+          pnpm install --frozen-lockfile
+          pnpm run build
+          if [ -d apps/web-solid/dist ]; then
+            tar -czf "release-assets/ateng-solid-admin-web-vben-${{ steps.meta.outputs.tag_name }}.tar.gz" -C apps/web-solid/dist .
+          fi
+          cd release-assets
+          for file in *; do
+            if [ -f "$file" ] && [ "$file" != "checksums.txt" ]; then
+              sha256sum "$file"
+            fi
+          done > checksums.txt || true
+
+      - name: 归档制品附件
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-dist
+          path: release-assets/*
+          if-no-files-found: ignore
+          retention-days: 1
+
+  publish-release:
+    name: 发布 GitHub Release
+    runs-on: ubuntu-latest
+    needs: [build-artifacts]
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: 检出源码 (全量历史)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 下载构建制品
+        uses: actions/download-artifact@v4
+        with:
+          name: release-dist
+          path: release-assets
+        continue-on-error: true
+
+      - name: 生成发布日志 (git-cliff)
+        uses: orhun/git-cliff-action@v4
+        id: git-cliff
+        with:
+          config: ${{ hashFiles('.cliff.toml') != '' && '.cliff.toml' || '' }}
+          args: --tag ${{ needs.build-artifacts.outputs.tag_name }} --latest --strip header --github-repo ${{ github.repository }}
+        env:
+          OUTPUT: CHANGELOG_RELEASE.md
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 创建 GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.build-artifacts.outputs.tag_name }}
+          name: ${{ needs.build-artifacts.outputs.tag_name }}
+          body: ${{ steps.git-cliff.outputs.content }}
+          draft: false
+          prerelease: ${{ needs.build-artifacts.outputs.is_prerelease == 'true' }}
+          files: |
+            release-assets/*
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

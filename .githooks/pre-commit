@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# Git 预提交代码质量与依赖边界防呆钩子 (Pre-commit Hook)
+#
+# 1. 严禁在本仓引入 @atengk/* 自研底座包，保持纯 VBen 生态隔离；
+# 2. 在 main / release/* 分支禁止残留 yalc / file:../ / link: / .tgz 本地依赖；
+# 3. 存在依赖时执行 typecheck + lint 静态预检。
+#
+# @author Ateng
+# @since 2026-11-29
+# ==============================================================================
+
+set -eo pipefail
+
+STAGED_MANIFESTS=$(git diff --cached --name-only --diff-filter=ACM | grep -E '(^|/)(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml)$' || true)
+if [ -n "$STAGED_MANIFESTS" ]; then
+  while IFS= read -r manifest; do
+    [ -n "$manifest" ] || continue
+    if git show ":$manifest" | grep -Eq '@atengk/'; then
+      printf "\n[ERROR] 本仓为纯 VBen 生态平行管理端，严禁在 %s 中引入 @atengk/* 依赖！\n\n" "$manifest" >&2
+      exit 1
+    fi
+  done <<< "$STAGED_MANIFESTS"
+fi
+
+CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")
+if [ "$CURRENT_BRANCH" = "main" ] || [[ "$CURRENT_BRANCH" =~ ^release/ ]]; then
+  TRACKED_MANIFESTS=$(git ls-files 'package.json' 'pnpm-lock.yaml' 'pnpm-workspace.yaml' '*/package.json' '*/pnpm-lock.yaml' || true)
+  if [ -n "$TRACKED_MANIFESTS" ]; then
+    while IFS= read -r manifest; do
+      [ -n "$manifest" ] || continue
+      git cat-file -e ":$manifest" 2>/dev/null || continue
+      if git show ":$manifest" | grep -Eq 'file:\.yalc/|file:\.\./|link:|yalc:|file:.*\.tgz'; then
+        printf "\n[ERROR] 检测到 %s 分支暂存区 %s 包含未清理的本地路径依赖！\n\n" "$CURRENT_BRANCH" "$manifest" >&2
+        exit 1
+      fi
+    done <<< "$TRACKED_MANIFESTS"
+  fi
+fi
+
+if [ ! -f package.json ] || [ ! -d node_modules ]; then
+  echo "ℹ️ [pre-commit] 尚未初始化前端依赖，跳过静态预检。"
+  exit 0
+fi
+
+if ! command -v pnpm >/dev/null 2>&1; then
+  echo "⚠️ [pre-commit] 未检测到 pnpm，跳过本地预提交检查。"
+  exit 0
+fi
+
+pnpm run typecheck
+pnpm run lint

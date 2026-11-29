@@ -1,0 +1,27 @@
+# ateng-solid-admin-web-vben
+
+> `ateng-solid` 全端框架的 VBen 生态版 PC 企业级管理后台前端工程（Vue Vben Admin v5 + `antdv-next` + `VxeTable`），与自研管理端长期平等并存，零引入 `@atengk/*`，直接对齐后端 `/admin/**` 契约并透明兼容单体与微服务网关双态后端。
+
+## AI 编程助手必读约定 (Instructions for AI Agents)
+
+- **版本基线真源**：Node.js、pnpm、Vue、`antdv-next`、`vxe-table` 及内部 `@vben/*` 依赖版本号以根目录 [package.json](./package.json)、[pnpm-workspace.yaml](./pnpm-workspace.yaml) 与 [apps/web-solid/package.json](./apps/web-solid/package.json) 为准，严禁在此硬编码或擅自引入 `@atengk/*`、经典 `ant-design-vue`、OpenAPI 生成器及外部 Mock 库。
+- **核心架构红线**：
+  - 所有雪花主外键 ID 与 `tenantId` 在 TypeScript 中统一声明为 `string`，严禁使用 `number`；`sys_user.gender` 声明为 `'0' | '1' | '2'`；
+  - 本仓已依据根仓架构决策显式豁免 `ateng-ui` 试金石与 `yalc` 门禁，严禁向本仓引入 `@atengk/{core,vue,element-plus}`；
+  - 业务表单、列表、树表与弹窗优先复用 VBen 原生能力（`useVbenForm`、`useVbenVxeGrid`、`useVbenModal`/`Drawer`、`@vben/preferences`、`@vben/locales`），不重造第二套外壳；
+  - 认证头使用裸 `satoken-admin`（禁 `Bearer `），响应成功码为 `200`，关闭 `enableRefreshToken`，强制兼容 `*:*:*` 通配符与 `super_admin` 角色（绝不把 `'admin'` 当超管），遇 `100002` 自动回退平台租户 `'0'` 而不登出；
+  - 实例品牌（名称、主标、主色）静态归属当前实例，切租户绝不换标；状态与表单保持“内存真明文”，Vitest + `happy-dom` 坚持离线单测（仅在传输层拦截，零外部 Mock 库）。
+- **交付与 1:1 文档沉淀**：编码前核对 [VBen 与 antdv-next 实施守则](./docs/agents/vben-and-antdv-next.md) 与 [跨端通信与数据契约](./docs/agents/contracts.md)；完成功能并通过 `pnpm typecheck && pnpm lint && pnpm test && pnpm build` 四合一门禁后，按 [文档 1:1 保真与模块规范](./docs/agents/documentation-specification.md) 逆向更新 [README.md](./README.md)、Specs、[CONTEXT.md](./CONTEXT.md) 与本索引。
+
+## 核心规范与架构文档
+
+- [前端项目门面 README.md](./README.md): 技术栈基线、上游基线说明、目录结构与本地自检入口
+- [前端工程规范 AGENTS.md](./AGENTS.md): 纯 VBen 依赖边界、`/admin/**` 适配硬约束、本地联调与按需触发导航
+- [前端领域词汇表 CONTEXT.md](./CONTEXT.md): 认证、多租户观察态、权限路由、双向图标与实例品牌术语表
+- [前端架构决策看板](./docs/adr/README.md): 子仓内部重大实现决策记录
+- [VBen 与 antdv-next 实施守则](./docs/agents/vben-and-antdv-next.md): 精简 Monorepo 边界、偏好单源、VBen 原生表单/表格及双向图标兼容准则
+- [跨端通信与数据契约](./docs/agents/contracts.md): 响应解包、分页 `current`/`size`/`records`/`total`、Blob 双态嗅探与 Fesod 导入协议
+- [编码规范、架构拆解与注释准则](./docs/agents/coding-standards.md): 复用提取阶梯、复杂模块拆解线、查找表与文档/逻辑注释规范
+- [底层零补丁与跨仓联调门禁 SOP](./docs/agents/foundation-first-gate.md): 根仓同步规约（注：本仓按 `ADR-0010` 显式豁免 `ateng-ui` 试金石门禁）
+- [文档 1:1 保真与模块规范](./docs/agents/documentation-specification.md): 应用五维文档结构与 10 项自检清单
+- [前端规格索引](./docs/specs/README.md): 本仓实施规格与契约映射入口

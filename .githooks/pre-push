@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# Git 推送前主干依赖边界守门钩子 (Pre-push Hook)
+#
+# 1. 全分支禁止向仓库推送包含 @atengk/* 的依赖声明；
+# 2. main / release/* / v* 标签禁止残留本地路径或 yalc 依赖。
+#
+# @author Ateng
+# @since 2026-11-29
+# ==============================================================================
+
+set -eo pipefail
+
+ZERO_SHA="0000000000000000000000000000000000000000"
+
+check_commit_manifests() {
+  local commit_sha="$1"
+  local target_ref="$2"
+  local check_local_paths="$3"
+  local manifests
+  manifests=$(git ls-tree -r --name-only "$commit_sha" | grep -E '(^|/)(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml)$' || true)
+  [ -n "$manifests" ] || return 0
+
+  while IFS= read -r manifest; do
+    [ -n "$manifest" ] || continue
+    if git show "$commit_sha:$manifest" | grep -Eq '@atengk/'; then
+      printf "\n[ERROR] 禁止向 %s 推送包含 @atengk/* 底座依赖的提交 (%s -> %s)！\n\n" "$target_ref" "$commit_sha" "$manifest" >&2
+      exit 1
+    fi
+    if [ "$check_local_paths" = "true" ] && git show "$commit_sha:$manifest" | grep -Eq 'file:\.yalc/|file:\.\./|link:|yalc:|file:.*\.tgz'; then
+      printf "\n[ERROR] 禁止向 %s 推送残留本地路径依赖的提交 (%s -> %s)！\n\n" "$target_ref" "$commit_sha" "$manifest" >&2
+      exit 1
+    fi
+  done <<< "$manifests"
+}
+
+while IFS=' ' read -r _local_ref local_sha remote_ref _remote_sha; do
+  [ -n "${local_sha:-}" ] || continue
+  [ "$local_sha" = "$ZERO_SHA" ] && continue
+
+  case "${remote_ref:-}" in
+    refs/heads/main|refs/heads/release/*|refs/tags/*)
+      check_commit_manifests "$local_sha" "$remote_ref" "true"
+      ;;
+    *)
+      check_commit_manifests "$local_sha" "$remote_ref" "false"
+      ;;
+  esac
+done
+
+exit 0

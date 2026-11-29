@@ -1,0 +1,38 @@
+ateng-solid-admin-web-vben
+Copyright 2026 Ateng (atengk)
+
+Licensed under the Apache License, Version 2.0 (the "License").
+See the LICENSE file in the root directory for full license text.
+
+================================================================================
+Third-Party Notice & Upstream Attribution
+================================================================================
+
+This repository includes and adapts packages and application scaffolding
+originating from Vue Vben Admin (https://github.com/vbenjs/vue-vben-admin),
+snapshot baseline commit a15f3bcbb5846dd9cc96b2ab5b00d75a7fe1392a (2026-11-29),
+licensed under the MIT License:
+
+--------------------------------------------------------------------------------
+MIT License
+
+Copyright (c) 2024-present, Vben
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+--------------------------------------------------------------------------------
