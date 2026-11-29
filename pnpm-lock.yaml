@@ -711,6 +711,9 @@ importers:
 
   apps/web-solid:
     dependencies:
+      '@iconify/json':
+        specifier: 'catalog:'
+        version: 2.2.546
       '@vben-core/typings':
         specifier: workspace:*
         version: link:../../packages/@core/base/typings

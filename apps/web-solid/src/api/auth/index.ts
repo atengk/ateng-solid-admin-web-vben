@@ -100,16 +100,18 @@ export async function getPersonalProfileApi(): Promise<PersonalProfileVO> {
 }
 
 /**
- * 更新本人基本资料。
+ * 更新本人基本资料（由个人中心页内联展示错误，抑制全局重复弹窗）。
  */
 export async function updatePersonalProfileApi(
   data: UpdateProfileRequest,
 ): Promise<void> {
-  await requestClient.put<unknown>('/admin/auth/profile', data);
+  await requestClient.put<unknown>('/admin/auth/profile', data, {
+    silentError: true,
+  } as AdminRequestConfig);
 }
 
 /**
- * 上传并替换本人头像文件（仅限图片格式且 <= 2MB）。
+ * 上传并替换本人头像文件（仅限图片格式且 <= 2MB，由头像区独立接管内联错误）。
  */
 export async function uploadProfileAvatarApi(
   file: File,
@@ -123,17 +125,20 @@ export async function uploadProfileAvatarApi(
       headers: {
         'Content-Type': 'multipart/form-data',
       },
-    },
+      silentError: true,
+    } as AdminRequestConfig,
   );
 }
 
 /**
- * 自助修改当前用户登录密码（成功后服务端注销全端会话）。
+ * 自助修改当前用户登录密码（成功后服务端注销全端会话，错误由改密表单内联接管）。
  */
 export async function updatePasswordApi(
   data: UpdatePasswordRequest,
 ): Promise<void> {
-  await requestClient.put<unknown>('/admin/auth/password', data);
+  await requestClient.put<unknown>('/admin/auth/password', data, {
+    silentError: true,
+  } as AdminRequestConfig);
 }
 
 /**

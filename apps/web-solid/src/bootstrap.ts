@@ -12,15 +12,23 @@ import { message } from 'antdv-next';
 
 import { isServerErrorCode, registerRequestHandlers } from '#/api';
 import { $t, setupI18n } from '#/locales';
-import { registerAuthNavigation, useAuthStore, useTenantStore } from '#/store';
+import { reloadAccessRoutes } from '#/router/access';
+import {
+  registerAuthNavigation,
+  registerTenantRouteController,
+  useAuthStore,
+  useTenantStore,
+} from '#/store';
+import { registerSolidIcons } from '#/utils';
 
 import { initComponentAdapter } from './adapter/component';
 import { initSetupVbenForm } from './adapter/form';
 import App from './app.vue';
-import { resetRoutes, router } from './router';
+import { resetDynamicRoutes, resetRoutes, router } from './router';
 
 async function bootstrap(namespace: string) {
-  // 1. 初始化组件适配器与 VBen 表单底座
+  // 1. 注册离线图标集、初始化组件适配器与 VBen 表单底座
+  registerSolidIcons();
   await initComponentAdapter();
   await initSetupVbenForm();
 
@@ -40,8 +48,12 @@ async function bootstrap(namespace: string) {
 
   app.use(router);
 
-  // 2. 注入导航控制并挂载 /admin 请求客户端 4 段运行时处理器
+  // 2. 注入导航控制、跨租户路由重置器并挂载 /admin 请求客户端 4 段运行时处理器
   registerAuthNavigation(router, resetRoutes);
+  registerTenantRouteController({
+    reloadAccessRoutes,
+    resetDynamicRoutes,
+  });
   const accessStore = useAccessStore();
   const authStore = useAuthStore();
   const tenantStore = useTenantStore();
@@ -65,11 +77,8 @@ async function bootstrap(namespace: string) {
       if (tenantStore.isGuardInitializing) {
         return;
       }
-      tenantStore.recoverToDefaultTenant();
       message.warning(msg);
-      if (router.currentRoute.value.path !== preferences.app.defaultHomePath) {
-        await router.replace(preferences.app.defaultHomePath);
-      }
+      await tenantStore.handleHttpInvalidTenantSwitch(router);
     },
     onUnauthorized: async (_reason, msg) => {
       message.warning(msg);

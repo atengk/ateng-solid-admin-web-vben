@@ -1,4 +1,4 @@
-import type { RouteMeta } from 'vue-router';
+import type { RouteMeta, Router } from 'vue-router';
 
 import type {
   ComponentRecordType,
@@ -11,15 +11,20 @@ import type { RouteMenuVO } from '#/api';
 
 import { generateAccessible } from '@vben/access';
 import { preferences } from '@vben/preferences';
+import { useAccessStore, useUserStore } from '@vben/stores';
 
 import { getAuthRoutesApi } from '#/api';
 import { BasicLayout, IFrameView } from '#/layouts';
 import { $t } from '#/locales';
+import { accessRoutes } from '#/router/routes';
 import { useAuthStore } from '#/store';
+import { resolveVbenMenuIcon } from '#/utils';
+
+import { resetDynamicRoutes } from './reset';
 
 /**
  * `/admin/auth/routes` 动态菜单路由适配器，实现 `RouteMenuVO[] -> Vben` 路由转换、
- * 零菜单判定及未落地组件向 `coming-soon` 的安全回退。
+ * 双向菜单图标解析、目录重定向自愈、零菜单判定及旧动态路由重建能力。
  *
  * @author Ateng
  * @since 2026-11-29
@@ -59,35 +64,93 @@ function resolvePageComponent(
     return trimmed;
   }
   const normalizedWithVue = normalizeComponentPath(trimmed);
-  if (!knownPageKeys.has(normalizedWithVue)) {
-    return COMING_SOON_COMPONENT;
+  if (knownPageKeys.has(normalizedWithVue)) {
+    return normalizedWithVue.slice(0, -4);
   }
-  return normalizedWithVue.slice(0, -4);
+  if (!normalizedWithVue.endsWith('/index.vue')) {
+    const indexFallback = `${normalizedWithVue.slice(0, -4)}/index.vue`;
+    if (knownPageKeys.has(indexFallback)) {
+      return indexFallback.slice(0, -4);
+    }
+  }
+  return COMING_SOON_COMPONENT;
+}
+
+function joinRoutePaths(parentPath: string, childPath: string): string {
+  const normalizedChild = childPath.trim();
+  if (!normalizedChild) {
+    return parentPath || '/';
+  }
+  if (normalizedChild.startsWith('/')) {
+    return normalizedChild;
+  }
+  const base = parentPath.replace(/\/+$/, '');
+  return base ? `${base}/${normalizedChild}` : `/${normalizedChild}`;
 }
 
 function resolveFirstAccessiblePath(
   routes: RouteRecordStringComponent[],
+  parentPath = '',
 ): string | undefined {
   for (const route of routes) {
-    if (!route.meta?.hideInMenu && route.path.startsWith('/')) {
-      return route.path;
-    }
-    const firstChild = route.children?.[0];
-    if (firstChild && !firstChild.meta?.hideInMenu) {
-      if (firstChild.path.startsWith('/')) {
-        return firstChild.path;
+    const fullPath = joinRoutePaths(parentPath, route.path);
+    if (route.children && route.children.length > 0) {
+      const nestedPath = resolveFirstAccessiblePath(route.children, fullPath);
+      if (nestedPath) {
+        return nestedPath;
       }
-      const base = route.path.replace(/\/$/, '');
-      return `${base}/${firstChild.path}`;
+    } else if (!route.meta?.hideInMenu && fullPath.startsWith('/')) {
+      return fullPath;
+    }
+  }
+  for (const route of routes) {
+    const fullPath = joinRoutePaths(parentPath, route.path);
+    if (route.children && route.children.length > 0) {
+      const nested = resolveFirstAccessiblePath(route.children, fullPath);
+      if (nested) {
+        return nested;
+      }
+    } else if (fullPath.startsWith('/')) {
+      return fullPath;
     }
   }
   return undefined;
+}
+
+/**
+ * 递归提取转换后动态路由树中的所有站内可达绝对路径集合。
+ *
+ * @param routes 动态路由树
+ * @param parentPath 父级绝对路径前缀
+ * @returns 可达路由路径集合
+ */
+export function collectAccessibleRoutePaths(
+  routes: RouteRecordStringComponent[],
+  parentPath = '',
+): Set<string> {
+  const paths = new Set<string>();
+  for (const route of routes) {
+    const fullPath = joinRoutePaths(parentPath, route.path);
+    if (fullPath.startsWith('/')) {
+      paths.add(fullPath);
+    }
+    if (route.children && route.children.length > 0) {
+      for (const childPath of collectAccessibleRoutePaths(
+        route.children,
+        fullPath,
+      )) {
+        paths.add(childPath);
+      }
+    }
+  }
+  return paths;
 }
 
 function convertNodeList(
   menus: RouteMenuVO[],
   knownPageKeys: Set<string>,
   depth: number,
+  parentPath = '',
 ): RouteRecordStringComponent[] {
   const sortedMenus = [...menus]
     .filter((item) => item.menuType !== 'F')
@@ -96,20 +159,12 @@ function convertNodeList(
   const converted: RouteRecordStringComponent[] = [];
 
   for (const menu of sortedMenus) {
-    const children = convertNodeList(
-      menu.children ?? [],
-      knownPageKeys,
-      depth + 1,
-    );
-
+    const rawPath = (menu.path ?? '').trim();
+    const isHttpUrl = HTTP_URL_PATTERN.test(rawPath);
     const isExternalHttp =
-      Boolean(menu.isExternal) && HTTP_URL_PATTERN.test(menu.path);
+      isHttpUrl && (Boolean(menu.isExternal) || menu.menuType === 'C');
 
-    if (menu.menuType === 'M' && !isExternalHttp && children.length === 0) {
-      continue;
-    }
-
-    let routePath = menu.path;
+    let routePath = rawPath;
     if (isExternalHttp) {
       routePath =
         menu.component === 'IFrameView'
@@ -119,10 +174,22 @@ function convertNodeList(
       routePath = `/${routePath}`;
     }
 
+    const currentFullPath = joinRoutePaths(parentPath, routePath);
+    const children = convertNodeList(
+      menu.children ?? [],
+      knownPageKeys,
+      depth + 1,
+      currentFullPath,
+    );
+
+    if (menu.menuType === 'M' && !isExternalHttp && children.length === 0) {
+      continue;
+    }
+
     let component: string;
     const meta: RouteMeta = {
       hideInMenu: menu.visible === 1,
-      icon: menu.icon || undefined,
+      icon: resolveVbenMenuIcon(menu.icon),
       keepAlive: Boolean(menu.keepAlive),
       order: menu.sort ?? undefined,
       title: menu.title,
@@ -133,27 +200,33 @@ function convertNodeList(
     } else if (isExternalHttp) {
       if (menu.component === 'IFrameView') {
         component = 'IFrameView';
-        meta.iframeSrc = menu.path;
+        meta.iframeSrc = rawPath;
       } else {
         component = COMING_SOON_COMPONENT;
-        meta.link = menu.path;
+        meta.link = rawPath;
         meta.openInNewWindow = true;
       }
     } else {
       component = resolvePageComponent(menu.component, knownPageKeys);
     }
 
-    const firstChildRedirect =
-      menu.menuType === 'M'
-        ? (menu.redirect ?? resolveFirstAccessiblePath(children))
-        : (menu.redirect ?? undefined);
+    let resolvedRedirect = menu.redirect?.trim() || undefined;
+    if (menu.menuType === 'M') {
+      const childPaths = collectAccessibleRoutePaths(children, currentFullPath);
+      if (!resolvedRedirect || !childPaths.has(resolvedRedirect)) {
+        resolvedRedirect = resolveFirstAccessiblePath(
+          children,
+          currentFullPath,
+        );
+      }
+    }
 
     const routeNode: RouteRecordStringComponent = {
       component,
       meta,
       name: menu.name?.trim() || `SolidMenu_${menu.id}`,
       path: routePath,
-      ...(firstChildRedirect ? { redirect: firstChildRedirect } : {}),
+      ...(resolvedRedirect ? { redirect: resolvedRedirect } : {}),
       ...(children.length > 0 ? { children } : {}),
     };
 
@@ -183,7 +256,7 @@ export function hasAccessibleBusinessMenus(menus: RouteMenuVO[]): boolean {
 
 /**
  * 将 `/admin/auth/routes` 返回的菜单树转换为 VBen `RouteRecordStringComponent[]`；
- * 自动过滤按钮节点 `'F'`，并将前端尚未落地的页面组件映射为 `coming-soon` 占位视图。
+ * 自动过滤按钮节点 `'F'`、解析双向图标，并将未落地页面组件映射为 `coming-soon` 占位视图。
  */
 export function convertRouteMenusToVbenRoutes(
   menus: RouteMenuVO[],
@@ -194,10 +267,12 @@ export function convertRouteMenusToVbenRoutes(
 }
 
 /**
- * 从 `/admin/auth/routes` 拉取动态菜单并装配受保护工作区路由；
+ * 从 `/admin/auth/routes` 拉取（或直接消费预拉取）动态菜单并装配受保护工作区路由；
  * 若账号无任何可访问业务菜单，则标记 `hasAccessibleMenus = false` 并返回空菜单。
  */
-export async function generateAccess(options: GenerateMenuAndRoutesOptions) {
+export async function generateAccess(
+  options: GenerateMenuAndRoutesOptions & { preloadedMenus?: RouteMenuVO[] },
+) {
   const authStore = useAuthStore();
   const pageMap: ComponentRecordType = import.meta.glob('../views/**/*.vue');
   const layoutMap: ComponentRecordType = {
@@ -205,7 +280,7 @@ export async function generateAccess(options: GenerateMenuAndRoutesOptions) {
     IFrameView,
   };
 
-  const rawMenus = await getAuthRoutesApi();
+  const rawMenus = options.preloadedMenus ?? (await getAuthRoutesApi());
   const accessible = hasAccessibleBusinessMenus(rawMenus);
   authStore.setHasAccessibleMenus(accessible);
 
@@ -218,7 +293,7 @@ export async function generateAccess(options: GenerateMenuAndRoutesOptions) {
 
   const convertedRoutes = convertRouteMenusToVbenRoutes(rawMenus, pageMap);
 
-  const result = await generateAccessible(preferences.app.accessMode, {
+  const result = await generateAccessible('backend', {
     ...options,
     fetchMenuListAsync: async () => convertedRoutes,
     forbiddenComponent,
@@ -238,4 +313,34 @@ export async function generateAccess(options: GenerateMenuAndRoutesOptions) {
     accessibleMenus: [dashboardMenu, ...result.accessibleMenus],
     accessibleRoutes: result.accessibleRoutes,
   };
+}
+
+/**
+ * 卸载旧动态路由并依据最新角色与动态菜单（可传预拉取结果）原子构建菜单和路由，同步更新 `useAccessStore`。
+ *
+ * @param routerInstance 应用路由实例
+ * @param preloadedMenus 可选预拉取菜单树（跨租户切换双请求并发结算后传入）
+ * @returns 最新可访问菜单与路由列表
+ */
+export async function reloadAccessRoutes(
+  routerInstance: Router,
+  preloadedMenus?: RouteMenuVO[],
+) {
+  const accessStore = useAccessStore();
+  const userStore = useUserStore();
+
+  resetDynamicRoutes(routerInstance);
+
+  const accessResult = await generateAccess({
+    preloadedMenus,
+    roles: userStore.userRoles ?? [],
+    router: routerInstance,
+    routes: accessRoutes,
+  });
+
+  accessStore.setAccessMenus(accessResult.accessibleMenus);
+  accessStore.setAccessRoutes(accessResult.accessibleRoutes);
+  accessStore.setIsAccessChecked(true);
+
+  return accessResult;
 }

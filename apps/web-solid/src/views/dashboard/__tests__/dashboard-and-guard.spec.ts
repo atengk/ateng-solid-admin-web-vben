@@ -28,6 +28,7 @@ import DashboardView from '../index.vue';
 const apiMocks = vi.hoisted(() => ({
   getAuthInfoApi: vi.fn<() => Promise<AdminProfileVO>>(),
   getAuthRoutesApi: vi.fn<() => Promise<RouteMenuVO[]>>(),
+  getTenantOptionsApi: vi.fn().mockResolvedValue([]),
   logoutApi: vi.fn<() => Promise<void>>(),
 }));
 
@@ -37,6 +38,7 @@ vi.mock('#/api', async () => {
     ...actual,
     getAuthInfoApi: apiMocks.getAuthInfoApi,
     getAuthRoutesApi: apiMocks.getAuthRoutesApi,
+    getTenantOptionsApi: apiMocks.getTenantOptionsApi,
     logoutApi: apiMocks.logoutApi,
   };
 });

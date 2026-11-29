@@ -42,6 +42,7 @@ const coreRoutes: RouteRecordRaw[] = [
         meta: {
           hideInMenu: true,
           icon: 'lucide:user',
+          keepAlive: true,
           title: $t('page.auth.profile'),
         },
         name: 'Profile',

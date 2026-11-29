@@ -437,7 +437,13 @@ const headerSlots = computed(() => {
 
     <!-- 主体内容 -->
     <template #content>
-      <LayoutContent />
+      <div v-if="$slots['content-before']" class="flex h-full min-h-0 flex-col">
+        <slot name="content-before"></slot>
+        <div class="min-h-0 flex-1">
+          <LayoutContent />
+        </div>
+      </div>
+      <LayoutContent v-else />
     </template>
 
     <template v-if="preferences.transition.loading" #content-overlay>

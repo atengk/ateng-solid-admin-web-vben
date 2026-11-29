@@ -8,17 +8,21 @@ import { LOGIN_PATH } from '@vben/constants';
 import { preferences } from '@vben/preferences';
 import { useAccessStore, useTabbarStore, useUserStore } from '@vben/stores';
 
-import { defineStore } from 'pinia';
+import { defineStore, storeToRefs } from 'pinia';
 
 import {
   DEFAULT_TENANT_ID,
-  getAuthInfoApi,
   loginApi,
   logoutApi,
   resetSessionExpiredCooldown,
 } from '#/api';
 import { buildLoginRedirectQuery } from '#/router/redirect';
+import { clearDictCache } from '#/utils';
 
+import {
+  TENANT_ENABLED_STORAGE_KEY,
+  useAuthSessionStore,
+} from './auth-session';
 import { useTenantStore } from './tenant';
 
 /**
@@ -30,7 +34,7 @@ import { useTenantStore } from './tenant';
 
 export const PASSWORD_REMINDER_DISMISS_PREFIX =
   'solid-vben-pwd-reminder-dismissed:';
-export const TENANT_ENABLED_STORAGE_KEY = 'solid-vben-tenant-enabled';
+export { TENANT_ENABLED_STORAGE_KEY };
 
 let registeredRouter: null | Router = null;
 let routeResetter: (() => void) | null = null;
@@ -66,48 +70,23 @@ function clearPasswordReminderDismissals(): void {
   }
 }
 
-function readStoredTenantEnabledState(): { known: boolean; value: boolean } {
-  if (typeof localStorage === 'undefined') {
-    return { known: false, value: false };
-  }
-  try {
-    const raw = localStorage.getItem(TENANT_ENABLED_STORAGE_KEY);
-    if (raw === 'true' || raw === 'false') {
-      return { known: true, value: raw === 'true' };
-    }
-    return { known: false, value: false };
-  } catch {
-    return { known: false, value: false };
-  }
-}
-
-function writeStoredTenantEnabled(enabled: boolean): void {
-  if (typeof localStorage === 'undefined') {
-    return;
-  }
-  try {
-    localStorage.setItem(TENANT_ENABLED_STORAGE_KEY, String(enabled));
-  } catch {
-    // 存储空间受限或无权限时静默忽略
-  }
-}
-
 export const useAuthStore = defineStore('auth', () => {
   const accessStore = useAccessStore();
   const userStore = useUserStore();
   const tabbarStore = useTabbarStore();
+  const sessionStore = useAuthSessionStore();
 
-  const storedTenantState = readStoredTenantEnabledState();
-  const profile = ref<AdminProfileVO | null>(null);
-  const tenantEnabled = ref<boolean>(storedTenantState.value);
-  const tenantEnabledKnown = ref<boolean>(storedTenantState.known);
+  const {
+    hasAccessibleMenus,
+    isAuthenticated,
+    isInitialized,
+    profile,
+    tenantEnabled,
+    tenantEnabledKnown,
+  } = storeToRefs(sessionStore);
+
   const loginLoading = ref<boolean>(false);
-  const isInitialized = ref<boolean>(false);
-  const hasAccessibleMenus = ref<boolean>(true);
 
-  const isAuthenticated = computed<boolean>(() =>
-    Boolean(accessStore.accessToken),
-  );
   const passwordNeedsChange = computed<boolean>(() =>
     Boolean(profile.value?.passwordNeedsChange),
   );
@@ -115,19 +94,11 @@ export const useAuthStore = defineStore('auth', () => {
   const permissions = computed<string[]>(() => accessStore.accessCodes);
 
   function setTenantEnabled(enabled: boolean): void {
-    tenantEnabled.value = enabled;
-    tenantEnabledKnown.value = true;
-    writeStoredTenantEnabled(enabled);
+    sessionStore.setTenantEnabled(enabled);
   }
 
   function setHasAccessibleMenus(accessible: boolean): void {
-    hasAccessibleMenus.value = accessible;
-  }
-
-  function inferTenantEnabledFromId(tenantId?: null | string): void {
-    if (tenantId && tenantId !== DEFAULT_TENANT_ID && !tenantEnabled.value) {
-      setTenantEnabled(true);
-    }
+    sessionStore.setHasAccessibleMenus(accessible);
   }
 
   /**
@@ -143,16 +114,16 @@ export const useAuthStore = defineStore('auth', () => {
     accessStore.setLoginExpired(false);
 
     userStore.setUserInfo(null);
-    profile.value = null;
-    isInitialized.value = false;
-    hasAccessibleMenus.value = true;
+    sessionStore.resetSessionState();
 
     clearPasswordReminderDismissals();
+    clearDictCache();
     useTenantStore().resetLocalTenant();
 
     tabbarStore.tabs = tabbarStore.tabs.filter((tab) =>
       Boolean(tab.meta?.affixTab),
     );
+    tabbarStore.cachedRoutes.clear();
     void tabbarStore.updateCacheTabs();
     routeResetter?.();
   }
@@ -161,35 +132,9 @@ export const useAuthStore = defineStore('auth', () => {
    * 从 `/admin/auth/info` 拉取最新身份摘要、角色与细粒度权限并校准多租户上下文。
    */
   async function fetchUserInfo(): Promise<AdminProfileVO> {
-    const info = await getAuthInfoApi();
-    const roleList = info.roles ?? [];
-    const permissionList = info.permissions ?? [];
-
-    if (typeof info.tenantEnabled === 'boolean') {
-      setTenantEnabled(info.tenantEnabled);
-    } else {
-      inferTenantEnabledFromId(info.tenantId);
-    }
-
-    profile.value = {
-      ...info,
-      permissions: permissionList,
-      roles: roleList,
-    };
-
-    accessStore.setAccessCodes(permissionList);
-    userStore.setUserInfo({
-      avatar: info.avatar ?? '',
-      homePath: preferences.app.defaultHomePath,
-      realName: info.nickname || info.username,
-      roles: roleList,
-      userId: info.userId,
-      username: info.username,
-    });
-
-    useTenantStore().initForUser(profile.value);
-    isInitialized.value = true;
-    return profile.value;
+    const syncedProfile = await sessionStore.refreshProfile();
+    useTenantStore().initForUser(syncedProfile);
+    return syncedProfile;
   }
 
   /**
@@ -204,7 +149,7 @@ export const useAuthStore = defineStore('auth', () => {
       resetSessionExpiredCooldown();
 
       const effectiveTenantId = session.tenantId?.trim() || DEFAULT_TENANT_ID;
-      inferTenantEnabledFromId(effectiveTenantId);
+      sessionStore.inferTenantEnabledFromId(effectiveTenantId);
       useTenantStore().recordLoginTenant(effectiveTenantId, session.tenantName);
 
       clearPasswordReminderDismissals();
@@ -261,6 +206,16 @@ export const useAuthStore = defineStore('auth', () => {
     });
   }
 
+  /**
+   * 局部刷新个人中心已变更的昵称与头像摘要，同步驱动顶栏用户区与页签展示更新。
+   */
+  function updateUserSummary(patch: {
+    avatar?: null | string;
+    nickname?: string;
+  }): void {
+    sessionStore.updateUserSummary(patch);
+  }
+
   function $reset(): void {
     clearLocalSession();
     loginLoading.value = false;
@@ -284,5 +239,6 @@ export const useAuthStore = defineStore('auth', () => {
     setTenantEnabled,
     tenantEnabled,
     tenantEnabledKnown,
+    updateUserSummary,
   };
 });

@@ -134,6 +134,10 @@ function setupAccessGuard(router: Router) {
       accessStore.setAccessRoutes(accessResult.accessibleRoutes);
       accessStore.setIsAccessChecked(true);
 
+      if (tenantStore.isSuperAdminTenantSwitchAllowed) {
+        void tenantStore.loadTenantOptions().catch(() => undefined);
+      }
+
       if (!authStore.hasAccessibleMenus) {
         return to.path === FORBIDDEN_PATH
           ? true

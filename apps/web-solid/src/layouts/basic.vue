@@ -7,12 +7,14 @@ import { BasicLayout, LockScreen, UserDropdown } from '@vben/layouts';
 import { preferences, usePreferences } from '@vben/preferences';
 import { useUserStore } from '@vben/stores';
 
+import { TenantObserveBanner, TenantSwitcher } from '#/components';
 import { $t } from '#/locales';
-import { useAuthStore } from '#/store';
+import { useAuthStore, useTenantStore } from '#/store';
 
 const router = useRouter();
 const userStore = useUserStore();
 const authStore = useAuthStore();
+const tenantStore = useTenantStore();
 const { destroyWatermark, updateWatermark } = useWatermark();
 const { isDark } = usePreferences();
 
@@ -81,6 +83,12 @@ watch(
     @clear-preferences-and-logout="handleLogout"
     @logout="handleLogout"
   >
+    <template #header-right-1>
+      <TenantSwitcher />
+    </template>
+    <template v-if="tenantStore.isObservingTenant" #content-before>
+      <TenantObserveBanner />
+    </template>
     <template #user-dropdown>
       <UserDropdown
         :avatar
