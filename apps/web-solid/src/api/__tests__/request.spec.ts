@@ -340,4 +340,62 @@ describe('/admin request client & 4-stage interceptors', () => {
       '网关或后端服务连接异常，请稍后重试',
     );
   });
+
+  it('serializes Spring MVC sorts/array query params and formats batch path ids safely', async () => {
+    const serialized = requestModule.serializeAdminQueryParams({
+      current: 1,
+      ignoredNull: null,
+      ignoredUndefined: undefined,
+      names: ['commonStatus', 'configType'],
+      postCode: 'CTO',
+      size: 20,
+      sorts: [
+        { direction: 'ASC', property: 'sort' },
+        { direction: 'DESC', property: 'createTime' },
+      ],
+    });
+    const parsed = new URLSearchParams(serialized);
+    expect(parsed.get('current')).toBe('1');
+    expect(parsed.get('size')).toBe('20');
+    expect(parsed.get('postCode')).toBe('CTO');
+    expect(parsed.has('ignoredNull')).toBe(false);
+    expect(parsed.has('ignoredUndefined')).toBe(false);
+    expect(parsed.getAll('names')).toEqual(['commonStatus', 'configType']);
+    expect(parsed.get('sorts[0].property')).toBe('sort');
+    expect(parsed.get('sorts[0].direction')).toBe('ASC');
+    expect(parsed.get('sorts[1].property')).toBe('createTime');
+    expect(parsed.get('sorts[1].direction')).toBe('DESC');
+
+    expect(requestModule.formatBatchPathIds(' 101 , 102 , ')).toBe('101,102');
+    expect(requestModule.formatBatchPathIds([' 201 ', '', 'a/b'])).toBe(
+      '201,a%2Fb',
+    );
+
+    let capturedConfig: Record<string, any> | undefined;
+    const adapter: AxiosAdapter = async (config) => {
+      capturedConfig = config;
+      return createJsonResponse(
+        200,
+        { code: 200, data: { records: [], total: 0 }, msg: 'ok' },
+        undefined,
+        config,
+      );
+    };
+    const client = requestModule.createAdminRequestClient('', { adapter });
+    await client.get('/admin/system/post/page', {
+      params: {
+        current: 2,
+        size: 10,
+        sorts: [{ direction: 'ASC', property: 'sort' }],
+      },
+    });
+    expect(typeof capturedConfig?.paramsSerializer?.serialize).toBe('function');
+    const urlQuery = capturedConfig?.paramsSerializer.serialize(
+      capturedConfig?.params,
+    );
+    expect(new URLSearchParams(urlQuery).get('sorts[0].property')).toBe('sort');
+    expect(client.instance.getUri(capturedConfig as any)).toBe(
+      '/admin/system/post/page?current=2&size=10&sorts%5B0%5D.direction=ASC&sorts%5B0%5D.property=sort',
+    );
+  });
 });

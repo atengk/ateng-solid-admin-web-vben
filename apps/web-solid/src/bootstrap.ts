@@ -23,14 +23,16 @@ import { registerSolidIcons } from '#/utils';
 
 import { initComponentAdapter } from './adapter/component';
 import { initSetupVbenForm } from './adapter/form';
+import { initVbenVxeTable } from './adapter/vxe-table';
 import App from './app.vue';
 import { resetDynamicRoutes, resetRoutes, router } from './router';
 
 async function bootstrap(namespace: string) {
-  // 1. 注册离线图标集、初始化组件适配器与 VBen 表单底座
+  // 1. 注册离线图标集、初始化组件适配器与 VBen 表单/表格底座
   registerSolidIcons();
   await initComponentAdapter();
   await initSetupVbenForm();
+  initVbenVxeTable();
 
   const app = createApp(App);
 

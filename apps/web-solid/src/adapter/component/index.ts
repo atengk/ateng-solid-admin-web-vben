@@ -43,6 +43,13 @@ import type { Sortable } from '@vben/hooks';
 import type { TipTapProps } from '@vben/plugins/tiptap';
 import type { Recordable } from '@vben/types';
 
+import type {
+  DictRadioGroupProps,
+  DictSelectProps,
+  EnumSelectProps,
+  MenuIconPickerProps,
+} from '#/components';
+
 import {
   computed,
   defineAsyncComponent,
@@ -73,6 +80,12 @@ import { isEmpty } from '@vben/utils';
 import { message, Modal, notification } from 'antdv-next';
 
 import { upload_file } from '#/api';
+import {
+  DictRadioGroup,
+  DictSelect,
+  EnumSelect,
+  MenuIconPicker,
+} from '#/components';
 
 import { createThemeAwareButton } from './theme-aware-button';
 type AdapterUploadProps = UploadProps & {
@@ -627,12 +640,16 @@ export type ComponentType =
   | 'CollapsibleParams'
   | 'DatePicker'
   | 'DefaultButton'
+  | 'DictRadioGroup'
+  | 'DictSelect'
   | 'Divider'
+  | 'EnumSelect'
   | 'IconPicker'
   | 'Input'
   | 'InputNumber'
   | 'InputPassword'
   | 'Mentions'
+  | 'MenuIconPicker'
   | 'PrimaryButton'
   | 'Radio'
   | 'RadioGroup'
@@ -662,12 +679,16 @@ export interface ComponentPropsMap {
   CollapsibleParams: CollapsibleParamsProps;
   DatePicker: DatePickerProps;
   DefaultButton: ButtonProps;
+  DictRadioGroup: DictRadioGroupProps;
+  DictSelect: DictSelectProps;
   Divider: DividerProps;
+  EnumSelect: EnumSelectProps;
   IconPicker: IconPickerProps;
   Input: InputProps;
   InputNumber: InputNumberProps;
   InputPassword: InputProps;
   Mentions: MentionsProps;
+  MenuIconPicker: MenuIconPickerProps;
   PrimaryButton: ButtonProps;
   Radio: RadioProps;
   RadioGroup: RadioGroupProps;
@@ -717,7 +738,10 @@ async function initComponentAdapter() {
     DatePicker,
     // 自定义默认按钮
     DefaultButton: createThemeAwareButton(Button, 'default'),
+    DictRadioGroup,
+    DictSelect: withDefaultPlaceholder(DictSelect, 'select'),
     Divider,
+    EnumSelect: withDefaultPlaceholder(EnumSelect, 'select'),
     IconPicker: withDefaultPlaceholder(IconPicker, 'select', {
       iconSlot: 'addonAfter',
       inputComponent: Input,
@@ -727,6 +751,7 @@ async function initComponentAdapter() {
     InputNumber: withDefaultPlaceholder(InputNumber, 'input'),
     InputPassword: withDefaultPlaceholder(InputPassword, 'input'),
     Mentions: withDefaultPlaceholder(Mentions, 'input'),
+    MenuIconPicker: withDefaultPlaceholder(MenuIconPicker, 'select'),
     // 自定义主要按钮
     PrimaryButton: createThemeAwareButton(Button, 'primary'),
     Radio,

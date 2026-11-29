@@ -14,6 +14,7 @@ import {
   isServerErrorCode,
   resolveFriendlyServerErrorMessage,
 } from './error';
+import { formatBatchPathIds, serializeAdminQueryParams } from './query';
 import {
   AUTH_TOKEN_HEADER,
   BIZ_IDEMPOTENT_DUPLICATE,
@@ -116,6 +117,8 @@ export function resetRequestRuntimeState(): void {
   lastInvalidTenantAt = -TOAST_COALESCE_MS;
   lastServerErrorAt = -TOAST_COALESCE_MS;
 }
+
+export { formatBatchPathIds, serializeAdminQueryParams };
 
 function stringifyHeaderValue(val: unknown): string {
   if (typeof val === 'string') {
@@ -353,6 +356,8 @@ export function createAdminRequestClient(
   options?: RequestClientOptions,
 ): RequestClient {
   const client = new RequestClient({
+    paramsSerializer: (params: Record<string, unknown>) =>
+      serializeAdminQueryParams(params ?? {}),
     responseReturn: 'data',
     timeout: DEFAULT_API_TIMEOUT_MS,
     ...options,
