@@ -5,23 +5,41 @@ import { preferences } from '@vben/preferences';
 import { useAccessStore, useUserStore } from '@vben/stores';
 import { startProgress, stopProgress } from '@vben/utils';
 
-import { accessRoutes, coreRouteNames } from '#/router/routes';
-import { useAuthStore } from '#/store';
+import { isInvalidTenantSwitchError } from '#/api';
+import {
+  buildLoginRedirectQuery,
+  sanitizeRedirectTarget,
+} from '#/router/redirect';
+import { accessRoutes } from '#/router/routes';
+import { useAuthStore, useTenantStore } from '#/store';
 
 import { generateAccess } from './access';
 
-/**
- * 通用守卫配置
- * @param router
- */
+const FORBIDDEN_PATH = '/403';
+const LOGIN_ALIAS_PATH = '/login';
+
+function resolvePostInitPath(options: {
+  fromRedirectQuery: unknown;
+  homePath?: string;
+  toFullPath: string;
+  toPath: string;
+}): string {
+  const safeFromRedirect = sanitizeRedirectTarget(options.fromRedirectQuery);
+  if (safeFromRedirect && options.toPath === preferences.app.defaultHomePath) {
+    return safeFromRedirect;
+  }
+  if (options.toPath === LOGIN_PATH || options.toPath === LOGIN_ALIAS_PATH) {
+    return options.homePath || preferences.app.defaultHomePath;
+  }
+  return options.toFullPath;
+}
+
 function setupCommonGuard(router: Router) {
-  // 记录已经加载的页面
   const loadedPaths = new Set<string>();
 
   router.beforeEach((to) => {
     to.meta.loaded = loadedPaths.has(to.path);
 
-    // 页面加载进度条
     if (!to.meta.loaded && preferences.transition.progress) {
       void startProgress();
     }
@@ -29,104 +47,142 @@ function setupCommonGuard(router: Router) {
   });
 
   router.afterEach((to) => {
-    // 记录页面是否加载,如果已经加载，后续的页面切换动画等效果不在重复执行
-
     loadedPaths.add(to.path);
 
-    // 关闭页面加载进度条
     if (preferences.transition.progress) {
       void stopProgress();
     }
   });
 }
 
-/**
- * 权限访问守卫配置
- * @param router
- */
 function setupAccessGuard(router: Router) {
   router.beforeEach(async (to, from) => {
     const accessStore = useAccessStore();
     const userStore = useUserStore();
     const authStore = useAuthStore();
+    const tenantStore = useTenantStore();
 
-    // 基本路由，这些路由不需要进入权限拦截
-    if (coreRouteNames.includes(to.name)) {
-      if (to.path === LOGIN_PATH && accessStore.accessToken) {
-        return decodeURIComponent(
-          (to.query?.redirect as string) ||
-            userStore.userInfo?.homePath ||
-            preferences.app.defaultHomePath,
+    // 1. 仅放行显式声明 ignoreAccess 的匿名路由（严禁放行 coreRouteNames，防止工作台裸奔）
+    if (to.meta?.ignoreAccess) {
+      const isLoginTarget =
+        to.path === LOGIN_PATH || to.path === LOGIN_ALIAS_PATH;
+      if (isLoginTarget && accessStore.accessToken) {
+        if (authStore.isInitialized && !authStore.hasAccessibleMenus) {
+          return FORBIDDEN_PATH;
+        }
+        return (
+          sanitizeRedirectTarget(to.query?.redirect) ??
+          userStore.userInfo?.homePath ??
+          preferences.app.defaultHomePath
         );
       }
       return true;
     }
 
-    // accessToken 检查
+    // 2. 未持有会话令牌 ➔ 携带经过白名单校验的回跳地址重导向登录页
     if (!accessStore.accessToken) {
-      // 明确声明忽略权限访问权限，则可以访问
-      if (to.meta.ignoreAccess) {
-        return true;
-      }
-
-      // 没有访问权限，跳转登录页面
-      if (to.fullPath !== LOGIN_PATH) {
-        return {
-          path: LOGIN_PATH,
-          // 如不需要，直接删除 query
-          query:
-            to.fullPath === preferences.app.defaultHomePath
-              ? {}
-              : { redirect: encodeURIComponent(to.fullPath) },
-          // 携带当前跳转的页面，登录后重新跳转该页面
-          replace: true,
-        };
-      }
-      return to;
+      return {
+        path: LOGIN_PATH,
+        query: buildLoginRedirectQuery(
+          to.fullPath,
+          preferences.app.defaultHomePath,
+        ),
+        replace: true,
+      };
     }
 
-    // 是否已经生成过动态路由
+    // 3. 已完成初始化时，零菜单账号始终锁死在 /403（对 /403 本身直接放行杜绝死循环）
     if (accessStore.isAccessChecked) {
+      if (!authStore.hasAccessibleMenus) {
+        return to.path === FORBIDDEN_PATH
+          ? true
+          : { path: FORBIDDEN_PATH, replace: true };
+      }
       return true;
     }
 
-    // 生成路由表
-    // 当前登录用户拥有的角色标识列表
-    const userInfo = userStore.userInfo || (await authStore.fetchUserInfo());
-    const userRoles = userInfo.roles ?? [];
+    // 4. 首次会话初始化（拉取身份摘要 + 动态菜单），支持 `100002` 目标租户失效时单次安全回退重试
+    tenantStore.setGuardInitializationActive(true);
+    try {
+      const initializeAccess = async (forceRefreshUser: boolean) => {
+        if (
+          forceRefreshUser ||
+          !authStore.isInitialized ||
+          !userStore.userInfo
+        ) {
+          await authStore.fetchUserInfo();
+        }
+        return await generateAccess({
+          roles: userStore.userRoles ?? [],
+          router,
+          routes: accessRoutes,
+        });
+      };
 
-    // 生成菜单和路由
-    const { accessibleMenus, accessibleRoutes } = await generateAccess({
-      roles: userRoles,
-      router,
-      // 则会在菜单中显示，但是访问会被重定向到403
-      routes: accessRoutes,
-    });
+      let accessResult: Awaited<ReturnType<typeof generateAccess>>;
+      try {
+        accessResult = await initializeAccess(false);
+      } catch (error) {
+        if (!isInvalidTenantSwitchError(error)) {
+          throw error;
+        }
+        tenantStore.recoverToDefaultTenant();
+        accessResult = await initializeAccess(true);
+      }
 
-    // 保存菜单信息和路由信息
-    accessStore.setAccessMenus(accessibleMenus);
-    accessStore.setAccessRoutes(accessibleRoutes);
-    accessStore.setIsAccessChecked(true);
-    const redirectPath = (from.query.redirect ??
-      (to.path === preferences.app.defaultHomePath
-        ? userInfo.homePath || preferences.app.defaultHomePath
-        : to.fullPath)) as string;
+      accessStore.setAccessMenus(accessResult.accessibleMenus);
+      accessStore.setAccessRoutes(accessResult.accessibleRoutes);
+      accessStore.setIsAccessChecked(true);
 
-    return {
-      ...router.resolve(decodeURIComponent(redirectPath)),
-      replace: true,
-    };
+      if (!authStore.hasAccessibleMenus) {
+        return to.path === FORBIDDEN_PATH
+          ? true
+          : { path: FORBIDDEN_PATH, replace: true };
+      }
+
+      const targetFullPath = resolvePostInitPath({
+        fromRedirectQuery: from.query?.redirect,
+        homePath: userStore.userInfo?.homePath,
+        toFullPath: to.fullPath,
+        toPath: to.path,
+      });
+
+      return {
+        ...router.resolve(targetFullPath),
+        replace: true,
+      };
+    } catch {
+      accessStore.setIsAccessChecked(false);
+      if (!accessStore.accessToken) {
+        return {
+          path: LOGIN_PATH,
+          query: buildLoginRedirectQuery(
+            to.fullPath,
+            preferences.app.defaultHomePath,
+          ),
+          replace: true,
+        };
+      }
+      if (from.matched.length === 0) {
+        authStore.setHasAccessibleMenus(false);
+        return to.path === FORBIDDEN_PATH
+          ? true
+          : { path: FORBIDDEN_PATH, replace: true };
+      }
+      return false;
+    } finally {
+      tenantStore.setGuardInitializationActive(false);
+    }
   });
 }
 
 /**
- * 项目守卫配置
- * @param router
+ * 装配管理端通用进度条与身份认证/动态路由访问守卫。
+ *
+ * @param router 应用路由实例
  */
 function createRouterGuard(router: Router) {
-  /** 通用 */
   setupCommonGuard(router);
-  /** 权限访问 */
   setupAccessGuard(router);
 }
 

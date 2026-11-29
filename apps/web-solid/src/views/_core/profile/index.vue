@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 
 import { Profile } from '@vben/common-ui';
 import { useUserStore } from '@vben/stores';
@@ -9,9 +10,29 @@ import ProfileNotificationSetting from './notification-setting.vue';
 import ProfilePasswordSetting from './password-setting.vue';
 import ProfileSecuritySetting from './security-setting.vue';
 
+const VALID_TABS = new Set(['basic', 'notice', 'password', 'security']);
+
+const route = useRoute();
 const userStore = useUserStore();
 
-const tabsValue = ref<string>('basic');
+function resolveInitialTab(rawTab: unknown): string {
+  const candidate = Array.isArray(rawTab) ? rawTab[0] : rawTab;
+  return typeof candidate === 'string' && VALID_TABS.has(candidate)
+    ? candidate
+    : 'basic';
+}
+
+const tabsValue = ref<string>(resolveInitialTab(route.query?.tab));
+
+watch(
+  () => route.query?.tab,
+  (nextTab) => {
+    const resolved = resolveInitialTab(nextTab);
+    if (resolved !== tabsValue.value) {
+      tabsValue.value = resolved;
+    }
+  },
+);
 
 const tabs = ref([
   {

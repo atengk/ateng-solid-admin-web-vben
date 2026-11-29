@@ -1,9 +1,16 @@
+import { fileURLToPath, URL } from 'node:url';
+
 import Vue from '@vitejs/plugin-vue';
 import VueJsx from '@vitejs/plugin-vue-jsx';
 import { configDefaults, defineConfig } from 'vitest/config';
 
 export default defineConfig({
   plugins: [Vue(), VueJsx()],
+  resolve: {
+    alias: {
+      '#': fileURLToPath(new URL('apps/web-solid/src', import.meta.url)),
+    },
+  },
   test: {
     environment: 'happy-dom',
     environmentOptions: {
@@ -24,5 +31,10 @@ export default defineConfig({
       '**/{stylelint,eslint}.config.*',
       '**/{oxfmt,oxlint}.config.*',
     ],
+    server: {
+      deps: {
+        inline: [/antdv-next/, /@v-c\/picker/],
+      },
+    },
   },
 });

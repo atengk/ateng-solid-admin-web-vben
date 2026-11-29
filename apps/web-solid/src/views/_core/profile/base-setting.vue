@@ -3,11 +3,11 @@ import type { BasicOption } from '@vben/types';
 
 import type { VbenFormSchema } from '#/adapter/form';
 
-import { computed, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
 import { ProfileBaseSetting } from '@vben/common-ui';
 
-import { getUserInfoApi } from '#/api';
+import { getAuthInfoApi } from '#/api';
 
 const profileBaseSettingRef = ref();
 
@@ -55,9 +55,21 @@ const formSchema = computed((): VbenFormSchema[] => {
   ];
 });
 
+let isUnmounted = false;
+
+onBeforeUnmount(() => {
+  isUnmounted = true;
+});
+
 onMounted(async () => {
-  const data = await getUserInfoApi();
-  profileBaseSettingRef.value.getFormApi().setValues(data);
+  try {
+    const data = await getAuthInfoApi();
+    if (!isUnmounted) {
+      profileBaseSettingRef.value?.getFormApi()?.setValues(data);
+    }
+  } catch {
+    // 会话失效或网络异常由全局请求拦截器统一提示
+  }
 });
 </script>
 <template>

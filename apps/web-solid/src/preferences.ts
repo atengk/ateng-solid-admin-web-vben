@@ -12,6 +12,7 @@ export const overridesPreferences = defineOverridesPreferences({
     defaultHomePath: '/dashboard',
     enableRefreshToken: false,
     locale: 'zh-CN',
+    loginExpiredMode: 'page',
     name: import.meta.env.VITE_APP_TITLE,
   },
   copyright: {
@@ -30,5 +31,8 @@ export const overridesPreferences = defineOverridesPreferences({
   theme: {
     builtinType: 'default',
     colorPrimary: '#1d4ed8',
+  },
+  widget: {
+    languageToggle: false,
   },
 });

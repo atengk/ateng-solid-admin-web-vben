@@ -1,9 +1,69 @@
 <script lang="ts" setup>
-import { Fallback } from '@vben/common-ui';
+import { computed, ref } from 'vue';
+import { useRouter } from 'vue-router';
 
-defineOptions({ name: 'Fallback403Demo' });
+import { Fallback } from '@vben/common-ui';
+import { preferences } from '@vben/preferences';
+
+import { Button } from 'antdv-next';
+
+import { useAuthStore } from '#/store';
+
+/**
+ * 403 无权与零菜单安全隔离页：当账号无可访问业务菜单时隐藏“返回工作台”，
+ * 仅提供显式“退出登录”出口彻底打破重跳死循环。
+ *
+ * @author Ateng
+ * @since 2026-11-29
+ */
+
+defineOptions({ name: 'Fallback403Page' });
+
+const router = useRouter();
+const authStore = useAuthStore();
+const logoutLoading = ref(false);
+
+const hasAccessibleMenus = computed(() => authStore.hasAccessibleMenus);
+const descriptionText = computed(() =>
+  hasAccessibleMenus.value
+    ? '当前页面或资源暂无访问权限，请联系管理员授权后再试。'
+    : '当前账号暂未分配任何可访问菜单或权限，请联系管理员授权，或退出登录切换其他账号。',
+);
+
+function handleBackHome() {
+  void router.push(preferences.app.defaultHomePath);
+}
+
+async function handleLogout() {
+  logoutLoading.value = true;
+  try {
+    await authStore.logout({ remote: true, router });
+  } finally {
+    logoutLoading.value = false;
+  }
+}
 </script>
 
 <template>
-  <Fallback status="403" />
+  <Fallback :description="descriptionText" status="403" title="暂无访问权限">
+    <template #action>
+      <div class="flex flex-wrap items-center justify-center gap-3">
+        <Button
+          v-if="hasAccessibleMenus"
+          data-testid="forbidden-home-btn"
+          @click="handleBackHome"
+        >
+          返回工作台
+        </Button>
+        <Button
+          data-testid="forbidden-logout-btn"
+          :loading="logoutLoading"
+          type="primary"
+          @click="handleLogout"
+        >
+          退出登录
+        </Button>
+      </div>
+    </template>
+  </Fallback>
 </template>
