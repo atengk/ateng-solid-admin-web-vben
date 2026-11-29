@@ -81,7 +81,7 @@ jobs:
 
       - name: 禁止引入 @atengk/* 底座依赖
         run: |
-          if grep -rnE '@atengk/' package.json pnpm-workspace.yaml pnpm-lock.yaml apps packages 2>/dev/null; then
+          if grep -rnE '@atengk/' package.json pnpm-workspace.yaml pnpm-lock.yaml apps packages internal 2>/dev/null; then
             echo "::error::本仓为纯 VBen 生态平行管理端，严禁引入 @atengk/* 底座包！"
             exit 1
           fi
@@ -90,11 +90,18 @@ jobs:
         if: github.ref == 'refs/heads/main' || github.base_ref == 'main'
         run: |
           while IFS= read -r -d '' manifest; do
-            if grep -Eq 'file:\.yalc/|file:\.\./|link:|yalc:|file:.*\.tgz' "$manifest"; then
-              echo "::error file=$manifest::禁止在 main 分支残留 yalc / link / file:../ / .tgz 本地路径依赖！"
-              exit 1
+            if [[ "$(basename "$manifest")" == "pnpm-lock.yaml" ]]; then
+              if grep -Eq 'file:\.yalc/|file:\.\./|yalc:|([^A-Za-z0-9_-]|^)file:.*\.tgz' "$manifest"; then
+                echo "::error file=$manifest::禁止在 main 分支 lockfile 中残留 yalc / file:../ / .tgz 本地路径依赖！"
+                exit 1
+              fi
+            else
+              if grep -Eq 'file:\.yalc/|file:\.\./|link:|yalc:|([^A-Za-z0-9_-]|^)file:.*\.tgz' "$manifest"; then
+                echo "::error file=$manifest::禁止在 main 分支残留 yalc / link / file:../ / .tgz 本地路径依赖！"
+                exit 1
+              fi
             fi
-          done < <(find . -maxdepth 4 \( -name 'package.json' -o -name 'pnpm-lock.yaml' \) -not -path '*/node_modules/*' -print0)
+          done < <(find . \( -path '*/node_modules' -o -path '*/dist' -o -path '*/.git' \) -prune -o \( -name 'package.json' -o -name 'pnpm-lock.yaml' -o -name 'pnpm-workspace.yaml' \) -print0)
 
   quality-gate:
     name: 四合一质量门禁 (Node 22 / pnpm)
@@ -102,6 +109,8 @@ jobs:
     needs: [detect-changes]
     if: needs.detect-changes.outputs.code_changed != 'false'
     timeout-minutes: 25
+    env:
+      TZ: Asia/Shanghai
     steps:
       - name: 检出源码
         uses: actions/checkout@v4

@@ -27,9 +27,18 @@ check_commit_manifests() {
       printf "\n[ERROR] 禁止向 %s 推送包含 @atengk/* 底座依赖的提交 (%s -> %s)！\n\n" "$target_ref" "$commit_sha" "$manifest" >&2
       exit 1
     fi
-    if [ "$check_local_paths" = "true" ] && git show "$commit_sha:$manifest" | grep -Eq 'file:\.yalc/|file:\.\./|link:|yalc:|file:.*\.tgz'; then
-      printf "\n[ERROR] 禁止向 %s 推送残留本地路径依赖的提交 (%s -> %s)！\n\n" "$target_ref" "$commit_sha" "$manifest" >&2
-      exit 1
+    if [ "$check_local_paths" = "true" ]; then
+      if [[ "$(basename "$manifest")" == "pnpm-lock.yaml" ]]; then
+        if git show "$commit_sha:$manifest" | grep -Eq 'file:\.yalc/|file:\.\./|yalc:|([^A-Za-z0-9_-]|^)file:.*\.tgz'; then
+          printf "\n[ERROR] 禁止向 %s 推送残留本地路径依赖的提交 (%s -> %s)！\n\n" "$target_ref" "$commit_sha" "$manifest" >&2
+          exit 1
+        fi
+      else
+        if git show "$commit_sha:$manifest" | grep -Eq 'file:\.yalc/|file:\.\./|link:|yalc:|([^A-Za-z0-9_-]|^)file:.*\.tgz'; then
+          printf "\n[ERROR] 禁止向 %s 推送残留本地路径依赖的提交 (%s -> %s)！\n\n" "$target_ref" "$commit_sha" "$manifest" >&2
+          exit 1
+        fi
+      fi
     fi
   done <<< "$manifests"
 }

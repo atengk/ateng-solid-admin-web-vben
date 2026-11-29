@@ -23,16 +23,23 @@ if [ -n "$STAGED_MANIFESTS" ]; then
   done <<< "$STAGED_MANIFESTS"
 fi
 
-CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")
+CURRENT_BRANCH=$(git symbolic-ref --short HEAD 2>/dev/null || git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")
 if [ "$CURRENT_BRANCH" = "main" ] || [[ "$CURRENT_BRANCH" =~ ^release/ ]]; then
-  TRACKED_MANIFESTS=$(git ls-files 'package.json' 'pnpm-lock.yaml' 'pnpm-workspace.yaml' '*/package.json' '*/pnpm-lock.yaml' || true)
+  TRACKED_MANIFESTS=$(git ls-files | grep -E '(^|/)(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml)$' || true)
   if [ -n "$TRACKED_MANIFESTS" ]; then
     while IFS= read -r manifest; do
       [ -n "$manifest" ] || continue
       git cat-file -e ":$manifest" 2>/dev/null || continue
-      if git show ":$manifest" | grep -Eq 'file:\.yalc/|file:\.\./|link:|yalc:|file:.*\.tgz'; then
-        printf "\n[ERROR] 检测到 %s 分支暂存区 %s 包含未清理的本地路径依赖！\n\n" "$CURRENT_BRANCH" "$manifest" >&2
-        exit 1
+      if [[ "$(basename "$manifest")" == "pnpm-lock.yaml" ]]; then
+        if git show ":$manifest" | grep -Eq 'file:\.yalc/|file:\.\./|yalc:|([^A-Za-z0-9_-]|^)file:.*\.tgz'; then
+          printf "\n[ERROR] 检测到 %s 分支暂存区 %s 包含未清理的本地路径依赖！\n\n" "$CURRENT_BRANCH" "$manifest" >&2
+          exit 1
+        fi
+      else
+        if git show ":$manifest" | grep -Eq 'file:\.yalc/|file:\.\./|link:|yalc:|([^A-Za-z0-9_-]|^)file:.*\.tgz'; then
+          printf "\n[ERROR] 检测到 %s 分支暂存区 %s 包含未清理的本地路径依赖！\n\n" "$CURRENT_BRANCH" "$manifest" >&2
+          exit 1
+        fi
       fi
     done <<< "$TRACKED_MANIFESTS"
   fi
