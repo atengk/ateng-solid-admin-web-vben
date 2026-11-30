@@ -160,9 +160,13 @@ export async function getOnlineSessionPageApi(
 
 /**
  * 强退指定不透明会话句柄对应的在线会话。
+ *
+ * @param sessionId 服务端签密的不透明会话操作句柄
+ * @param config 可选管理端请求配置
  */
 export async function kickoutOnlineSessionApi(
   sessionId: string,
+  config?: AdminRequestConfig,
 ): Promise<void> {
   const trimmed = sessionId.trim();
   if (!trimmed) {
@@ -170,5 +174,6 @@ export async function kickoutOnlineSessionApi(
   }
   await requestClient.delete<unknown>(
     `/admin/auth/online/${encodeURIComponent(trimmed)}`,
+    config,
   );
 }

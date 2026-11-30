@@ -7,6 +7,7 @@ export * from './system/config';
 export * from './system/dept';
 export * from './system/dict';
 export * from './system/enum';
+export * from './system/log';
 export * from './system/menu';
 export * from './system/post';
 export * from './system/role';

@@ -4,7 +4,15 @@ import type { AntTagColor, DictOptionItem } from './dict';
 
 import type { SelectOption } from '#/api';
 
-import { computed, ref, shallowRef, toValue, watch } from 'vue';
+import {
+  computed,
+  getCurrentScope,
+  onScopeDispose,
+  ref,
+  shallowRef,
+  toValue,
+  watch,
+} from 'vue';
 
 import {
   findDictOption,
@@ -13,6 +21,7 @@ import {
   loadDictOptions,
   mapOptionItemToDictOption,
   normalizeDictOptionValue,
+  subscribeDictInvalidation,
 } from './dict';
 
 /**
@@ -51,7 +60,7 @@ export interface UseDictReturn {
 function createReactiveDictState(
   loader: (code: string) => Promise<DictOptionItem[]>,
   codeSource: MaybeRefOrGetter<string>,
-  options: UseDictOptions = {},
+  options: UseDictOptions & { subscribeInvalidation?: boolean } = {},
 ): UseDictReturn {
   const rawItems = shallowRef<DictOptionItem[]>([]);
   const loading = ref(false);
@@ -122,6 +131,16 @@ function createReactiveDictState(
   const getTagColor = (value: unknown): AntTagColor =>
     findDictOption(items.value, value)?.tagColor ?? 'processing';
 
+  if (options.subscribeInvalidation && getCurrentScope()) {
+    const unsubscribe = subscribeDictInvalidation((invalidatedCode) => {
+      const currentCode = toValue(codeSource).trim();
+      if (currentCode && currentCode === invalidatedCode) {
+        void refresh();
+      }
+    });
+    onScopeDispose(unsubscribe);
+  }
+
   return {
     findItem,
     getLabel,
@@ -144,7 +163,10 @@ export function useDict(
   code: MaybeRefOrGetter<string>,
   options?: UseDictOptions,
 ): UseDictReturn {
-  return createReactiveDictState(loadDictOptions, code, options);
+  return createReactiveDictState(loadDictOptions, code, {
+    ...options,
+    subscribeInvalidation: true,
+  });
 }
 
 /**
