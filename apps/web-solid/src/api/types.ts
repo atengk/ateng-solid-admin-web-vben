@@ -113,6 +113,24 @@ export function createPageResult<T>(
   };
 }
 
+/**
+ * 递归归一化树节点的 `children` 字段，保证无子节点时恒返回空数组 `[]`。
+ *
+ * @param nodes 原始树节点数组
+ * @returns 空安全的树节点数组
+ */
+export function normalizeTreeChildren<T extends { children?: T[] }>(
+  nodes?: null | readonly T[],
+): T[] {
+  if (!Array.isArray(nodes)) {
+    return [];
+  }
+  return nodes.map((node) => ({
+    ...node,
+    children: normalizeTreeChildren(node.children),
+  }));
+}
+
 /** 通用启停状态字面量（0=正常，1=停用） */
 export type CommonStatus = 0 | 1;
 

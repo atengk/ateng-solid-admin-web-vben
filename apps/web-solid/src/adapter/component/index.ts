@@ -44,6 +44,7 @@ import type { TipTapProps } from '@vben/plugins/tiptap';
 import type { Recordable } from '@vben/types';
 
 import type {
+  DeptTreeSelectProps,
   DictRadioGroupProps,
   DictSelectProps,
   EnumSelectProps,
@@ -81,6 +82,7 @@ import { message, Modal, notification } from 'antdv-next';
 
 import { upload_file } from '#/api';
 import {
+  DeptTreeSelect,
   DictRadioGroup,
   DictSelect,
   EnumSelect,
@@ -640,6 +642,7 @@ export type ComponentType =
   | 'CollapsibleParams'
   | 'DatePicker'
   | 'DefaultButton'
+  | 'DeptTreeSelect'
   | 'DictRadioGroup'
   | 'DictSelect'
   | 'Divider'
@@ -679,6 +682,7 @@ export interface ComponentPropsMap {
   CollapsibleParams: CollapsibleParamsProps;
   DatePicker: DatePickerProps;
   DefaultButton: ButtonProps;
+  DeptTreeSelect: DeptTreeSelectProps;
   DictRadioGroup: DictRadioGroupProps;
   DictSelect: DictSelectProps;
   Divider: DividerProps;
@@ -738,6 +742,7 @@ async function initComponentAdapter() {
     DatePicker,
     // 自定义默认按钮
     DefaultButton: createThemeAwareButton(Button, 'default'),
+    DeptTreeSelect: withDefaultPlaceholder(DeptTreeSelect, 'select'),
     DictRadioGroup,
     DictSelect: withDefaultPlaceholder(DictSelect, 'select'),
     Divider,

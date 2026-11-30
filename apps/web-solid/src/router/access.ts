@@ -11,9 +11,9 @@ import type { RouteMenuVO } from '#/api';
 
 import { generateAccessible } from '@vben/access';
 import { preferences } from '@vben/preferences';
-import { useAccessStore, useUserStore } from '@vben/stores';
+import { useAccessStore, useTabbarStore, useUserStore } from '@vben/stores';
 
-import { getAuthRoutesApi } from '#/api';
+import { awaitAllSettledRequests, getAuthRoutesApi } from '#/api';
 import { BasicLayout, IFrameView } from '#/layouts';
 import { $t } from '#/locales';
 import { accessRoutes } from '#/router/routes';
@@ -341,6 +341,81 @@ export async function reloadAccessRoutes(
   accessStore.setAccessMenus(accessResult.accessibleMenus);
   accessStore.setAccessRoutes(accessResult.accessibleRoutes);
   accessStore.setIsAccessChecked(true);
+
+  return accessResult;
+}
+
+const STATIC_SYNC_PATHS = new Set<string>([
+  '/403',
+  '/404',
+  '/auth/login',
+  '/dashboard',
+  '/login',
+  '/profile',
+]);
+
+function syncTabbarAfterAccessRefresh(routerInstance: Router): void {
+  const tabbarStore = useTabbarStore();
+  const nextTabs = [];
+  for (const tab of tabbarStore.tabs) {
+    if (STATIC_SYNC_PATHS.has(tab.path)) {
+      nextTabs.push(tab);
+      continue;
+    }
+    const fresh = routerInstance.resolve(tab.fullPath ?? tab.path);
+    if (fresh.name === 'FallbackNotFound' || fresh.name === 'Forbidden') {
+      continue;
+    }
+    nextTabs.push({
+      ...tab,
+      meta: {
+        ...tab.meta,
+        ...fresh.meta,
+      },
+      name: fresh.name ?? tab.name,
+    });
+  }
+  tabbarStore.tabs = nextTabs;
+}
+
+/**
+ * 在菜单/权限变更后即时同步当前用户身份权限、重建动态路由与侧栏菜单，并校准标签页状态（无需刷新整页）。
+ *
+ * @param routerInstance 应用路由实例
+ * @returns 最新可访问菜单与路由列表
+ */
+export async function refreshAccessAndRoutes(routerInstance: Router) {
+  const authStore = useAuthStore();
+  const tabbarStore = useTabbarStore();
+
+  // 1. 并发全量拉取最新身份权限摘要与动态菜单树
+  const [, rawMenus] = await awaitAllSettledRequests([
+    authStore.fetchUserInfo(),
+    getAuthRoutesApi(),
+  ]);
+
+  // 2. 卸载旧动态路由并重装最新侧栏菜单与路由表
+  const accessResult = await reloadAccessRoutes(routerInstance, rawMenus);
+
+  // 3. 剔除失效动态页签、同步留存页签元数据并刷新缓存视图名
+  syncTabbarAfterAccessRefresh(routerInstance);
+  await tabbarStore.updateCacheTabs();
+
+  // 4. 若当前停留页面已丢失权限或被隐藏/删除，安全跳转至兜底页面；否则保留原地状态
+  const currentPath = routerInstance.currentRoute.value.path;
+  if (!authStore.hasAccessibleMenus) {
+    if (currentPath !== '/403') {
+      await routerInstance.replace('/403');
+    }
+    return accessResult;
+  }
+
+  if (!STATIC_SYNC_PATHS.has(currentPath)) {
+    const resolved = routerInstance.resolve(currentPath);
+    if (resolved.name === 'FallbackNotFound' || resolved.name === 'Forbidden') {
+      await routerInstance.replace(preferences.app.defaultHomePath);
+    }
+  }
 
   return accessResult;
 }

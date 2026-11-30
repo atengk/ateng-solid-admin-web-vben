@@ -1,3 +1,4 @@
+export { default as DeptTreeSelect } from './dept-tree-select.vue';
 export { default as DictRadioGroup } from './dict-radio-group.vue';
 export { default as DictSelect } from './dict-select.vue';
 export { default as DictTag } from './dict-tag.vue';

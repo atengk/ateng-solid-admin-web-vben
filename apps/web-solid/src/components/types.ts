@@ -1,11 +1,35 @@
 import type { SelectProps } from 'antdv-next';
 
+import type { DeptTreeVO } from '#/api';
+
 /**
  * 业务增强型表单与展示控件共享 Props 类型定义。
  *
  * @author Ateng
  * @since 2026-11-29
  */
+
+/** 部门树选择器组件 Props */
+export interface DeptTreeSelectProps {
+  /** 是否允许一键清空 */
+  allowClear?: boolean;
+  /** 当前编辑节点既有上级部门主键（允许保留已停用原上级） */
+  currentParentId?: null | string;
+  /** 是否禁用 */
+  disabled?: boolean;
+  /** 待排除部门主键（编辑态自动禁用自身及全部子孙防自环） */
+  excludeDeptId?: null | string;
+  /** 是否在顶部追加 `'0'` 顶级部门虚拟节点 */
+  includeRoot?: boolean;
+  /** 是否默认禁用非当前上级的已停用部门 */
+  onlyActive?: boolean;
+  /** 占位提示文案 */
+  placeholder?: string;
+  /** 虚拟顶级根节点展示文案 */
+  rootLabel?: string;
+  /** 外部传入的完整部门树（未传时组件内部自动拉取 `/admin/system/dept/options`） */
+  treeData?: DeptTreeVO[];
+}
 
 /** 字典/枚举标签展示组件 Props */
 export interface DictTagProps {

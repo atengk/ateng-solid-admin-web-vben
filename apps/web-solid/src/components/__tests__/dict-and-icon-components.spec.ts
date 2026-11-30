@@ -1,4 +1,4 @@
-import type { DictDataOptionVO, OptionItem } from '#/api';
+import type { DeptTreeVO, DictDataOptionVO, OptionItem } from '#/api';
 
 import { createApp, defineComponent, h, nextTick, ref } from 'vue';
 
@@ -15,6 +15,7 @@ import {
 } from '#/utils';
 
 import {
+  DeptTreeSelect,
   DictRadioGroup,
   DictSelect,
   DictTag,
@@ -23,6 +24,7 @@ import {
 } from '../index';
 
 const apiMocks = vi.hoisted(() => ({
+  getDeptOptionsApi: vi.fn<() => Promise<DeptTreeVO[]>>(),
   getDictDataByTypeApi:
     vi.fn<(dictType: string) => Promise<DictDataOptionVO[]>>(),
   getEnumByNameApi: vi.fn<(name: string) => Promise<OptionItem[]>>(),
@@ -36,6 +38,7 @@ vi.mock('#/api', async () => {
   const actual = await vi.importActual<typeof import('#/api')>('#/api');
   return {
     ...actual,
+    getDeptOptionsApi: apiMocks.getDeptOptionsApi,
     getDictDataByTypeApi: apiMocks.getDictDataByTypeApi,
     getEnumByNameApi: apiMocks.getEnumByNameApi,
     getEnumsBatchApi: apiMocks.getEnumsBatchApi,
@@ -310,9 +313,81 @@ describe('business form & display components + adapter registration', () => {
     }
   });
 
-  it('registers DictSelect, DictRadioGroup, EnumSelect, and MenuIconPicker in Vben component adapter', async () => {
+  it('renders DeptTreeSelect with auto-loaded options and disables excluded subtree nodes', async () => {
+    apiMocks.getDeptOptionsApi.mockResolvedValue([
+      {
+        ancestors: '0',
+        children: [
+          {
+            ancestors: '0,100',
+            children: [],
+            createTime: '2026-11-29 10:00:00',
+            deptName: '研发部',
+            id: '101',
+            parentId: '100',
+            sort: 1,
+            status: 0,
+          },
+        ],
+        createTime: '2026-11-29 10:00:00',
+        deptName: '阿腾科技',
+        id: '100',
+        parentId: '0',
+        sort: 1,
+        status: 0,
+      },
+    ]);
+
+    const deptId = ref<string | undefined>('100');
+    const { cleanup, container } = mountComponent(() =>
+      h(DeptTreeSelect, {
+        excludeDeptId: '101',
+        includeRoot: true,
+        'onUpdate:value': (v: string | undefined) => {
+          deptId.value = v;
+        },
+        value: deptId.value,
+      }),
+    );
+
+    try {
+      await vi.waitFor(() => {
+        expect(apiMocks.getDeptOptionsApi).toHaveBeenCalledTimes(1);
+        expect(container.textContent).toContain('阿腾科技');
+      });
+
+      const selectBox = container.querySelector(
+        '[data-testid="dept-tree-select"]',
+      ) as HTMLElement | null;
+      expect(selectBox).not.toBeNull();
+      const selectorTarget =
+        selectBox?.querySelector<HTMLElement>('.ant-select-selector') ??
+        selectBox;
+      selectorTarget?.dispatchEvent(
+        new MouseEvent('mousedown', { bubbles: true }),
+      );
+      await nextTick();
+
+      await vi.waitFor(() => {
+        expect(document.body.textContent).toContain('顶级部门');
+        expect(document.body.textContent).toContain('研发部');
+      });
+
+      const disabledNodes = [
+        ...document.body.querySelectorAll('.ant-select-tree-treenode-disabled'),
+      ];
+      expect(
+        disabledNodes.some((node) => node.textContent?.includes('研发部')),
+      ).toBe(true);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('registers DeptTreeSelect, DictSelect, DictRadioGroup, EnumSelect, and MenuIconPicker in Vben component adapter', async () => {
     await initComponentAdapter();
     const components = globalShareState.getComponents();
+    expect(components.DeptTreeSelect).toBeDefined();
     expect(components.DictSelect).toBeDefined();
     expect(components.DictRadioGroup).toBeDefined();
     expect(components.EnumSelect).toBeDefined();
