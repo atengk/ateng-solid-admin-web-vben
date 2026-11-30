@@ -51,6 +51,10 @@ vi.mock('#/views/dashboard/index.vue', () => ({
   default: { render: () => h('div') },
 }));
 
+vi.mock('#/views/system/tenant/index.vue', () => ({
+  default: { render: () => h('div') },
+}));
+
 vi.mock('#/views/system/user/index.vue', () => ({
   default: { render: () => h('div') },
 }));

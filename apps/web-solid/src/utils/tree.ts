@@ -235,6 +235,35 @@ export function collectLinkedFullCheckedIds(
   return [...checkedSet];
 }
 
+/**
+ * 汇总树控件提交时的主键集合：
+ * - 联动态（`strictly = true`）：合并显式全选节点、树控件上报半选节点以及全选节点在树上的祖先目录节点；
+ * - 独立态（`strictly = false`）：仅保留显式勾选节点。
+ *
+ * @param nodes 树节点列表
+ * @param checkedKeys 树控件全选节点主键
+ * @param halfCheckedKeys 树控件半选父节点主键
+ * @param strictly 是否处于父子联动模式
+ * @returns 去重后的提交主键数组
+ */
+export function collectSubmittedTreeIds(
+  nodes: readonly TreeNodeLike[],
+  checkedKeys: readonly string[],
+  halfCheckedKeys: readonly string[],
+  strictly: boolean,
+): string[] {
+  const normalizedChecked = normalizeUniqueTreeIds(checkedKeys);
+  if (!strictly) {
+    return normalizedChecked;
+  }
+  const ancestorIds = collectTreeAncestorIds(nodes, normalizedChecked);
+  return normalizeUniqueTreeIds([
+    ...normalizedChecked,
+    ...halfCheckedKeys,
+    ...ancestorIds,
+  ]);
+}
+
 /** 适配 `antdv-next` `TreeSelect` 的部门选择器选项节点 */
 export interface DeptSelectorOption {
   /** 部门主键（顶级虚拟节点为 `'0'`） */

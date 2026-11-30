@@ -1,7 +1,7 @@
 import type { DataScopeValue, MenuTreeVO, RoleVO } from '#/api';
 
 import {
-  collectTreeAncestorIds,
+  collectSubmittedTreeIds,
   normalizeUniqueTreeIds,
   resolveInitialCheckedTreeKeys,
 } from '#/utils';
@@ -86,16 +86,12 @@ export function collectSubmittedMenuIds(
   halfCheckedKeys: readonly string[],
   menuCheckStrictly: boolean,
 ): string[] {
-  const normalizedChecked = normalizeUniqueTreeIds(checkedKeys);
-  if (!menuCheckStrictly) {
-    return normalizedChecked;
-  }
-  const ancestorIds = collectTreeAncestorIds(tree, normalizedChecked);
-  return normalizeUniqueTreeIds([
-    ...normalizedChecked,
-    ...halfCheckedKeys,
-    ...ancestorIds,
-  ]);
+  return collectSubmittedTreeIds(
+    tree,
+    checkedKeys,
+    halfCheckedKeys,
+    menuCheckStrictly,
+  );
 }
 
 /**
