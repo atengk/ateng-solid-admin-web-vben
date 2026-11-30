@@ -42,6 +42,15 @@ const apiMocks = vi.hoisted(() => ({
   logoutApi: vi.fn<() => Promise<void>>(),
 }));
 
+vi.mock('@vben/utils', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@vben/utils')>();
+  return {
+    ...actual,
+    startProgress: vi.fn(),
+    stopProgress: vi.fn(),
+  };
+});
+
 vi.mock('#/api', async () => {
   const actual = await vi.importActual<typeof import('#/api')>('#/api');
   return {
