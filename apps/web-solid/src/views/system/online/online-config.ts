@@ -93,6 +93,7 @@ export function createOnlineSessionColumns(
     {
       field: 'actions',
       fixed: 'right',
+      showOverflow: false,
       slots: { default: 'actions' },
       title: '操作',
       visible: hasRowActions,

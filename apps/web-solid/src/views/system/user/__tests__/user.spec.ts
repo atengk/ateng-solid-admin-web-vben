@@ -671,6 +671,17 @@ describe('/system/user split layout & RBAC user management', () => {
       ) as HTMLInputElement;
       expect(phoneInput.value).toBe('13912345678');
 
+      // 岗位与角色下拉通过 :options 正常映射展示名称，避免回显原始数字 ID
+      const postsSelect = document.body.querySelector(
+        '[data-testid="user-form-posts"]',
+      );
+      const rolesSelect = document.body.querySelector(
+        '[data-testid="user-form-roles"]',
+      );
+      expect(postsSelect?.textContent).toContain('开发工程师');
+      expect(rolesSelect?.textContent).toContain('部门主管');
+      expect(rolesSelect?.textContent?.trim()).not.toBe('2');
+
       const closeEditBtn = [...document.body.querySelectorAll('button')].find(
         (b) => {
           const label = b.textContent?.replaceAll(/\s+/g, '') ?? '';

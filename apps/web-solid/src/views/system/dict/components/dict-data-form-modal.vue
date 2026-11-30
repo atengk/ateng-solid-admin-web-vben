@@ -292,23 +292,18 @@ async function handleConfirm(): Promise<void> {
           </template>
 
           <template #isDefault="slotProps">
-            <div class="flex flex-col items-start gap-1">
-              <Switch
-                :checked="slotProps.modelValue === 1"
-                checked-children="默认"
-                data-testid="dict-data-form-default"
-                un-checked-children="否"
-                @change="
-                  (checked) =>
-                    slotProps.componentField['onUpdate:modelValue'](
-                      checked ? 1 : 0,
-                    )
-                "
-              />
-              <span class="text-xs text-muted-foreground">
-                同一字典类型下仅允许一个默认项，开启后保存时将自动取消同类型其他默认项
-              </span>
-            </div>
+            <Switch
+              :checked="slotProps.modelValue === 1"
+              checked-children="默认"
+              data-testid="dict-data-form-default"
+              un-checked-children="否"
+              @change="
+                (checked) =>
+                  slotProps.componentField['onUpdate:modelValue'](
+                    checked ? 1 : 0,
+                  )
+              "
+            />
           </template>
         </Form>
       </template>

@@ -313,6 +313,15 @@ describe('route transformation, bidirectional menu icons & full route cleanup', 
       expect(testRouter.hasRoute('SysTenant')).toBe(true);
       expect(testRouter.resolve('/system/tenant').name).toBe('SysTenant');
 
+      const accessMenus = useAccessStore().accessMenus;
+      const flatMenus = accessMenus.flatMap((m) => m.children ?? [m]);
+      expect(
+        flatMenus.find((m) => m.path === '/system/tenant')?.platformOnly,
+      ).toBe(true);
+      expect(
+        flatMenus.find((m) => m.path === '/system/user')?.platformOnly,
+      ).toBeUndefined();
+
       // 切换为不包含平台专属路由的普通租户菜单前彻底卸载
       const tenantMenus: RouteMenuVO[] = [
         {

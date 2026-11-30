@@ -132,6 +132,7 @@ const [Form, formApi] = useVbenForm({
       defaultValue: '',
       fieldName: 'remark',
       label: '备注',
+      labelClass: 'self-start pt-1',
       rules: z
         .string()
         .trim()

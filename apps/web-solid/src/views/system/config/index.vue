@@ -93,10 +93,11 @@ function buildColumns(): VxeGridPropTypes.Columns<ConfigVO> {
     {
       field: 'actions',
       fixed: 'right',
+      showOverflow: false,
       slots: { default: 'actions' },
       title: '操作',
       visible: hasRowActions.value,
-      width: 152,
+      width: 156,
     },
   ];
 }

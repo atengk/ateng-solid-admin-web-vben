@@ -250,7 +250,7 @@ if (res.feedbackToken) {
 
 | 页面 / 模块 | 路由路径 | 控制权限码 | 核心实现特征与安全边界 |
 | :-- | :-- | :-- | :-- |
-| 工作台 | `/dashboard` | 登录即访 | 展示身份摘要、认证头部/租户状态卡、架构栈基线与可关闭（按 `userId` 会话隔离）初始改密安全横幅 |
+| 工作台 | `/dashboard` | 登录即访 | 四段式工作台：非阻塞改密安全横幅（按 `userId` 会话隔离）、时段问候与三列摘要、动态扁平化快捷功能导航网格（含 `platformOnly` 标识与 0 菜单兜底）、运行态概要与安全规范指引（按 `auth:online:list` 联动在线会话入口） |
 | 个人中心 | `/profile` | 登录即访 | 左侧概览卡头像直传校验（`<= 2MB`）与手机/邮箱脱敏切换复制；右侧基本资料内存真明文提交；修改密码强口令检核与成功后全端注销 |
 | 用户管理 | `/system/user` | `system:user:{create,update,delete,import,export}` | 部门树联动分页、11 位手机号盲索引精确查询、内置 `super_admin` 与本人行保护、Excel 原子导入/批注下载/导出 |
 | 角色管理 | `/system/role` | `system:role:{create,update,delete}` | `super_admin` 行保护、菜单叶子节点精确回显、独立 `@DataScope` 弹窗校验 `CUSTOM`（`2`）非空部门树 |
@@ -288,7 +288,7 @@ if (res.feedbackToken) {
 
 | 变量名 | 默认值（开发态） | 用途 |
 | :-- | :-- | :-- |
-| `VITE_APP_TITLE` | `ateng-solid 管理后台` | 浏览器页签标题与默认应用名 |
+| `VITE_APP_TITLE` | `Ateng Solid 管理后台` | 浏览器页签标题与默认应用名 |
 | `VITE_APP_NAMESPACE` | `solid-vben` | 持久化前缀（隔离 token/tenant/偏好存储） |
 | `VITE_PORT` | `28001` | Vite 开发与预览端口（`ADR-0009`） |
 | `VITE_GLOB_API_URL` | `""`（空） | 留空以保持所有请求显式 `/admin/...` 走代理 |

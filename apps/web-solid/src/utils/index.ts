@@ -1,3 +1,4 @@
+export * from './avatar';
 export * from './dict';
 export * from './icon';
 export * from './mask';

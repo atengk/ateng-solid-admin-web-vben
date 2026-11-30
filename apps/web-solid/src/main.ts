@@ -1,7 +1,10 @@
 import { initPreferences } from '@vben/preferences';
 import { unmountGlobalLoading } from '@vben/utils';
 
-import { overridesPreferences } from './preferences';
+import {
+  applySolidPreferenceMigrations,
+  overridesPreferences,
+} from './preferences';
 
 /**
  * 应用初始化完成之后再进行页面加载渲染。
@@ -15,6 +18,7 @@ async function initApplication() {
     namespace,
     overrides: overridesPreferences,
   });
+  applySolidPreferenceMigrations(namespace);
 
   const { bootstrap } = await import('./bootstrap');
   await bootstrap(namespace);

@@ -112,10 +112,11 @@ function buildColumns(): VxeGridPropTypes.Columns<MenuTreeVO> {
     {
       field: 'actions',
       fixed: 'right',
+      showOverflow: false,
       slots: { default: 'actions' },
       title: '操作',
       visible: hasRowActions.value,
-      width: 220,
+      width: 236,
     },
   ];
 }

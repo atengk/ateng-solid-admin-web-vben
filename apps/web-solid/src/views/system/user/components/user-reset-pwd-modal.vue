@@ -62,6 +62,7 @@ const [Form, formApi] = useVbenForm({
       defaultValue: '',
       fieldName: 'password',
       label: '新密码',
+      labelClass: 'self-start pt-1',
       rules: z
         .string('请输入新密码')
         .refine(

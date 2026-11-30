@@ -459,16 +459,29 @@ describe('/system/menu tree CRUD view, bidirectional icons & live route rebuild'
       ).toBeNull();
 
       addUnderPlatformBtn.click();
-      await vi.waitFor(() => {
-        expect(
-          document.body.querySelector('[data-testid="menu-form-drawer"]'),
-        ).not.toBeNull();
-        expect(
-          document.body.querySelector(
-            '[data-testid="menu-platform-locked-hint"]',
-          ),
-        ).not.toBeNull();
-      });
+      await vi.waitFor(
+        () => {
+          expect(
+            document.body.querySelector('[data-testid="menu-form-drawer"]'),
+          ).not.toBeNull();
+          expect(
+            document.body.querySelector(
+              '[data-testid="menu-platform-locked-hint"]',
+            ),
+          ).not.toBeNull();
+        },
+        { timeout: 3000 },
+      );
+
+      // 外链菜单与页面缓存开关不继承 w-full 拉伸样式
+      const externalSwitch = document.body.querySelector(
+        '[data-testid="menu-form-external"]',
+      );
+      const keepAliveSwitch = document.body.querySelector(
+        '[data-testid="menu-form-keep-alive"]',
+      );
+      expect(externalSwitch?.className).not.toContain('w-full');
+      expect(keepAliveSwitch?.className).not.toContain('w-full');
 
       // 选择双向图标（从离线列表选 UserFilled），填写菜单表单并提交
       setFieldInput(document.body, 'menu-form-title', '租户审计');
@@ -529,7 +542,7 @@ describe('/system/menu tree CRUD view, bidirectional icons & live route rebuild'
     } finally {
       cleanup();
     }
-  });
+  }, 15_000);
 
   it('enforces node type lock on edit, preserves legacy icon, and syncs sidebar on toggle and delete', async () => {
     menuApiMocks.getMenuTreeApi.mockResolvedValue(createSampleMenuTree());

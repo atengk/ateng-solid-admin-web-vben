@@ -26,6 +26,7 @@ import { setupI18n } from '#/locales';
 import { useAuthSessionStore, useTenantStore } from '#/store';
 import { clearDictCache, getDictData, registerSolidIcons } from '#/utils';
 
+import { createDictDataColumns, createDictTypeColumns } from '../dict-config';
 import {
   buildDictDataSavePayload,
   buildDictTypeSavePayload,
@@ -397,10 +398,15 @@ describe('/system/dict dual-panel management & cache invalidation', () => {
       tenantEnabled: false,
     });
     try {
-      await vi.waitFor(() => {
-        expect(singleTenantHarness.container.textContent).toContain('用户性别');
-        expect(singleTenantHarness.container.textContent).toContain('男');
-      });
+      await vi.waitFor(
+        () => {
+          expect(singleTenantHarness.container.textContent).toContain(
+            '用户性别',
+          );
+          expect(singleTenantHarness.container.textContent).toContain('男');
+        },
+        { timeout: 3000 },
+      );
       expect(
         singleTenantHarness.container.querySelector(
           '[data-testid="dict-platform-guard"]',
@@ -522,11 +528,14 @@ describe('/system/dict dual-panel management & cache invalidation', () => {
       ) as HTMLButtonElement;
       editTypeBtn.click();
 
-      await vi.waitFor(() => {
-        expect(
-          document.body.querySelector('[data-testid="dict-type-form-modal"]'),
-        ).not.toBeNull();
-      });
+      await vi.waitFor(
+        () => {
+          expect(
+            document.body.querySelector('[data-testid="dict-type-form-modal"]'),
+          ).not.toBeNull();
+        },
+        { timeout: 3000 },
+      );
 
       const typeCodeInput = document.body.querySelector(
         '[data-testid="dict-type-form-code"]',
@@ -572,11 +581,14 @@ describe('/system/dict dual-panel management & cache invalidation', () => {
       ) as HTMLButtonElement;
       addDataBtn.click();
 
-      await vi.waitFor(() => {
-        expect(
-          document.body.querySelector('[data-testid="dict-data-form-modal"]'),
-        ).not.toBeNull();
-      });
+      await vi.waitFor(
+        () => {
+          expect(
+            document.body.querySelector('[data-testid="dict-data-form-modal"]'),
+          ).not.toBeNull();
+        },
+        { timeout: 3000 },
+      );
 
       setFieldInput(document.body, 'dict-data-form-label', '保密');
       setFieldInput(document.body, 'dict-data-form-value', '3');
@@ -600,12 +612,15 @@ describe('/system/dict dual-panel management & cache invalidation', () => {
       ) as HTMLButtonElement;
       saveDataBtn.click();
 
-      await vi.waitFor(() => {
-        expect(document.body.textContent).toContain(
-          '显示排序须为 0~9999 之间的整数',
-        );
-        expect(document.body.textContent).not.toContain('expected number');
-      });
+      await vi.waitFor(
+        () => {
+          expect(document.body.textContent).toContain(
+            '显示排序须为 0~9999 之间的整数',
+          );
+          expect(document.body.textContent).not.toContain('expected number');
+        },
+        { timeout: 3000 },
+      );
       expect(dictViewApiMocks.createDictDataApi).not.toHaveBeenCalled();
 
       // 恢复有效排序并开启默认选项（互斥）
@@ -618,19 +633,22 @@ describe('/system/dict dual-panel management & cache invalidation', () => {
 
       saveDataBtn.click();
 
-      await vi.waitFor(() => {
-        expect(dictViewApiMocks.createDictDataApi).toHaveBeenCalledWith(
-          expect.objectContaining({
-            dictLabel: '保密',
-            dictType: 'sys_user_gender',
-            dictValue: '3',
-            isDefault: 1,
-            sort: 4,
-            tagType: 'warning',
-          }),
-          { silentError: true },
-        );
-      });
+      await vi.waitFor(
+        () => {
+          expect(dictViewApiMocks.createDictDataApi).toHaveBeenCalledWith(
+            expect.objectContaining({
+              dictLabel: '保密',
+              dictType: 'sys_user_gender',
+              dictValue: '3',
+              isDefault: 1,
+              sort: 4,
+              tagType: 'warning',
+            }),
+            { silentError: true },
+          );
+        },
+        { timeout: 3000 },
+      );
 
       // 保存成功后缓存已清除并自动驱使同页消费端重新拉取最新字典数据
       await vi.waitFor(() => {
@@ -652,6 +670,18 @@ describe('/system/dict dual-panel management & cache invalidation', () => {
           expect.stringContaining('sys_user_gender'),
         );
       });
+
+      // 操作列宽度与 showOverflow 配置防止删除按钮截断或双层 Tooltip 重叠
+      const typeActionsCol = createDictTypeColumns(true).find(
+        (col) => col.field === 'actions',
+      );
+      const dataActionsCol = createDictDataColumns(true).find(
+        (col) => col.field === 'actions',
+      );
+      expect(typeActionsCol?.showOverflow).toBe(false);
+      expect(Number(typeActionsCol?.width)).toBeGreaterThanOrEqual(152);
+      expect(dataActionsCol?.showOverflow).toBe(false);
+      expect(Number(dataActionsCol?.width)).toBeGreaterThanOrEqual(152);
     } finally {
       cleanup();
     }

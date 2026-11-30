@@ -13,6 +13,8 @@ import { useDateFormat, useNow } from '@vueuse/core';
 
 interface Props {
   avatar?: string;
+  avatarText?: string;
+  text?: string;
 }
 
 defineOptions({
@@ -21,6 +23,8 @@ defineOptions({
 
 withDefaults(defineProps<Props>(), {
   avatar: '',
+  avatarText: '',
+  text: '',
 });
 
 defineEmits<{ toLogin: [] }>();
@@ -129,7 +133,12 @@ useScrollLock();
         @keydown.enter.prevent="handleSubmit"
       >
         <div class="mb-10 flex-col-center w-[90%] max-w-75 px-4">
-          <VbenAvatar :src="avatar" class="enter-x mb-6 size-20" />
+          <VbenAvatar
+            :alt="text || 'avatar'"
+            :fallback-text="avatarText"
+            :src="avatar"
+            class="enter-x mb-6 size-20"
+          />
           <div class="enter-x mb-2 w-full items-center">
             <Form />
           </div>

@@ -6,7 +6,6 @@ import type { PersonalProfileVO } from '#/api';
 import { computed, ref } from 'vue';
 
 import { Copy, Eye, EyeOff, ImagePlus, LoaderCircle } from '@vben/icons';
-import { preferences } from '@vben/preferences';
 
 import {
   Alert,
@@ -23,7 +22,12 @@ import {
 
 import { resolveContextualErrorMessage, uploadProfileAvatarApi } from '#/api';
 import { useAuthStore } from '#/store';
-import { maskEmail, maskPhone } from '#/utils';
+import {
+  formatAvatarInitial,
+  maskEmail,
+  maskPhone,
+  normalizeAvatarSrc,
+} from '#/utils';
 
 /**
  * 个人中心左侧身份概览与头像直传卡片：
@@ -81,19 +85,18 @@ const displayName = computed(
     '管理员',
 );
 
-const avatarInitial = computed(
-  () => displayName.value.slice(0, 1).toUpperCase() || '管',
+const avatarInitial = computed(() =>
+  formatAvatarInitial(
+    props.profile?.nickname ?? authStore.profile?.nickname,
+    props.profile?.username ?? authStore.profile?.username,
+  ),
 );
 
 const resolvedAvatarSrc = computed<string | undefined>(() => {
   if (avatarFailed.value) {
     return undefined;
   }
-  const url =
-    props.profile?.avatar ??
-    authStore.profile?.avatar ??
-    preferences.app.defaultAvatar;
-  return url && url.trim() ? url : undefined;
+  return normalizeAvatarSrc(props.profile?.avatar ?? authStore.profile?.avatar);
 });
 
 const tenantDisplay = computed(() => {
@@ -248,7 +251,7 @@ defineExpose({
 
 <template>
   <Card
-    class="w-full shrink-0 lg:w-88"
+    class="w-full shrink-0 lg:w-96"
     data-testid="profile-overview-card"
     variant="outlined"
   >
@@ -325,7 +328,17 @@ defineExpose({
       <Skeleton v-if="showSkeleton" active :paragraph="{ rows: 6 }" />
     </div>
 
-    <Descriptions v-else bordered class="mt-4" :column="1" size="small">
+    <Descriptions
+      v-else
+      bordered
+      class="mt-4"
+      :column="1"
+      size="small"
+      :styles="{
+        content: { minWidth: 0, wordBreak: 'break-word' },
+        label: { whiteSpace: 'nowrap', width: '92px' },
+      }"
+    >
       <DescriptionsItem label="所属租户">
         {{ tenantDisplay }}
       </DescriptionsItem>

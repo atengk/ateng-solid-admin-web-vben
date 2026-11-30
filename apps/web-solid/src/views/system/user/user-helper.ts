@@ -13,6 +13,7 @@ import type {
 import type { ExcelExportActionParams } from '#/components';
 
 import {
+  formatAvatarInitial,
   formatMaskedEmail,
   formatMaskedPhone,
   treeContainsNodeId,
@@ -199,8 +200,7 @@ export function formatUserAvatarInitial(
   nickname?: null | string,
   username?: null | string,
 ): string {
-  const source = nickname?.trim() || username?.trim() || 'U';
-  return source.slice(0, 1).toUpperCase();
+  return formatAvatarInitial(nickname, username);
 }
 
 /**

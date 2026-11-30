@@ -270,9 +270,26 @@ describe('/system/config CRUD view', () => {
         expect(configApiMocks.getConfigDetailApi).toHaveBeenCalledWith(
           '8001001',
         );
+        const policyEl = document.body.querySelector(
+          '[data-testid="config-password-policy"]',
+        );
+        expect(policyEl).not.toBeNull();
+        // 强口令实时清单须位于参数键值字段内部（备注框之前），而非整个表单底部之外
+        const formEl = document.body.querySelector(
+          '[data-testid="config-form-modal"] form',
+        );
+        const remarkEl = document.body.querySelector(
+          '[data-testid="config-form-remark"]',
+        );
+        expect(formEl?.contains(policyEl as Node)).toBe(true);
         expect(
-          document.body.querySelector('[data-testid="config-password-policy"]'),
-        ).not.toBeNull();
+          Boolean(
+            policyEl &&
+            remarkEl &&
+            policyEl.compareDocumentPosition(remarkEl) &
+              Node.DOCUMENT_POSITION_FOLLOWING,
+          ),
+        ).toBe(true);
       });
 
       const keyControl = getFieldControl(document.body, 'config-form-key');

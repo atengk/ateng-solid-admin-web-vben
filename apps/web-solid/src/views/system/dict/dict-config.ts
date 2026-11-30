@@ -66,31 +66,33 @@ export function createDictTypeColumns(
     {
       align: 'left',
       field: 'dictName',
-      minWidth: 112,
+      minWidth: 100,
       slots: { default: 'dictName' },
       title: '字典名称',
     },
     {
       align: 'left',
       field: 'dictType',
-      minWidth: 120,
+      minWidth: 112,
       slots: { default: 'dictType' },
       title: '字典类型',
     },
     {
       align: 'center',
       field: 'status',
+      showOverflow: false,
       slots: { default: 'status' },
       title: '状态',
-      width: 90,
+      width: 82,
     },
     {
       field: 'actions',
       fixed: 'right',
+      showOverflow: false,
       slots: { default: 'actions' },
       title: '操作',
       visible: hasRowActions,
-      width: 128,
+      width: 156,
     },
   ];
 }
@@ -137,14 +139,14 @@ export function createDictDataColumns(
     {
       align: 'left',
       field: 'dictLabel',
-      minWidth: 110,
+      minWidth: 100,
       slots: { default: 'dictLabel' },
       title: '字典标签',
     },
     {
       align: 'left',
       field: 'dictValue',
-      minWidth: 96,
+      minWidth: 92,
       slots: { default: 'dictValue' },
       title: '字典键值',
     },
@@ -153,29 +155,31 @@ export function createDictDataColumns(
       field: 'sort',
       slots: { default: 'sort' },
       title: '排序',
-      width: 72,
+      width: 64,
     },
     {
       align: 'center',
       field: 'isDefault',
       slots: { default: 'isDefault' },
       title: '默认',
-      width: 76,
+      width: 68,
     },
     {
       align: 'center',
       field: 'status',
+      showOverflow: false,
       slots: { default: 'status' },
       title: '状态',
-      width: 90,
+      width: 82,
     },
     {
       field: 'actions',
       fixed: 'right',
+      showOverflow: false,
       slots: { default: 'actions' },
       title: '操作',
       visible: hasRowActions,
-      width: 132,
+      width: 156,
     },
   ];
 }
@@ -260,6 +264,7 @@ export function createDictTypeFormSchema(
       defaultValue: '',
       fieldName: 'remark',
       label: '备注',
+      labelClass: 'self-start pt-1',
       rules: z
         .string()
         .trim()
@@ -325,6 +330,7 @@ export function createDictDataFormSchema(): VbenFormSchema[] {
       defaultValue: '',
       fieldName: 'tagType',
       label: '回显样式',
+      labelClass: 'self-start pt-1',
     },
     {
       component: 'Input',
@@ -371,8 +377,11 @@ export function createDictDataFormSchema(): VbenFormSchema[] {
     {
       component: 'Switch',
       defaultValue: 0,
+      description:
+        '同一字典类型下仅允许一个默认项，开启后保存时将自动取消同类型其他默认项',
       fieldName: 'isDefault',
       label: '默认选项',
+      labelClass: 'self-start',
     },
     {
       component: 'DictRadioGroup',
@@ -397,6 +406,7 @@ export function createDictDataFormSchema(): VbenFormSchema[] {
       defaultValue: '',
       fieldName: 'remark',
       label: '备注',
+      labelClass: 'self-start pt-1',
       rules: z
         .string()
         .trim()

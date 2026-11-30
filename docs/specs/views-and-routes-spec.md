@@ -11,10 +11,10 @@
 | 路由名（`name`） | 路径（`path`） | 组件 / 重定向 | 元数据与行为说明 |
 | :-- | :-- | :-- | :-- |
 | `Root` | `/` | `BasicLayout` ➔ 默认首页 `/dashboard` | 隐藏面包屑，动态路由作为其嵌套子路由挂载 |
-| `Dashboard` | `/dashboard` | `#/views/dashboard/index.vue` | `affixTab: true`、`keepAlive: true`、`order: -1`，免接口直出首屏工作台 |
-| `Profile` | `/profile` | `#/views/_core/profile/index.vue` | `hideInMenu: true`、`keepAlive: true`，支持 `?tab=password` 直达改密页签 |
+| `Dashboard` | `/dashboard` | `#/views/dashboard/index.vue` | `affixTab: true`、`keepAlive: true`、`order: -1`；四段式布局（非阻塞改密引导、时段问候与三列工作摘要、动态扁平化快捷功能导航网格含 `platformOnly` 标识及 `0` 菜单受限兜底、运行态概要与 `auth:online:list` 联动在线会话入口） |
+| `Profile` | `/profile` | `#/views/_core/profile/index.vue` | `hideInMenu: true`、`keepAlive: true`，支持 `?tab=password` 直达改密页签（与顶栏右上角 `UserDropdown`「修改密码」入口及工作台横幅联动） |
 | `Forbidden` | `/403` | `#/views/_core/fallback/forbidden.vue` | 零菜单账号隔离落地页；`hasAccessibleMenus === false` 时隐藏“返回工作台”按钮，仅保留退出登录 |
-| `Login` | `/auth/login` | `#/views/_core/authentication/login.vue`（嵌套于 `AuthPageLayout`） | `ignoreAccess: true`、`hideInTab: true` |
+| `Login` | `/auth/login` | `#/views/_core/authentication/login.vue`（嵌套于 `AuthPageLayout`） | `ignoreAccess: true`、`hideInTab: true`；Brand Lockup 统一展示 `Ateng Solid`，左侧展示定制主副标语与浮动插画 `LoginSloganIllustration` |
 | `LoginAlias` | `/login` | 重定向至 `/auth/login` | 兼容自研版 URL 习惯与书签直达 |
 | `FallbackNotFound` | `/:path(.*)*` | `#/views/_core/fallback/not-found.vue` | 全局兜底 404 |
 

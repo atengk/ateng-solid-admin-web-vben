@@ -145,6 +145,7 @@ export function createTenantColumns(
     {
       align: 'center',
       field: 'status',
+      showOverflow: false,
       slots: { default: 'status' },
       title: '状态',
       width: 108,
@@ -159,10 +160,11 @@ export function createTenantColumns(
     {
       field: 'actions',
       fixed: 'right',
+      showOverflow: false,
       slots: { default: 'actions' },
       title: '操作',
       visible: hasRowActions,
-      width: 148,
+      width: 156,
     },
   ];
 }
@@ -245,6 +247,7 @@ export function createTenantFormSchema(
       },
       fieldName: 'accountCount',
       label: '账号配额',
+      labelClass: 'self-start',
       rules: z
         .number('账号配额须为 >= 1 的正整数（或勾选“不限制”）')
         .nullish()
@@ -266,6 +269,7 @@ export function createTenantFormSchema(
       },
       fieldName: 'expireTime',
       label: '过期时间',
+      labelClass: 'self-start',
       rules: z
         .string()
         .optional()
@@ -333,6 +337,7 @@ export function createTenantFormSchema(
       },
       fieldName: 'adminPassword',
       label: '初始密码',
+      labelClass: 'self-start pt-1',
       rules: z
         .string()
         .optional()
@@ -355,6 +360,7 @@ export function createTenantFormSchema(
       defaultValue: '',
       fieldName: 'remark',
       label: '备注',
+      labelClass: 'self-start pt-1',
       rules: z
         .string()
         .trim()

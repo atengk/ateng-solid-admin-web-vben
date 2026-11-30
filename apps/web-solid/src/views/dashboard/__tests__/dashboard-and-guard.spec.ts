@@ -1,9 +1,11 @@
+import type { MenuRecordRaw } from '@vben/types';
+
 import type { AdminProfileVO, RouteMenuVO } from '#/api';
 
 import { createApp, h, nextTick } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
-import { initStores, useAccessStore } from '@vben/stores';
+import { initStores, useAccessStore, useUserStore } from '@vben/stores';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -23,6 +25,11 @@ import {
 } from '#/store';
 
 import ForbiddenView from '../../_core/fallback/forbidden.vue';
+import {
+  DASHBOARD_MAX_SHORTCUTS,
+  flattenDashboardShortcuts,
+  resolveGreetingText,
+} from '../dashboard-helper';
 import DashboardView from '../index.vue';
 
 const apiMocks = vi.hoisted(() => ({
@@ -355,6 +362,11 @@ describe('protected dashboard, route guard & zero-menu /403 anti-deadlock', () =
       expect(container.textContent).toContain('张运维');
       expect(container.textContent).toContain('ops_admin');
       expect(container.textContent).toContain('10.0.0.8');
+      // 未配置头像时与用户列表保持一致展示首字，不回退卡通默认头像
+      expect(container.querySelector('.ant-avatar')?.textContent?.trim()).toBe(
+        '张',
+      );
+      expect(container.querySelector('img[src*="avatar-v1"]')).toBeNull();
       expect(
         container.querySelector('[data-testid="dashboard-pwd-reminder"]'),
       ).not.toBeNull();
@@ -373,6 +385,255 @@ describe('protected dashboard, route guard & zero-menu /403 anti-deadlock', () =
         sessionStorage.getItem(`${PASSWORD_REMINDER_DISMISS_PREFIX}20001`),
       ).toBe('1');
     } finally {
+      app.unmount();
+      container.remove();
+    }
+  });
+
+  it('resolves time greetings and flattens up to 12 visible shortcut menus with platformOnly flags', () => {
+    expect(resolveGreetingText(new Date(2026, 10, 30, 8, 0, 0))).toBe('早上好');
+    expect(resolveGreetingText(new Date(2026, 10, 30, 14, 0, 0))).toBe(
+      '下午好',
+    );
+    expect(resolveGreetingText(new Date(2026, 10, 30, 20, 0, 0))).toBe(
+      '晚上好',
+    );
+
+    const menus: MenuRecordRaw[] = [
+      {
+        icon: 'lucide:layout-dashboard',
+        name: '工作台',
+        path: '/dashboard',
+        show: true,
+      },
+      {
+        icon: 'ep:setting',
+        name: '组织权限',
+        path: '/system',
+        show: true,
+        children: [
+          {
+            icon: 'ep:user',
+            name: '用户管理',
+            path: '/system/user',
+            show: true,
+          },
+          {
+            icon: 'ep:menu',
+            name: '菜单管理',
+            path: '/system/menu',
+            platformOnly: true,
+            show: true,
+          },
+          {
+            icon: 'ep:hide',
+            name: '隐藏路由',
+            path: '/system/hidden',
+            show: false,
+          },
+        ],
+      },
+      {
+        icon: 'ep:link',
+        name: '开发者文档',
+        path: 'https://example.com/docs',
+        show: true,
+      },
+      ...Array.from({ length: 15 }, (_, index) => ({
+        icon: 'ep:document',
+        name: `模块 ${index + 1}`,
+        path: `/extra/mod-${index + 1}`,
+        show: true,
+      })),
+    ];
+
+    const flattened = flattenDashboardShortcuts(menus);
+    expect(flattened).toHaveLength(DASHBOARD_MAX_SHORTCUTS);
+    expect(flattened.some((item) => item.path === '/dashboard')).toBe(false);
+    expect(flattened.some((item) => item.path === '/system/hidden')).toBe(
+      false,
+    );
+    expect(flattened[0]).toEqual({
+      groupTitle: '组织权限',
+      icon: 'ep:user',
+      isExternal: false,
+      path: '/system/user',
+      platformOnly: false,
+      title: '用户管理',
+    });
+    expect(flattened[1]).toMatchObject({
+      groupTitle: '组织权限',
+      path: '/system/menu',
+      platformOnly: true,
+      title: '菜单管理',
+    });
+    expect(flattened[2]).toMatchObject({
+      isExternal: true,
+      path: 'https://example.com/docs',
+      title: '开发者文档',
+    });
+  });
+
+  it('renders shortcut grid, gates online session link by auth:online:list, and shows zero-menu logout fallback', async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        {
+          component: { render: () => h('div') },
+          name: 'Dashboard',
+          path: '/dashboard',
+        },
+        {
+          component: { render: () => h('div') },
+          name: 'SysUser',
+          path: '/system/user',
+        },
+        {
+          component: { render: () => h('div') },
+          name: 'SysOnline',
+          path: '/system/online',
+        },
+        {
+          component: { render: () => h('div') },
+          name: 'Login',
+          path: '/auth/login',
+        },
+      ],
+    });
+    await router.push('/dashboard');
+    await router.isReady();
+
+    const app = createApp({ render: () => h(DashboardView) });
+    await initStores(app, { namespace: 'dashboard-shortcuts-test' });
+    app.use(router);
+
+    const authStore = useAuthStore();
+    const accessStore = useAccessStore();
+    const userStore = useUserStore();
+    const tenantStore = useTenantStore();
+
+    authStore.setTenantEnabled(true);
+    authStore.setHasAccessibleMenus(true);
+    sessionStorage.clear();
+
+    const baseProfile = createSampleProfile({
+      nickname: '普通管理员',
+      passwordNeedsChange: false,
+      permissions: ['system:user:list'],
+      roles: ['dept_admin'],
+      tenantEnabled: true,
+      tenantId: '100',
+      tenantName: '华东分部',
+      userId: '30001',
+      username: 'dept_admin',
+    });
+
+    // authStore 通过 internal authSessionStore 持有 profile，借助 apiMocks.getAuthInfoApi 同步
+    apiMocks.getAuthInfoApi.mockResolvedValue(baseProfile);
+    accessStore.setAccessToken('tok-dept');
+    await authStore.fetchUserInfo();
+    userStore.setUserRoles(['dept_admin']);
+    accessStore.setAccessCodes(['system:user:list']);
+    accessStore.setAccessMenus([
+      {
+        icon: 'lucide:layout-dashboard',
+        name: '工作台',
+        path: '/dashboard',
+        show: true,
+      },
+      {
+        icon: 'ep:setting',
+        name: '组织权限',
+        path: '/system',
+        show: true,
+        children: [
+          {
+            icon: 'ep:user',
+            name: '用户管理',
+            path: '/system/user',
+            show: true,
+          },
+          {
+            icon: 'ep:menu',
+            name: '菜单管理',
+            path: '/system/menu',
+            platformOnly: true,
+            show: true,
+          },
+        ],
+      },
+      {
+        icon: 'ep:link',
+        name: '外链手册',
+        path: 'https://example.com/manual',
+        show: true,
+      },
+    ]);
+
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+    const container = document.createElement('div');
+    document.body.append(container);
+    app.mount(container);
+    await nextTick();
+
+    try {
+      expect(container.textContent).toContain('快捷功能导航');
+      expect(container.textContent).toContain('共 3 项可用入口');
+      expect(container.textContent).toContain('平台专属');
+      expect(container.textContent).toContain('华东分部 (100)');
+      expect(
+        container.querySelector('[data-testid="dashboard-online-link"]'),
+      ).toBeNull();
+
+      // 点击外链快捷入口
+      const externalBtn = container.querySelector(
+        '[data-testid="dashboard-shortcut-https://example.com/manual"]',
+      ) as HTMLButtonElement | null;
+      externalBtn?.click();
+      await nextTick();
+      expect(openSpy).toHaveBeenCalledTimes(1);
+
+      // 点击路由快捷入口
+      const userBtn = container.querySelector(
+        '[data-testid="dashboard-shortcut-/system/user"]',
+      ) as HTMLButtonElement | null;
+      userBtn?.click();
+      await vi.waitFor(() => {
+        expect(router.currentRoute.value.path).toBe('/system/user');
+      });
+
+      // 授予 auth:online:list 后渲染在线会话快捷链接
+      accessStore.setAccessCodes(['system:user:list', 'auth:online:list']);
+      await nextTick();
+      const onlineLink = container.querySelector(
+        '[data-testid="dashboard-online-link"]',
+      ) as HTMLButtonElement | null;
+      expect(onlineLink).not.toBeNull();
+      onlineLink?.click();
+      await vi.waitFor(() => {
+        expect(router.currentRoute.value.path).toBe('/system/online');
+      });
+
+      // 零菜单时切换为受限提示卡且可触发退出登录
+      tenantStore.resetLocalTenant();
+      authStore.setHasAccessibleMenus(false);
+      accessStore.setAccessMenus([]);
+      await nextTick();
+      expect(
+        container.querySelector('[data-testid="dashboard-empty-menus-card"]'),
+      ).not.toBeNull();
+
+      apiMocks.logoutApi.mockResolvedValueOnce(undefined);
+      const logoutBtn = container.querySelector(
+        '[data-testid="dashboard-empty-logout-btn"]',
+      ) as HTMLButtonElement | null;
+      expect(logoutBtn).not.toBeNull();
+      logoutBtn?.click();
+      await vi.waitFor(() => {
+        expect(accessStore.accessToken).toBeNull();
+      });
+    } finally {
+      openSpy.mockRestore();
       app.unmount();
       container.remove();
     }

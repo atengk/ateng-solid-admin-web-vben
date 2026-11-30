@@ -69,6 +69,10 @@ interface MenuRecordRaw extends MenuRecordBadgeRaw {
    */
   path: string;
   /**
+   * 是否平台专属菜单（仅平台默认租户可见）
+   */
+  platformOnly?: boolean;
+  /**
    * 菜单参数
    */
   query?: Recordable<any>;

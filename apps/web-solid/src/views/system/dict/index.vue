@@ -43,9 +43,9 @@ const selectedType = ref<DictTypeVO | null>(null);
     data-testid="sys-dict-page"
     :left-max-width="58"
     :left-min-width="32"
-    :left-width="44"
+    :left-width="46"
     resizable
-    :right-width="56"
+    :right-width="54"
     split-line
   >
     <template #left>

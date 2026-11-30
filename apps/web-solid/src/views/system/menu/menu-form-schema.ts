@@ -128,6 +128,7 @@ export function createMenuFormSchema(
       component: 'Switch',
       componentProps: {
         checkedChildren: '外链',
+        class: 'w-auto',
         'data-testid': 'menu-form-external',
         unCheckedChildren: '内页',
       },
@@ -346,6 +347,7 @@ export function createMenuFormSchema(
       component: 'Switch',
       componentProps: {
         checkedChildren: '缓存',
+        class: 'w-auto',
         'data-testid': 'menu-form-keep-alive',
         unCheckedChildren: '不缓存',
       },
@@ -374,6 +376,7 @@ export function createMenuFormSchema(
       defaultValue: false,
       fieldName: 'platformOnly',
       label: '平台专属',
+      labelClass: 'self-start',
     },
   ];
 }

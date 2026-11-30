@@ -101,10 +101,11 @@ function buildColumns(): VxeGridPropTypes.Columns<DeptTreeVO> {
     {
       field: 'actions',
       fixed: 'right',
+      showOverflow: false,
       slots: { default: 'actions' },
       title: '操作',
       visible: hasRowActions.value,
-      width: 230,
+      width: 240,
     },
   ];
 }

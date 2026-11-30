@@ -3,6 +3,7 @@ import { computed, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
 import { useWatermark } from '@vben/hooks';
+import { LockKeyhole } from '@vben/icons';
 import { BasicLayout, LockScreen, UserDropdown } from '@vben/layouts';
 import { preferences, usePreferences } from '@vben/preferences';
 import { useUserStore } from '@vben/stores';
@@ -10,6 +11,7 @@ import { useUserStore } from '@vben/stores';
 import { TenantObserveBanner, TenantSwitcher } from '#/components';
 import { $t } from '#/locales';
 import { useAuthStore, useTenantStore } from '#/store';
+import { formatAvatarInitial, normalizeAvatarSrc } from '#/utils';
 
 const router = useRouter();
 const userStore = useUserStore();
@@ -26,10 +28,24 @@ const menus = computed(() => [
     icon: 'lucide:user',
     text: $t('page.auth.profile'),
   },
+  {
+    handler: () => {
+      void router.push({ name: 'Profile', query: { tab: 'password' } });
+    },
+    icon: LockKeyhole,
+    text: $t('page.auth.changePassword'),
+  },
 ]);
 
 const avatar = computed(() => {
-  return userStore.userInfo?.avatar || preferences.app.defaultAvatar;
+  return normalizeAvatarSrc(userStore.userInfo?.avatar);
+});
+
+const avatarText = computed(() => {
+  return formatAvatarInitial(
+    authStore.profile?.nickname ?? userStore.userInfo?.realName,
+    authStore.profile?.username ?? userStore.userInfo?.username,
+  );
 });
 
 async function handleLogout() {
@@ -79,6 +95,7 @@ watch(
 <template>
   <BasicLayout
     :avatar
+    logo-text="Ateng Solid"
     :text="userStore.userInfo?.realName"
     @clear-preferences-and-logout="handleLogout"
     @logout="handleLogout"
@@ -92,6 +109,7 @@ watch(
     <template #user-dropdown>
       <UserDropdown
         :avatar
+        :avatar-text="avatarText"
         :menus
         :text="userStore.userInfo?.realName"
         :description="userStore.userInfo?.username || ''"
@@ -100,7 +118,12 @@ watch(
       />
     </template>
     <template #lock-screen>
-      <LockScreen :avatar @to-login="handleLogout" />
+      <LockScreen
+        :avatar
+        :avatar-text="avatarText"
+        :text="userStore.userInfo?.realName"
+        @to-login="handleLogout"
+      />
     </template>
   </BasicLayout>
 </template>

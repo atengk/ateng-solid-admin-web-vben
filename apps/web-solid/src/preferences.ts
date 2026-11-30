@@ -1,4 +1,7 @@
-import { defineOverridesPreferences } from '@vben/preferences';
+import {
+  defineOverridesPreferences,
+  updatePreferences,
+} from '@vben/preferences';
 
 /**
  * 实例品牌与默认偏好单源覆写配置（静态归属当前系统实例，切租户不变标）。
@@ -9,6 +12,7 @@ import { defineOverridesPreferences } from '@vben/preferences';
 export const overridesPreferences = defineOverridesPreferences({
   app: {
     accessMode: 'backend',
+    defaultAvatar: '',
     defaultHomePath: '/dashboard',
     enableRefreshToken: false,
     locale: 'zh-CN',
@@ -28,11 +32,50 @@ export const overridesPreferences = defineOverridesPreferences({
     enable: true,
     source: '/logo.svg',
   },
+  navigation: {
+    accordion: false,
+  },
   theme: {
     builtinType: 'default',
     colorPrimary: '#1d4ed8',
   },
   widget: {
     languageToggle: false,
+    timezone: false,
+    timezoneButtonPosition: 'none',
   },
 });
+
+const PREFERENCE_MIGRATION_VERSION = '2026-11-30-v1';
+
+/**
+ * 一次性同步实例默认偏好迁移：清理历史浏览器缓存残留的顶栏/用户菜单时区入口、手风琴折叠与默认卡通头像。
+ *
+ * @param namespace 应用缓存命名空间
+ */
+export function applySolidPreferenceMigrations(namespace: string): void {
+  const defaultsPatch = {
+    app: { defaultAvatar: '' },
+    navigation: { accordion: false },
+    widget: {
+      timezone: false,
+      timezoneButtonPosition: 'none' as const,
+    },
+  };
+
+  if (typeof localStorage === 'undefined') {
+    updatePreferences(defaultsPatch);
+    return;
+  }
+
+  const migrationKey = `${namespace}-solid-pref-migration`;
+  try {
+    if (localStorage.getItem(migrationKey) === PREFERENCE_MIGRATION_VERSION) {
+      return;
+    }
+    updatePreferences(defaultsPatch);
+    localStorage.setItem(migrationKey, PREFERENCE_MIGRATION_VERSION);
+  } catch {
+    updatePreferences(defaultsPatch);
+  }
+}

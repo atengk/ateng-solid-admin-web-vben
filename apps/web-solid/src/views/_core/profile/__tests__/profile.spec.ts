@@ -273,6 +273,13 @@ describe('/profile personal center integration', () => {
 
       // 基本资料表单绑定内存真明文（而非脱敏串）
       expect(getInputValue(container, 'profile-nickname-input')).toBe('张运维');
+      expect(
+        container
+          .querySelector(
+            '[data-testid="profile-overview-card"] .ant-descriptions-item-label',
+          )
+          ?.getAttribute('style'),
+      ).toContain('nowrap');
       expect(getInputValue(container, 'profile-phone-input')).toBe(
         '13800138000',
       );

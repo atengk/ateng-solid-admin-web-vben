@@ -5,7 +5,7 @@ import { computed, nextTick, ref } from 'vue';
 
 import { useVbenModal } from '@vben/common-ui';
 
-import { Alert, message } from 'antdv-next';
+import { Alert, message, TextArea } from 'antdv-next';
 
 import { useVbenForm, z } from '#/adapter/form';
 import {
@@ -52,7 +52,7 @@ const BASE_CONFIG_KEY_PROPS = {
   placeholder: '例如 sys.user.initPassword 或 portal.welcome.title',
 } as const;
 const BASE_CONFIG_VALUE_PROPS = {
-  class: 'font-mono',
+  class: 'w-full font-mono',
   'data-testid': 'config-form-value',
   maxlength: 2000,
   rows: 3,
@@ -177,6 +177,7 @@ const [Form, formApi] = useVbenForm({
       },
       fieldName: 'configValue',
       label: '参数键值',
+      labelClass: 'self-start pt-1',
     },
     {
       component: 'Input',
@@ -196,6 +197,7 @@ const [Form, formApi] = useVbenForm({
       defaultValue: '',
       fieldName: 'remark',
       label: '备注',
+      labelClass: 'self-start pt-1',
       rules: z
         .string()
         .trim()
@@ -403,18 +405,23 @@ async function handleConfirm(): Promise<void> {
 
       <template v-else>
         <Form>
+          <template #configValue="slotProps">
+            <div class="flex w-full flex-col gap-1.5">
+              <TextArea v-bind="slotProps.componentProps" />
+              <PasswordPolicyChecklist
+                v-if="isInitPasswordKey"
+                :password="currentConfigValue"
+                test-id="config-password-policy"
+              />
+            </div>
+          </template>
+
           <template #configType>
             <div data-testid="config-form-type">
               <DictTag code="configType" :value="currentConfigType" />
             </div>
           </template>
         </Form>
-
-        <PasswordPolicyChecklist
-          v-if="isInitPasswordKey"
-          :password="currentConfigValue"
-          test-id="config-password-policy"
-        />
       </template>
     </div>
   </Modal>

@@ -127,6 +127,7 @@ export function createUserColumns(
     },
     {
       field: 'status',
+      showOverflow: false,
       slots: { default: 'status' },
       title: '状态',
       width: 100,
@@ -141,10 +142,11 @@ export function createUserColumns(
     {
       field: 'actions',
       fixed: 'right',
+      showOverflow: false,
       slots: { default: 'actions' },
       title: '操作',
       visible: hasRowActions,
-      width: 224,
+      width: 240,
     },
   ];
 }
@@ -206,6 +208,7 @@ export function createUserFormSchema(
       },
       fieldName: 'password',
       label: '初始密码',
+      labelClass: 'self-start pt-1',
       rules: z
         .string()
         .optional()
@@ -270,12 +273,14 @@ export function createUserFormSchema(
       defaultValue: [],
       fieldName: 'postIds',
       label: '所属岗位',
+      labelClass: 'self-start pt-1',
     },
     {
       component: 'Select',
       defaultValue: [],
       fieldName: 'roleIds',
       label: '分配角色',
+      labelClass: 'self-start pt-1',
     },
     {
       component: 'DictRadioGroup',
@@ -309,6 +314,7 @@ export function createUserFormSchema(
       defaultValue: '',
       fieldName: 'remark',
       label: '备注',
+      labelClass: 'self-start pt-1',
       rules: z
         .string()
         .trim()

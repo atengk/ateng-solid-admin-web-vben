@@ -123,6 +123,7 @@ export function createOperLogColumns(): VxeGridPropTypes.Columns<OperLogVO> {
       align: 'left',
       field: 'requestUrl',
       minWidth: 178,
+      showOverflow: false,
       slots: { default: 'requestUrl' },
       title: '请求方式与路径',
     },
@@ -169,6 +170,7 @@ export function createOperLogColumns(): VxeGridPropTypes.Columns<OperLogVO> {
     {
       field: 'actions',
       fixed: 'right',
+      showOverflow: false,
       slots: { default: 'actions' },
       title: '操作',
       width: 82,

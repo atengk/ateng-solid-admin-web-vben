@@ -69,6 +69,10 @@ interface Props {
    */
   avatarDotClass?: ClassType;
   /**
+   * 无头像或图片加载失败时的兜底首字文本
+   */
+  avatarText?: string;
+  /**
    * @zh_CN 描述
    */
   description?: string;
@@ -103,6 +107,7 @@ const props = withDefaults(defineProps<Props>(), {
   avatar: '',
   avatarDot: true,
   avatarDotClass: 'bottom-0 right-1 border-2 size-4 bg-green-500',
+  avatarText: '',
   description: '',
   menus: () => [],
   tagText: '',
@@ -338,6 +343,7 @@ if (preferences.shortcutKeys.enable) {
   <LockModal
     v-if="showLockInDropdown"
     :avatar="avatar"
+    :avatar-text="avatarText"
     :text="text"
     @submit="handleSubmitLock"
   />
@@ -383,6 +389,7 @@ if (preferences.shortcutKeys.enable) {
         <div class="flex-center hover:text-accent-foreground">
           <VbenAvatar
             :alt="text"
+            :fallback-text="avatarText"
             :src="avatar"
             class="size-8"
             :dot="avatarDot"
@@ -396,6 +403,7 @@ if (preferences.shortcutKeys.enable) {
         <DropdownMenuLabel class="flex items-center p-3">
           <VbenAvatar
             :alt="text"
+            :fallback-text="avatarText"
             :src="avatar"
             class="size-12"
             :dot="avatarDot"

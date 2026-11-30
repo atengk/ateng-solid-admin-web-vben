@@ -280,6 +280,87 @@ export async function generateAccess(
     IFrameView,
   };
 
+  type RawRouteMenuNode = Parameters<
+    typeof convertRouteMenusToVbenRoutes
+  >[0][number];
+
+  function normalizeMenuPath(
+    rawPath: string,
+    parentPath: string,
+    isExternalHttp: boolean,
+  ): string {
+    if (isExternalHttp) {
+      return rawPath;
+    }
+    if (rawPath.startsWith('/')) {
+      return rawPath.replaceAll(/\/+/g, '/');
+    }
+    if (rawPath) {
+      const base = parentPath === '/' ? '' : parentPath;
+      return `${base}/${rawPath}`.replaceAll(/\/+/g, '/');
+    }
+    return parentPath;
+  }
+
+  function collectPlatformOnlyPaths(
+    nodes: readonly RawRouteMenuNode[],
+    parentPath = '',
+    inheritedPlatformOnly = false,
+    target: Set<string> = new Set(),
+  ): Set<string> {
+    for (const node of nodes) {
+      const rawPath = (node.path ?? '').trim();
+      const isExternalHttp = /^https?:\/\//i.test(rawPath);
+      const normalizedPath = normalizeMenuPath(
+        rawPath,
+        parentPath,
+        isExternalHttp,
+      );
+
+      const currentPlatformOnly =
+        inheritedPlatformOnly || Boolean(node.platformOnly);
+
+      if (currentPlatformOnly) {
+        if (normalizedPath) {
+          target.add(normalizedPath);
+        }
+        if (isExternalHttp && node.id) {
+          target.add(`/iframe-${node.id}`);
+        }
+      }
+
+      if (Array.isArray(node.children) && node.children.length > 0) {
+        collectPlatformOnlyPaths(
+          node.children,
+          normalizedPath,
+          currentPlatformOnly,
+          target,
+        );
+      }
+    }
+    return target;
+  }
+
+  function attachPlatformOnlyMenus(
+    menus: readonly MenuRecordRaw[],
+    platformOnlyPaths: ReadonlySet<string>,
+  ): MenuRecordRaw[] {
+    if (platformOnlyPaths.size === 0) {
+      return [...menus];
+    }
+    return menus.map((menu) => {
+      const nextChildren = Array.isArray(menu.children)
+        ? attachPlatformOnlyMenus(menu.children, platformOnlyPaths)
+        : undefined;
+      const isPlatformOnly = platformOnlyPaths.has(menu.path);
+      return {
+        ...menu,
+        ...(isPlatformOnly ? { platformOnly: true } : {}),
+        ...(nextChildren ? { children: nextChildren } : {}),
+      };
+    });
+  }
+
   const rawMenus = options.preloadedMenus ?? (await getAuthRoutesApi());
   const accessible = hasAccessibleBusinessMenus(rawMenus);
   authStore.setHasAccessibleMenus(accessible);
@@ -292,6 +373,7 @@ export async function generateAccess(
   }
 
   const convertedRoutes = convertRouteMenusToVbenRoutes(rawMenus, pageMap);
+  const platformOnlyPaths = collectPlatformOnlyPaths(rawMenus);
 
   const result = await generateAccessible('backend', {
     ...options,
@@ -310,7 +392,10 @@ export async function generateAccess(
   };
 
   return {
-    accessibleMenus: [dashboardMenu, ...result.accessibleMenus],
+    accessibleMenus: [
+      dashboardMenu,
+      ...attachPlatformOnlyMenus(result.accessibleMenus, platformOnlyPaths),
+    ],
     accessibleRoutes: result.accessibleRoutes,
   };
 }

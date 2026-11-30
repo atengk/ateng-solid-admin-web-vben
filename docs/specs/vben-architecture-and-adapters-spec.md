@@ -14,14 +14,14 @@ ateng-solid-admin-web-vben/
 │   ├── src/
 │   │   ├── adapter/                 # VBen Form / VxeTable / antdv-next 组件注册适配层
 │   │   ├── api/                     # /admin/** HTTP 客户端、查询编码、下载、错误归一与域 API
-│   │   ├── components/              # 13 个业务增强共享控件（字典、部门树、Excel、多租户等）
-│   │   ├── layouts/                 # VBen AuthPageLayout / BasicLayout 装配（含观察态横幅与租户切换器）
-│   │   ├── locales/                 # vue-i18n 多语言扩展（zh-CN / en-US）
+│   │   ├── components/              # 业务增强共享控件（字典、部门树、Excel、多租户、登录插画等）
+│   │   ├── layouts/                 # VBen AuthPageLayout（Ateng Solid + 浮动插画）/ BasicLayout（观察态横幅、租户切换器、个人中心/修改密码下拉）
+│   │   ├── locales/                 # vue-i18n 多语言扩展（zh-CN / en-US，含登录页独立品牌文案覆盖）
 │   │   ├── router/                  # 静态路由、动态路由递归转换、导航守卫、redirect 清洗与重置
 │   │   ├── store/                   # Pinia 认证会话底座、认证 Store 与多租户观察态 Store
 │   │   ├── utils/                   # 双向图标、字典与枚举缓存、脱敏、强口令策略、防环树工具
-│   │   └── views/                   # _core（登录/个人中心/403/404/占位）与 12 个 system 业务域页面
-│   ├── .env / .env.development      # VITE_APP_NAMESPACE=solid-vben · VITE_PORT=28001
+│   │   └── views/                   # _core（登录/个人中心/403/404/占位）、四段式工作台与 12 个 system 业务域页面
+│   ├── .env / .env.development      # VITE_APP_TITLE=Ateng Solid 管理后台 · VITE_APP_NAMESPACE=solid-vben · VITE_PORT=28001
 │   ├── package.json                 # 应用依赖真源（通过 catalog: / workspace:* 继承根工作区）
 │   └── vite.config.ts               # 本地 /admin 代理、同源 Host 保护与 120s 长请求超时
 ├── packages/                        # 保留精简的 VBen v5 核心底座包（@vben/*、@vben-core/*）

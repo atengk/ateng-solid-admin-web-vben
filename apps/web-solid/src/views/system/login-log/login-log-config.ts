@@ -145,6 +145,7 @@ export function createLoginLogColumns(): VxeGridPropTypes.Columns<LoginLogVO> {
       align: 'left',
       field: 'msg',
       minWidth: 186,
+      showOverflow: false,
       slots: { default: 'msg' },
       title: '提示消息',
     },

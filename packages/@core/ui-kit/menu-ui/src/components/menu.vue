@@ -65,6 +65,7 @@ const openedMenus = ref<MenuProvider['openedMenus']>(
 const activePath = ref<MenuProvider['activePath']>(props.defaultActive);
 const items = ref<MenuProvider['items']>({});
 const subMenus = ref<MenuProvider['subMenus']>({});
+const appliedDefaultOpeneds = new Set<string>();
 const mouseInChild = ref(false);
 
 const isMenuPopup = computed<MenuProvider['isMenuPopup']>(() => {
@@ -92,11 +93,22 @@ const getSlot = computed(() => {
 watch(
   () => props.collapse,
   (value) => {
-    if (value) openedMenus.value = [];
+    if (value) {
+      openedMenus.value = [];
+    } else {
+      expandDefaultOpeneds(true);
+      initMenu();
+    }
   },
 );
 
 watch(items.value, initMenu);
+watch(subMenus.value, () => expandDefaultOpeneds(), { flush: 'post' });
+watch(
+  () => props.defaultOpeneds,
+  () => expandDefaultOpeneds(),
+  { flush: 'post' },
+);
 
 watch(
   () => props.defaultActive,
@@ -222,8 +234,27 @@ useMenuScroll(activePath, {
 //   scrollToActiveItem();
 // });
 
+function expandDefaultOpeneds(force = false) {
+  if (props.collapse || props.accordion || !props.defaultOpeneds?.length) {
+    return;
+  }
+
+  props.defaultOpeneds.forEach((path) => {
+    if (!force && appliedDefaultOpeneds.has(path)) {
+      return;
+    }
+    const subMenu = subMenus.value[path];
+    if (subMenu) {
+      openMenu(path, subMenu.parentPaths);
+      appliedDefaultOpeneds.add(path);
+    }
+  });
+}
+
 // 默认展开菜单
 function initMenu() {
+  expandDefaultOpeneds();
+
   const parentPaths = getActivePaths();
 
   // 展开该菜单项的路径上所有子菜单
@@ -318,6 +349,7 @@ function addSubMenu(subMenu: MenuItemRegistered) {
 }
 
 function removeSubMenu(subMenu: MenuItemRegistered) {
+  appliedDefaultOpeneds.delete(subMenu.path);
   Reflect.deleteProperty(subMenus.value, subMenu.path);
 }
 

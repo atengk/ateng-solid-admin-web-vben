@@ -1,5 +1,6 @@
 {
   "auth": {
+    "changePassword": "修改密码",
     "login": "登录",
     "profile": "个人中心"
   },

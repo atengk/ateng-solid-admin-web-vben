@@ -7,14 +7,7 @@ import { SUPER_ADMIN_ROLE } from '@vben/access';
 import { useVbenDrawer } from '@vben/common-ui';
 import { useUserStore } from '@vben/stores';
 
-import {
-  Alert,
-  InputPassword,
-  Select,
-  SelectOption,
-  Tag,
-  TreeSelect,
-} from 'antdv-next';
+import { Alert, InputPassword, Select, Tag, TreeSelect } from 'antdv-next';
 
 import { useVbenForm } from '#/adapter/form';
 import { DEFAULT_TENANT_ID } from '#/api';
@@ -116,6 +109,23 @@ const assignableRoleOptions = computed(() =>
     currentRoleIds.value,
     targetBuiltinSuperAdmin.value,
   ),
+);
+
+const postSelectOptions = computed(() =>
+  assignablePostOptions.value.map((item) => ({
+    disabled: item.disabled,
+    label: item.postName,
+    status: item.status,
+    value: item.id,
+  })),
+);
+
+const roleSelectOptions = computed(() =>
+  assignableRoleOptions.value.map((item) => ({
+    disabled: item.disabled,
+    label: item.roleName,
+    value: item.id,
+  })),
 );
 
 const [Form, formApi] = useVbenForm({
@@ -269,6 +279,7 @@ const { handleConfirm, initializeDrawer } = useUserDrawerActions({
             :max-tag-count="3"
             mode="multiple"
             option-filter-prop="label"
+            :options="postSelectOptions"
             placeholder="请选择所属岗位"
             show-search
             :value="
@@ -278,18 +289,14 @@ const { handleConfirm, initializeDrawer } = useUserDrawerActions({
               (val) => slotProps.componentField['onUpdate:modelValue'](val)
             "
           >
-            <SelectOption
-              v-for="item in assignablePostOptions"
-              :key="item.id"
-              :disabled="item.disabled"
-              :label="item.postName"
-              :value="item.id"
-            >
+            <template #optionRender="{ option }">
               <div class="flex items-center justify-between gap-2">
-                <span>{{ item.postName }}</span>
-                <Tag v-if="item.status === 1" color="default">已停用</Tag>
+                <span>{{ option.label }}</span>
+                <Tag v-if="option.data?.status === 1" color="default">
+                  已停用
+                </Tag>
               </div>
-            </SelectOption>
+            </template>
           </Select>
         </template>
 
@@ -303,6 +310,7 @@ const { handleConfirm, initializeDrawer } = useUserDrawerActions({
               :max-tag-count="3"
               mode="multiple"
               option-filter-prop="label"
+              :options="roleSelectOptions"
               placeholder="请选择分配角色"
               show-search
               :value="
@@ -311,15 +319,7 @@ const { handleConfirm, initializeDrawer } = useUserDrawerActions({
               @update:value="
                 (val) => slotProps.componentField['onUpdate:modelValue'](val)
               "
-            >
-              <SelectOption
-                v-for="item in assignableRoleOptions"
-                :key="item.id"
-                :disabled="item.disabled"
-                :label="item.roleName"
-                :value="item.id"
-              />
-            </Select>
+            />
             <p
               v-if="isEditingSelf"
               class="m-0 text-xs text-muted-foreground"

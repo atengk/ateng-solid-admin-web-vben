@@ -91,10 +91,11 @@ export function createPackageColumns(
     {
       field: 'actions',
       fixed: 'right',
+      showOverflow: false,
       slots: { default: 'actions' },
       title: '操作',
       visible: hasRowActions,
-      width: 148,
+      width: 156,
     },
   ];
 }
@@ -136,6 +137,7 @@ export function createPackageFormSchema(): VbenFormSchema[] {
       defaultValue: [],
       fieldName: 'menuIds',
       label: '菜单权限',
+      labelClass: 'self-start pt-1',
     },
     {
       component: 'Textarea',
@@ -149,6 +151,7 @@ export function createPackageFormSchema(): VbenFormSchema[] {
       defaultValue: '',
       fieldName: 'remark',
       label: '备注',
+      labelClass: 'self-start pt-1',
       rules: z
         .string()
         .trim()

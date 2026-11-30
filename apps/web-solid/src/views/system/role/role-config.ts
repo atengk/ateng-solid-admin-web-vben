@@ -86,6 +86,7 @@ export function createRoleColumns(
     },
     {
       field: 'status',
+      showOverflow: false,
       slots: { default: 'status' },
       title: '状态',
       width: 108,
@@ -100,6 +101,7 @@ export function createRoleColumns(
     {
       field: 'actions',
       fixed: 'right',
+      showOverflow: false,
       slots: { default: 'actions' },
       title: '操作',
       visible: hasRowActions,
@@ -187,6 +189,7 @@ export function createRoleFormSchema(): VbenFormSchema[] {
       defaultValue: [],
       fieldName: 'menuIds',
       label: '菜单权限',
+      labelClass: 'self-start pt-1',
     },
     {
       component: 'Textarea',
@@ -200,6 +203,7 @@ export function createRoleFormSchema(): VbenFormSchema[] {
       defaultValue: '',
       fieldName: 'remark',
       label: '备注',
+      labelClass: 'self-start pt-1',
       rules: z
         .string()
         .trim()
