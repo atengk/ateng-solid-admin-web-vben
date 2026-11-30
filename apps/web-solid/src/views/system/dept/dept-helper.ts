@@ -1,6 +1,6 @@
 import type { DeptTreeVO, UserOptionVO } from '#/api';
 
-import { maskEmail, maskPhone } from '#/utils';
+import { formatMaskedEmail, formatMaskedPhone } from '#/utils';
 
 /**
  * 部门管理视图与弹窗共用纯逻辑辅助工具（电话/邮箱校验正则、负责人格式化与列表脱敏兜底）。
@@ -51,14 +51,7 @@ export function formatUserOptionLabel(option: UserOptionVO): string {
  * @returns 脱敏后的联系电话或 `'--'`
  */
 export function formatDeptListPhone(phone?: null | string): string {
-  const trimmed = typeof phone === 'string' ? phone.trim() : '';
-  if (!trimmed) {
-    return '--';
-  }
-  if (trimmed.includes('*')) {
-    return trimmed;
-  }
-  return maskPhone(trimmed) || '--';
+  return formatMaskedPhone(phone);
 }
 
 /**
@@ -68,14 +61,7 @@ export function formatDeptListPhone(phone?: null | string): string {
  * @returns 脱敏后的电子邮箱或 `'--'`
  */
 export function formatDeptListEmail(email?: null | string): string {
-  const trimmed = typeof email === 'string' ? email.trim() : '';
-  if (!trimmed) {
-    return '--';
-  }
-  if (trimmed.includes('*')) {
-    return trimmed;
-  }
-  return maskEmail(trimmed) || '--';
+  return formatMaskedEmail(email);
 }
 
 /**

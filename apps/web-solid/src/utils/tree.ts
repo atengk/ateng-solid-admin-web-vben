@@ -20,6 +20,221 @@ export interface TreeNodeLike {
   id: string;
 }
 
+/**
+ * 收集通用树结构中的全部节点雪花主键（深度优先，可用于全选或全量展开）。
+ *
+ * @param nodes 树节点列表
+ * @returns 树中全部有效节点主键数组
+ */
+export function collectTreeNodeIds(nodes: readonly TreeNodeLike[]): string[] {
+  const result: string[] = [];
+  const walk = (items: readonly TreeNodeLike[]): void => {
+    for (const item of items) {
+      if (item.id) {
+        result.push(item.id);
+      }
+      if (item.children?.length) {
+        walk(item.children);
+      }
+    }
+  };
+  if (Array.isArray(nodes)) {
+    walk(nodes);
+  }
+  return result;
+}
+
+/**
+ * 判断通用树结构中是否存在指定主键的节点。
+ *
+ * @param nodes 树节点列表
+ * @param targetId 目标节点主键
+ * @returns 命中节点返回 `true`
+ */
+export function treeContainsNodeId(
+  nodes: readonly TreeNodeLike[],
+  targetId?: null | string,
+): boolean {
+  const trimmed = targetId?.trim();
+  if (!trimmed || !Array.isArray(nodes)) {
+    return false;
+  }
+  return nodes.some(
+    (item) =>
+      item.id === trimmed ||
+      (Boolean(item.children?.length) &&
+        treeContainsNodeId(item.children ?? [], trimmed)),
+  );
+}
+
+/**
+ * 收集给定目标节点主键集合在树中的所有祖先节点主键（不含目标节点本身，用于联动态补全半选父目录）。
+ *
+ * @param nodes 完整树节点列表
+ * @param targetIds 已选目标节点主键集合
+ * @returns 去重后的祖先节点主键集合
+ */
+export function collectTreeAncestorIds(
+  nodes: readonly TreeNodeLike[],
+  targetIds: readonly string[],
+): Set<string> {
+  const targetSet = new Set(targetIds.map((id) => id.trim()).filter(Boolean));
+  const ancestors = new Set<string>();
+  if (targetSet.size === 0 || !Array.isArray(nodes)) {
+    return ancestors;
+  }
+
+  const walk = (items: readonly TreeNodeLike[], path: string[]): void => {
+    for (const item of items) {
+      if (targetSet.has(item.id)) {
+        for (const ancestorId of path) {
+          ancestors.add(ancestorId);
+        }
+      }
+      if (item.children?.length) {
+        walk(item.children, [...path, item.id]);
+      }
+    }
+  };
+  walk(nodes, []);
+  return ancestors;
+}
+
+/**
+ * 将树节点主键列表去重并剔除空白字符串，保持原有顺序。
+ *
+ * @param keys 原始主键数组
+ * @returns 去重后的字符串主键数组
+ */
+export function normalizeUniqueTreeIds(
+  keys?: null | readonly (number | string)[],
+): string[] {
+  if (!Array.isArray(keys)) {
+    return [];
+  }
+  const seen = new Set<string>();
+  for (const raw of keys) {
+    const trimmed = String(raw ?? '').trim();
+    if (trimmed) {
+      seen.add(trimmed);
+    }
+  }
+  return [...seen];
+}
+
+/**
+ * 收集树结构中所有末端叶子节点的主键集合。
+ *
+ * @param nodes 树节点列表
+ * @returns 叶子节点主键集合
+ */
+export function collectTreeLeafIdSet(
+  nodes: readonly TreeNodeLike[],
+): Set<string> {
+  const leafSet = new Set<string>();
+  const walk = (items: readonly TreeNodeLike[]): void => {
+    for (const item of items) {
+      if (!item.children || item.children.length === 0) {
+        if (item.id) {
+          leafSet.add(item.id);
+        }
+      } else {
+        walk(item.children);
+      }
+    }
+  };
+  if (Array.isArray(nodes)) {
+    walk(nodes);
+  }
+  return leafSet;
+}
+
+/**
+ * 计算树组件在联动态（`strictly = true`）或独立态（`strictly = false`）下应传入的初始勾选主键：
+ * - 联动态仅传入末端叶子节点主键，防止半选父节点触发子孙全选导致兄弟节点误选；
+ * - 独立态原样返回去重主键。
+ *
+ * @param nodes 树节点列表
+ * @param boundIds 服务端已绑定节点主键集合
+ * @param strictly 是否开启父子联动
+ * @returns 适配树控件 `checkedKeys` 的主键数组
+ */
+export function resolveInitialCheckedTreeKeys(
+  nodes: readonly TreeNodeLike[],
+  boundIds: readonly string[],
+  strictly: boolean,
+): string[] {
+  const normalized = normalizeUniqueTreeIds(boundIds);
+  if (!strictly) {
+    return normalized;
+  }
+  const leafSet = collectTreeLeafIdSet(nodes);
+  return normalized.filter((id) => leafSet.has(id));
+}
+
+/**
+ * 判断联动态或独立态树勾选是否已覆盖整棵树全部可选节点。
+ *
+ * @param nodes 树节点列表
+ * @param checkedKeys 当前已勾选主键数组
+ * @param strictly 是否处于父子联动模式
+ * @returns 已全部选中返回 `true`
+ */
+export function isTreeAllSelected(
+  nodes: readonly TreeNodeLike[],
+  checkedKeys: readonly string[],
+  strictly: boolean,
+): boolean {
+  const checkedSet = new Set(normalizeUniqueTreeIds(checkedKeys));
+  if (checkedSet.size === 0) {
+    return false;
+  }
+  if (!strictly) {
+    const allIds = collectTreeNodeIds(nodes);
+    return allIds.length > 0 && allIds.every((id) => checkedSet.has(id));
+  }
+  const leafIds = [...collectTreeLeafIdSet(nodes)];
+  return leafIds.length > 0 && leafIds.every((id) => checkedSet.has(id));
+}
+
+/**
+ * 在联动态下根据全选节点推导其所有被完全覆盖的父级节点（所有子孙均被勾选时提升父节点），
+ * 避免仅传叶子回显后直接保存时丢失全选父目录；半选父节点不会被提升。
+ *
+ * @param nodes 树节点列表
+ * @param checkedKeys 当前已全选节点主键
+ * @param strictly 是否处于父子联动模式
+ * @returns 去重后的完整全选节点主键数组
+ */
+export function collectLinkedFullCheckedIds(
+  nodes: readonly TreeNodeLike[],
+  checkedKeys: readonly string[],
+  strictly: boolean,
+): string[] {
+  const checkedSet = new Set(normalizeUniqueTreeIds(checkedKeys));
+  if (!strictly || checkedSet.size === 0 || !Array.isArray(nodes)) {
+    return [...checkedSet];
+  }
+
+  const walk = (item: TreeNodeLike): boolean => {
+    const children = item.children ?? [];
+    if (children.length === 0) {
+      return checkedSet.has(item.id);
+    }
+    const allChildrenChecked = children.every((child) => walk(child));
+    if (allChildrenChecked) {
+      checkedSet.add(item.id);
+      return true;
+    }
+    return false;
+  };
+
+  for (const root of nodes) {
+    walk(root);
+  }
+  return [...checkedSet];
+}
+
 /** 适配 `antdv-next` `TreeSelect` 的部门选择器选项节点 */
 export interface DeptSelectorOption {
   /** 部门主键（顶级虚拟节点为 `'0'`） */

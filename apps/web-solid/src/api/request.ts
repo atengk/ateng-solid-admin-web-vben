@@ -130,7 +130,7 @@ function stringifyHeaderValue(val: unknown): string {
   return '';
 }
 
-function getHeaderValue(headers: unknown, targetKey: string): string {
+export function getHeaderValue(headers: unknown, targetKey: string): string {
   if (!headers || typeof headers !== 'object') {
     return '';
   }

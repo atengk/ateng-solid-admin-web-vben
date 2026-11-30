@@ -1,5 +1,6 @@
 export * from './auth';
 export * from './core/upload';
+export * from './download';
 export * from './error';
 export * from './request';
 export * from './system/config';
@@ -8,6 +9,7 @@ export * from './system/dict';
 export * from './system/enum';
 export * from './system/menu';
 export * from './system/post';
+export * from './system/role';
 export * from './system/tenant';
 export * from './system/user';
 export * from './types';

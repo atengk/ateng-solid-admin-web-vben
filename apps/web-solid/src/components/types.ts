@@ -112,3 +112,78 @@ export interface PasswordPolicyChecklistProps {
   /** 测试定位标识前缀 */
   testId?: string;
 }
+
+/** Excel 导出范围标识 */
+export type ExcelExportScope = 'all' | 'selected';
+
+/** Excel 导出动作入参 */
+export interface ExcelExportActionParams {
+  /** 已勾选行主键集合（仅 `scope === 'selected'` 时携带） */
+  ids?: string[];
+  /** 当前触发的导出范围 */
+  scope: ExcelExportScope;
+}
+
+/** 受控流式 Excel 导出按钮 Props */
+export interface ExcelExportButtonProps {
+  /** 是否禁用导出按钮 */
+  disabled?: boolean;
+  /** 触发导出请求回调（须走受控请求客户端附带认证头与租户头） */
+  exportAction: (
+    params: ExcelExportActionParams,
+  ) => Promise<Blob | import('#/api').BlobDownloadResult>;
+  /** 服务端未返回 `Content-Disposition` 时的默认下载文件名 */
+  fallbackFilename?: string;
+  /** 当前表格已勾选行主键数组 */
+  selectedIds?: readonly string[];
+  /** 组件 `data-testid` 前缀 */
+  testId?: string;
+  /** 默认导出按钮文案 */
+  text?: string;
+}
+
+/** 受控原子 Excel 导入与批注反馈弹窗 Props */
+export interface ExcelImportModalProps {
+  /** 按 `feedbackToken` 下载标红批注工作簿的受控请求回调 */
+  feedbackAction?: (
+    feedbackToken: string,
+  ) => Promise<Blob | import('#/api').BlobDownloadResult>;
+  /** 缺失响应头文件名时的默认批注文件名 */
+  feedbackFileName?: string;
+  /** 执行原子导入上传的受控请求回调（须显式启用 120 秒长超时） */
+  importAction: (file: File) => Promise<import('#/api').ImportResultVO>;
+  /** 单文件最大字节上限（默认 2MB） */
+  maxBytes?: number;
+  /** 规则提示中的最大支持导入行数（默认 500 行） */
+  maxRows?: number;
+  /** 导入规则说明副标题（未传时按 `maxRows` / `maxBytes` 生成） */
+  subtitle?: string;
+  /** 下载标准导入模板的受控请求回调 */
+  templateAction?: () => Promise<Blob | import('#/api').BlobDownloadResult>;
+  /** 缺失响应头文件名时的默认模板文件名 */
+  templateFileName?: string;
+  /** 导入弹窗标题 */
+  title?: string;
+}
+
+/** 受控导入校验失败与标红批注下载弹窗 Props */
+export interface ExcelFeedbackModalProps {
+  /** 按 `feedbackToken` 下载标红批注工作簿的受控请求回调 */
+  feedbackAction?: (
+    feedbackToken: string,
+  ) => Promise<Blob | import('#/api').BlobDownloadResult>;
+  /** 缺失响应头文件名时的默认批注文件名 */
+  feedbackFileName?: string;
+  /** 本次导入失败汇总结果 */
+  result: import('#/api').ImportResultVO | null;
+}
+
+/** 树形权限选择器顶部工具栏 Props */
+export interface TreeSelectionToolbarProps {
+  /** 当前是否处于全选状态 */
+  allSelected: boolean;
+  /** 当前是否处于全部展开状态 */
+  expandedAll: boolean;
+  /** 控件 `data-testid` 前缀 */
+  testIdPrefix: string;
+}

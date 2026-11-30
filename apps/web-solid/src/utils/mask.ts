@@ -48,3 +48,45 @@ export function maskEmail(email?: null | string): string {
   const prefixLength = localPart.length > 2 ? 2 : 1;
   return `${localPart.slice(0, prefixLength)}***${domainPart}`;
 }
+
+/**
+ * 列表手机号码安全格式化（若服务端 `@FieldSensitive` 已脱敏直接展示，否则前端兜底掩码）。
+ *
+ * @param phone 原始或已脱敏手机号
+ * @param fallback 空值占位文本（默认 `'--'`）
+ * @returns 脱敏手机号或占位符
+ */
+export function formatMaskedPhone(
+  phone?: null | string,
+  fallback = '--',
+): string {
+  const trimmed = typeof phone === 'string' ? phone.trim() : '';
+  if (!trimmed) {
+    return fallback;
+  }
+  if (trimmed.includes('*')) {
+    return trimmed;
+  }
+  return maskPhone(trimmed) || fallback;
+}
+
+/**
+ * 列表电子邮箱安全格式化（若服务端 `@FieldSensitive` 已脱敏直接展示，否则前端兜底掩码）。
+ *
+ * @param email 原始或已脱敏邮箱
+ * @param fallback 空值占位文本（默认 `'--'`）
+ * @returns 脱敏邮箱或占位符
+ */
+export function formatMaskedEmail(
+  email?: null | string,
+  fallback = '--',
+): string {
+  const trimmed = typeof email === 'string' ? email.trim() : '';
+  if (!trimmed) {
+    return fallback;
+  }
+  if (trimmed.includes('*')) {
+    return trimmed;
+  }
+  return maskEmail(trimmed) || fallback;
+}
