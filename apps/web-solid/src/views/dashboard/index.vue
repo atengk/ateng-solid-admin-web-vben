@@ -224,8 +224,8 @@ function handleGoProfile() {
             <DescriptionsItem label="鉴权模式">
               backend 动态路由 + *:*:* 与 super_admin 通配校验
             </DescriptionsItem>
-            <DescriptionsItem label="业务模块占位">
-              M1 鉴权闭环已就绪，业务菜单自动适配 coming-soon 占位页
+            <DescriptionsItem label="系统业务模块">
+              已接入 12 项核心系统管理模块，支持单体与微服务双态网关
             </DescriptionsItem>
           </Descriptions>
         </Card>

@@ -6,6 +6,20 @@ import { loadEnv } from 'vite';
 
 const DEFAULT_WEB_PORT = 28_001;
 const DEFAULT_PROXY_TARGET = 'http://127.0.0.1:28100';
+const LOCAL_PROXY_HOSTS = new Set(['127.0.0.1', '::1', '[::1]', 'localhost']);
+
+/**
+ * 判断代理目标是否需要覆写 Host 头。
+ * 指向本机后端时保留浏览器原始 Host，使微服务网关按同源请求放行，避免多端并行调试触发 CORS 403。
+ */
+function shouldChangeProxyOrigin(target: string): boolean {
+  try {
+    const { hostname } = new URL(target);
+    return !LOCAL_PROXY_HOSTS.has(hostname.toLowerCase());
+  } catch {
+    return true;
+  }
+}
 
 export default defineConfig(async (config) => {
   const mode = config?.mode || 'development';
@@ -15,8 +29,10 @@ export default defineConfig(async (config) => {
 
   const adminProxy = {
     '/admin': {
-      changeOrigin: true,
+      changeOrigin: shouldChangeProxyOrigin(proxyTarget),
+      proxyTimeout: 120_000,
       target: proxyTarget,
+      timeout: 120_000,
       ws: false,
     },
   };

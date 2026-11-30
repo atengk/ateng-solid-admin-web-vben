@@ -1,51 +1,322 @@
-# ateng-solid-admin-web-vben 管理后台前端工程 (VBen 生态版)
+# ateng-solid-admin-web-vben
 
-**ateng-solid-admin-web-vben** 是 **ateng-solid** 全端开源上层框架基于 **Vue Vben Admin v5 + `antdv-next` + `VxeTable`** 的平行管理后台 Web 前端工程，与轻量自研版 `ateng-solid-admin-web` 长期平等并存、定位互补，共同零侵入消费同一套 `ateng-solid-server` `/admin/**` 契约。
+> 基于 **Vue Vben Admin v5 + antdv-next + VxeTable + Vue 3.5 + TypeScript** 构建的 **ateng-solid VBen 生态版企业级多租户管理后台**（Polyrepo 独立子仓），1:1 完整接入 `ateng-solid-server` `/admin/**` 全链路契约，并与自研版 [`ateng-solid-admin-web`](https://github.com/atengk/ateng-solid-admin-web) 保持代码包零共享的平行双轨演进（默认并行端口 `28001` vs `28000`）。
 
-> **当前状态（M0 骨架初始化完成）**：已完成基于 `vbenjs/vue-vben-admin`（基线提交 `a15f3bc`）的 Detach 裁剪与精简内部 Monorepo 收敛（唯一业务应用 `apps/web-solid`，保留 `@vben/*` 原包名），对齐多仓治理、Git Hooks、`28001` 默认端口与 `/admin` 代理配置。`M1`（认证/多租户/动态路由/个人中心）与 `M2`（12 个系统管理模块）将按工单推进并在四合一门禁全绿后 1:1 逆向沉淀至本门面。
+- **快速索引**：[AI 索引 llms.txt](./llms.txt) · [业务词汇表 CONTEXT.md](./CONTEXT.md) · [子仓规范 AGENTS.md](./AGENTS.md) · [VBen 与 antdv-next 规范](./docs/agents/vben-and-antdv-next.md) · [Specs 索引](./docs/specs/README.md) · [ADR 看板](./docs/adr/README.md)
+- **开源许可**：[LICENSE](./LICENSE)（Apache-2.0） · [NOTICE](./NOTICE)（保留 `Vue Vben Admin` MIT 上游版权与快照归属声明）
 
 ---
 
-## 1. 工程定位与核心目录结构
+## 0. 对外契约与能力全景速查矩阵 (维度零：100% 全覆盖)
 
-- **双管理端互补**：区别于定位“轻量自研 + `ateng-ui` 试金石”的 `ateng-solid-admin-web`，本仓彻底脱离 `@atengk/*` 并显式豁免 `ateng-ui` 门禁，专注提供 VBen v5 原生多布局、外观偏好抽屉、`VxeTable` 与 Schema 表单及 `antdv-next`（Ant Design v6 规范）体验；两个管理端之间零前端源码共享。
-- **许可与上游归属**：本仓库主体遵循 [Apache License 2.0](./LICENSE)，并在 [NOTICE](./NOTICE) 中完整保留上游 `Vue Vben Admin`（MIT License）版权与源码归属声明。
+### 0.1 工程运行时与仓库治理基线
+
+| 维度 | 核心约定 / 真实实现真源 |
+| :-- | :-- |
+| **工程定位** | VBen 生态平行管理端（遵循 [ADR-0010](https://github.com/atengk/ateng-solid/blob/dev/docs/adr/0010-dual-admin-web-vben-architecture.md) 与 [vben-and-antdv-next.md](./docs/agents/vben-and-antdv-next.md)，禁用 `@atengk/*` 与经典 `ant-design-vue`） |
+| **依赖真源** | [package.json](./package.json) · [pnpm-workspace.yaml](./pnpm-workspace.yaml) · [apps/web-solid/package.json](./apps/web-solid/package.json) |
+| **默认端口与命名空间** | `VITE_PORT=28001`（dev/preview 共用），`VITE_APP_NAMESPACE=solid-vben`（严格隔离浏览器本地存储键） |
+| **后端同源代理** | `VITE_PROXY_TARGET=http://127.0.0.1:28100`（透明适配单体 `bootstrap` 与微服务 `gateway`，配置 `120_000ms` 超时与本机同源 `Host` 透传） |
+| **认证与多租户头** | 请求头 `satoken-admin: <token>`（裸令牌）、`X-Tenant-Id: <activeTenantId>`（默认 `'0'`）、`Accept-Language`；响应关注 `X-Trace-Id` |
+| **四合一质量门禁** | `pnpm run typecheck && pnpm run lint && pnpm exec vitest run --maxWorkers=4 && pnpm run build` |
+| **全栈编排启动** | `bash scripts/solid.sh start admin-web-vben` / `bash scripts/solid.sh --mode cloud start --web vben`（在根工作区执行） |
+
+### 0.2 全量功能域、路由、权限、`src/api/*`、组件/Store 与 32 个单测锚点
+
+| 功能域 | 路由 (`path`) / 模块 | 权限码 / 暴露标识 | 关联 API 模块与契约端点 (`apps/web-solid/src/api/*`) | 核心 Pinia Store / 适配器 / 共享组件 (`src/components/*`) | 锚定单测 (`apps/web-solid/src/`) |
+| :-- | :-- | :-- | :-- | :-- | :-- |
+| **HTTP 与协议基础设施** | `src/api/{request,error,query,download,types,core/upload}.ts` | 拦截 `401`/`403`/`429`/`40003`/`100002`/`101004`/`101005`/`5xx` | `requestClient`、`AdminApiError`、`serializeAdminQueryParams`、`formatBatchPathIds`、`requestBlobDownload`、`upload_file`（VBen `/upload` 占位） | [`bootstrap.ts`](./apps/web-solid/src/bootstrap.ts) 注入四段运行时回调 | `api/__tests__/request.spec.ts` |
+| **适配器与底座组件** | `src/adapter/{component,form,vxe-table}.ts` | 注册 11 项扩展组件 + 表格分页代理 | `buildPageQuery`（`toPageQuery`）、`normalizePageResponse`、`createPageResult`、`VxeUI` | `useVbenForm`、`useVbenVxeGrid`、`DeptTreeSelect`、`DictSelect`、`DictRadioGroup`、`EnumSelect`、`MenuIconPicker`、`RichEditor`、`Upload` | `adapter/__tests__/vxe-adapter.spec.ts`、`adapter/component/__tests__/theme-aware-button.test.ts`、`adapter/form.test.ts` |
+| **状态、路由与布局壳** | `src/store/*` · `src/router/*` · `src/layouts/*` | 动态菜单与 `*:*:*` / `super_admin` 校验 | `GET /admin/auth/info`、`GET /admin/auth/routes`、`RouteMenuVO` | `useAuthSessionStore`、`useAuthStore`、`useTenantStore`、`TenantSwitcher`、`TenantObserveBanner`、`BasicLayout`、`AuthPageLayout` | `store/__tests__/tenant.spec.ts`、`router/__tests__/{access-refresh,route-transform}.spec.ts`、`components/__tests__/tenant-ui.spec.ts` |
+| **共享工具与通用控件** | `src/utils/{dict,use-dict,icon,mask,password,tree}.ts` | 双向图标、`snake_case`/`lowerCamelCase`、8~20 位强口令 | `getEnumOptions`（`GET /admin/system/enums*` / `POST /admin/system/enums/batch`）、`loadDictOptions` | 13 项组件：`DeptTreeSelect`、`DictRadioGroup`、`DictSelect`、`DictTag`、`EnumSelect`、`ExcelExportButton`、`ExcelFeedbackModal`、`ExcelImportModal`、`MenuIconPicker`、`PasswordPolicyChecklist`、`TenantObserveBanner`、`TenantSwitcher`、`TreeSelectionToolbar` | `utils/__tests__/{dict,icon,mask-and-password,tree}.spec.ts`、`components/__tests__/{dict-and-icon-components,excel-components}.spec.ts` |
+| **认证登录** | `/auth/login`（别名 `/login`） | `ignoreAccess: true` | `auth/index.ts`：`GET /admin/auth/captcha`、`POST /admin/auth/login`、`POST /admin/auth/logout` | `use-login-auth`（`101004` 倒计时、`101005` 提示）、`sanitizeRedirectTarget` | `views/_core/authentication/__tests__/login.spec.ts` |
+| **首页工作台与安全拦截** | `/dashboard` · `/403` · `/:path(.*)*` | 已认证直访；0 菜单隔离 `/403` | `GET /admin/auth/info`、`GET /admin/auth/routes` | `useAuthSessionStore`、`PASSWORD_REMINDER_DISMISS_PREFIX` | `views/dashboard/__tests__/dashboard-and-guard.spec.ts` |
+| **个人中心** | `/profile` | 已认证全员可用 | `auth/index.ts`：`GET/PUT /admin/auth/profile`、`POST /admin/auth/profile/avatar`、`PUT /admin/auth/password` | `overview-card.vue`（脱敏切换与复制）、`base-setting.vue`、`password-setting.vue`、`PasswordPolicyChecklist` | `views/_core/profile/__tests__/profile.spec.ts` |
+| **用户管理与导入导出** | `/system/user` | `system:user:{create,update,delete,import,export}` | `system/user.ts`：`/admin/system/user/{page,options,{id},status,reset-password,import/template,import,import/feedback/{token},export}` | `DeptTreeSelect`、`DictSelect`、`ExcelImportModal`、`ExcelFeedbackModal`、`ExcelExportButton`、`PasswordPolicyChecklist` | `api/__tests__/rbac-excel-api.spec.ts`、`views/system/user/__tests__/user.spec.ts` |
+| **角色与数据权限** | `/system/role` | `system:role:{create,update,delete}` | `system/role.ts`：`/admin/system/role/{page,options,menu-tree,{id},status,{id}/data-scope}` | `TreeSelectionToolbar`、`EnumSelect`、`DictTag` | `api/__tests__/rbac-excel-api.spec.ts`、`views/system/role/__tests__/role.spec.ts` |
+| **菜单权限管理** | `/system/menu` | `system:menu:{create,update,delete}` | `system/menu.ts`：`/admin/system/menu/{tree,{id},status}` | `MenuIconPicker`、`EnumSelect`、`DictTag`、`reloadAccessRoutes()` | `api/__tests__/rbac-excel-api.spec.ts`、`views/system/menu/__tests__/menu.spec.ts` |
+| **部门组织架构** | `/system/dept` | `system:dept:{create,update,delete}` | `system/dept.ts`：`/admin/system/dept/{tree,options,{id},status}` | `DeptTreeSelect`、`EnumSelect`、`DictTag` | `views/system/dept/__tests__/dept.spec.ts` |
+| **岗位管理** | `/system/post` | `system:post:{create,update,delete}` | `system/post.ts`：`/admin/system/post/{page,options,{id},status}` | `useVbenVxeGrid`、`useVbenForm`、`EnumSelect`、`DictTag` | `views/system/post/__tests__/post.spec.ts` |
+| **数据字典** | `/system/dict` | `system:dict:{create,update,delete}` | `system/dict.ts` + `system/enum.ts`：`/admin/system/dict/{type,data}/*` | `DictTag`、`useDict` / `clearDictCache`、`isPlatformDictAccessible` | `api/__tests__/dict-log-api.spec.ts`、`views/system/dict/__tests__/dict.spec.ts` |
+| **系统参数** | `/system/config` | `system:config:{create,update,delete}` | `system/config.ts`：`/admin/system/config/{page,{id},key/{configKey}}` | `PasswordPolicyChecklist`、`EnumSelect`、`DictTag` | `api/__tests__/dict-log-api.spec.ts`、`views/system/config/__tests__/config.spec.ts` |
+| **租户管理** | `/system/tenant` | `system:tenant:{create,update,delete}` | `system/tenant.ts`：`/admin/system/tenant/{page,options,{id},status}` | `PasswordPolicyChecklist`、`useTenantStore`（同步刷新顶栏切换器） | `api/__tests__/tenant-api.spec.ts`、`views/system/tenant/__tests__/tenant.spec.ts` |
+| **租户套餐** | `/system/tenant-package` | `system:tenant-package:{create,update,delete}` | `system/tenant-package.ts`：`/admin/system/tenant-package/{page,options,shrink-preview,{id},status}` | `TreeSelectionToolbar`、`DictTag` | `api/__tests__/tenant-api.spec.ts`、`views/system/tenant-package/__tests__/tenant-package.spec.ts` |
+| **操作审计日志** | `/system/oper-log` | 随路由只读（无写权限） | `system/log.ts`：`GET /admin/system/log/oper/page`、`GET /admin/system/log/oper/{id}` | `EnumSelect`、`DictTag`、`OperLogDetailDrawer`（720px JSON 美化抽屉） | `api/__tests__/dict-log-api.spec.ts`、`views/system/oper-log/__tests__/oper-log.spec.ts` |
+| **登录审计日志** | `/system/login-log` | 随路由只读（无写权限） | `system/log.ts`：`GET /admin/system/log/login/page` | `EnumSelect`、`DictTag`、`useVbenVxeGrid` | `api/__tests__/dict-log-api.spec.ts`、`views/system/login-log/__tests__/login-log.spec.ts` |
+| **在线会话治理** | `/system/online` | `auth:online:kickout` | `auth/index.ts`：`GET /admin/auth/online/page`、`DELETE /admin/auth/online/{sessionId}` | `keepAlive: false` 强制实效、禁止自踢、[2000 扫描上限警告] | `views/system/online/__tests__/online.spec.ts` |
+
+---
+
+## 1. 定位与边界
+
+### 1.1 在 `ateng-solid` 全端生态中的边界
+
+- **服务端零特殊适配**：本工程通过自包含适配层完全消化后端 `/admin/**` 返回结构，后端单体（`ateng-solid-bootstrap`）与微服务（`ateng-solid-cloud-gateway` / `auth` / `system`）无需为 VBen 版增设专用接口或特殊约定。
+- **双轨平行、零共享包**：与 [`ateng-solid-admin-web`](https://github.com/atengk/ateng-solid-admin-web)（Element Plus + `ateng-ui`）共享同一后端数据与接口契约，互不抽取私有前端共享源码包，也不破坏存量图标/字典数据格式；通过独立命名空间（`solid-vben`）与端口（`28001`）实现同机同浏览器并行联调。
+- **内部目录裁剪边界**：保留收敛的 VBen v5 核心底座（`packages/@core/*`、`packages/effects/*`、`internal/*`）与唯一主应用 `apps/web-solid/`；其余示例应用与多余演示模块已裁剪清理。
 
 ```text
 ateng-solid-admin-web-vben/
-├── apps/
-│   └── web-solid/           # 唯一业务管理后台应用（默认端口 28001，代理 /admin -> 28100）
-├── packages/                # 保留的 VBen @core / effects / 基础共享包（原包名）
-├── internal/                # 保留的 VBen 构建、TS、ESLint/Oxlint/Oxfmt/Stylelint 配置
-├── scripts/                 # 规范提交/发版助手（commit.sh / release.sh）与 Monorepo 工具
-├── docs/                    # 公共同步规约、前端守则、ADR 与 Specs
-├── .githooks/               # Conventional Commits 与主干依赖边界守卫
-└── .github/                 # CI 四合一门禁、Release 归档流水线与协作模板
+├── apps/web-solid/                  # 主管理端应用（唯一前端运行时出口）
+│   ├── src/
+│   │   ├── adapter/                 # antdv-next 组件注入 / VbenForm / VbenVxeGrid 分页排序适配器
+│   │   ├── api/                     # /admin/** 请求客户端、错误归一、查询序列化、二进制下载与域 API
+│   │   ├── components/              # 13 个业务增强共享控件（字典、部门树、Excel 原子导入导出、多租户等）
+│   │   ├── layouts/                 # VBen AuthPageLayout & BasicLayout（挂载 TenantSwitcher / TenantObserveBanner）
+│   │   ├── locales/                 # zh-CN / en-US 国际化扩展
+│   │   ├── router/                  # 静态路由、动态路由树转换、守卫、redirect 白名单与动态路由彻底卸载器
+│   │   ├── store/                   # authSession（底座）、auth（认证会话）、tenant（多租户与观察态）
+│   │   ├── utils/                   # 双向图标兼容、字典与枚举缓存、脱敏、强口令评估、防环树工具
+│   │   └── views/                   # _core（登录/个人中心/403/404/占位）、dashboard、system（12 域页面）
+│   ├── .env / .env.development      # 环境常量与代理端口真源
+│   └── vite.config.ts               # 同源开发代理与构建配置
+├── packages/ & internal/            # VBen v5 内核底座与构建/Lint 基础设施
+├── docs/                            # AGENT 规范同步副本、ADR 与本仓 1:1 技术规格（Specs）
+└── vitest.config.ts                 # happy-dom 单元测试全局配置
 ```
 
 ---
 
-## 2. 环境基线与快速开始
+## 2. 核心架构与认证/多租户流转
 
-- **Node.js / pnpm**：Node.js `>= 22.18.0` + pnpm `11+`（精确基线见 [package.json](./package.json) 与 [pnpm-workspace.yaml](./pnpm-workspace.yaml)）
+### 2.1 启动装配主链（[`apps/web-solid/src/bootstrap.ts`](./apps/web-solid/src/bootstrap.ts)）
+
+```mermaid
+flowchart LR
+    Boot["bootstrap(namespace)"] --> Icons["registerSolidIcons() 注册离线 ep 图标集"]
+    Icons --> Adapters["initComponentAdapter() / initSetupVbenForm() / initVbenVxeTable()"]
+    Adapters --> CorePlugins["setupI18n() + initStores() + registerAccessDirective('v-access:code')"]
+    CorePlugins --> Controllers["registerAuthNavigation() + registerTenantRouteController()"]
+    Controllers --> HttpHandlers["registerRequestHandlers(Token / TenantId / 401 / 100002 / ErrorToast)"]
+```
+
+### 2.2 认证、动态路由与跨租户观察态自愈时序
+
+```mermaid
+sequenceDiagram
+    participant User as "管理员 / 浏览器"
+    participant Login as "登录页 (/auth/login)"
+    participant Guard as "router/guard.ts"
+    participant TenantStore as "useTenantStore"
+    participant Backend as "后端 (/admin/**)"
+
+    User->>Login: 打开登录页 -> getCaptcha()
+    Backend-->>Login: 返回 enabled / tenantEnabled / captchaKey / imageBase64
+    User->>Login: 提交通行凭据 -> loginApi()
+    Backend-->>Login: 返回 tokenValue + tenantId（或 101004 倒计时 / 101005 提示）
+    Login->>Guard: resolveSafePostLoginPath(redirect) 导航进入应用
+    Guard->>Backend: 并行拉取 /admin/auth/info + /admin/auth/routes
+    alt 无可用 M/C 菜单
+        Guard->>User: 锁定隔离至 /403（隐藏返回工作台，仅留退出登录）
+    else 正常拥有菜单
+        Guard->>Guard: convertRouteMenusToVbenRoutes() 动态挂载至 Root.children
+    end
+    Note over User,Backend: super_admin 通过 TenantSwitcher 切至租户 T1 (!= '0') 进入观察态
+    TenantStore->>Backend: 携带 X-Tenant-Id = T1 重载 info 与 routes（剔除 platformOnly）
+    opt 若 T1 在后台被停用/删除触发业务码 100002
+        Backend-->>TenantStore: 拦截器或守卫捕获 100002
+        TenantStore->>TenantStore: 清理字典缓存并自动回退 X-Tenant-Id = '0'，保留当前登录会话
+    end
+```
+
+---
+
+## 3. 认证安全、多租户与动态路由鉴权
+
+### 3.1 环境、存储键与偏好配置（[`apps/web-solid/src/preferences.ts`](./apps/web-solid/src/preferences.ts)）
+
+```ts
+// apps/web-solid/src/preferences.ts（实例品牌单源配置）
+export const overridesPreferences = defineOverridesPreferences({
+  app: {
+    accessMode: 'backend',
+    defaultHomePath: '/dashboard',
+    enableRefreshToken: false,
+    locale: 'zh-CN',
+    loginExpiredMode: 'page',
+    name: import.meta.env.VITE_APP_TITLE,
+  },
+  theme: { builtinType: 'default', colorPrimary: '#1d4ed8' },
+});
+```
+
+| 配置项 / 常量键 | 所在文件 | 默认行为与约束 |
+| :-- | :-- | :-- |
+| `VITE_APP_NAMESPACE` | `apps/web-solid/.env` | 固定 `solid-vben`，与 `ateng-solid-admin-web` 隔离 `localStorage` |
+| `ACTIVE_TENANT_STORAGE_KEY` | `apps/web-solid/src/store/tenant.ts` | 键名 `solid-vben-active-tenant-id`，存储当前 `X-Tenant-Id`（默认 `'0'`） |
+| `TENANT_ENABLED_STORAGE_KEY` | `apps/web-solid/src/store/auth-session.ts` | 键名 `solid-vben-tenant-enabled`，记录全局多租户运行开关状态 |
+| `PASSWORD_REMINDER_DISMISS_PREFIX` | `apps/web-solid/src/store/auth.ts` | 前缀 `solid-vben-pwd-reminder-dismissed:`，按 `userId` 存 `sessionStorage` |
+
+### 3.2 真实认证与跨租户切换调用示例
+
+```ts
+// 1. 提取自 apps/web-solid/src/api/auth/index.ts & store/tenant.ts
+const captcha = await getCaptcha();
+// 响应示例：{ "code": 200, "msg": "ok", "data": { "enabled": true, "tenantEnabled": true, "captchaKey": "cap_key", "imageBase64": "data:image/png;base64,...", "expireSeconds": 120 } }
+
+const session = await loginApi({
+  tenantCode: '000000',
+  username: 'platform_admin',
+  password: 'YOUR_PASSWORD',
+  captchaKey: 'cap_key',
+  captchaCode: '8K2M',
+});
+// 响应示例：{ "code": 200, "msg": "ok", "data": { "tokenName": "satoken-admin", "tokenValue": "YOUR_SESSION_TOKEN", "expireIn": 7200, "tenantId": "0", "tenantName": "平台默认租户" } }
+
+// 2. 平台超管切入观察态并支持 100002 自动自愈回退 `'0'`
+const tenantStore = useTenantStore();
+await tenantStore.switchTenant('10002', router);
+```
+
+### 3.3 核心边界与安全防御
+
+1. **三层解耦 Pinia Store**：`useAuthSessionStore` 作为单向依赖底座（持有 `profile`、`tenantEnabled`、`hasAccessibleMenus` 与 `refreshProfile()`），消除 `useAuthStore` 与 `useTenantStore` 循环依赖。
+2. **登录防护与 Open Redirect 清洗**：
+   - `use-login-auth.ts` 接管 `101004`（区分 `ACCOUNT` / `IP` 维度与秒级倒计时，账号名修改即重置 `ACCOUNT` 锁，单租户关闭时自动同步切回 `'000000'`）与 `101005`。
+   - `sanitizeRedirectTarget()` 执行最多两轮 `decodeURIComponent` 并拒绝 `//`、`/\`、反斜杠、控制符、外域协议及 `/auth`、`/login`、`/403`、`/404` 嵌套回跳。
+3. **动态路由彻底重建与双向图标兼容**：
+   - 切租户或登出时通过 `resetDynamicRoutes()` 卸载旧 `Root.children` 并重添静态 `Root` 骨架，杜绝跨租户旧路由残留；零有效 `M`/`C` 菜单时重定向 `/403` 隔离（隐藏“返回工作台”按钮，仅留退出登录）。
+   - `resolveVbenMenuIcon()` 将无前缀或 `el-icon-*` 名称转成离线 `ep:<kebab-case>`；`toCompatibleMenuIcon()` 在菜单编辑保存时未换图标原样回写 `originalIcon`，新选 `ep:*` 自动转 PascalCase，保障 `28001` 与 `28000` 同库双向兼容。
+
+---
+
+## 4. 请求客户端、适配器与共享组件体系
+
+### 4.1 开发代理与 HTTP 适配（`vite.config.ts` & `src/api/`）
+
+- **本地双端网关兼容代理**：[`vite.config.ts`](./apps/web-solid/vite.config.ts) 中 `shouldChangeProxyOrigin()` 识别 `127.0.0.1` / `localhost` / `::1` / `[::1]` 目标保持 `changeOrigin: false`，使浏览器的 `Host: localhost:28001` 与 `Origin: http://localhost:28001` 一致，防止微服务 Cloud Gateway 默认 `globalcors`（预设 `28000`）误判跨域拦截 `POST`/`PUT`/`DELETE` 返回 `403`；同时配置 `timeout: 120_000` / `proxyTimeout: 120_000`。
+- **GET 参数与批量删除编码（`src/api/query.ts`）**：`serializeAdminQueryParams()` 剔除 `undefined`/`null` 并按 `sorts[0].property` / 重复键规范展开，完全适配 Spring MVC `@Valid` 查询绑定；`formatBatchPathIds()` 对批量主键去重与 URL 编码。
+- **二进制流与 JSON 异常嗅探（`src/api/download.ts` + `request.ts`）**：导出与模板下载统一走 `requestBlobDownload()` 携带 `satoken-admin` 与 `X-Tenant-Id`，通过 `parseContentDispositionFilename()` 解析 RFC 5987 `filename*` 并清洗 `../`；若服务端返回 JSON 异常体则自动解析 `code`/`msg` 抛出 `AdminApiError`。
+
+### 4.2 适配器与 13 个共享业务控件
+
+- **`src/adapter/component/index.ts`**：向 VBen `globalShareState` 统一注册 `antdv-next` 基础表单控件、`RichEditor`（沿用 VBen 上游 `/upload` 占位，个人头像上传直连 `/admin/auth/profile/avatar`）、`CollapsibleParams`、`IconPicker` 以及 5 个平台增强控件（`DeptTreeSelect`、`DictSelect`、`DictRadioGroup`、`EnumSelect`、`MenuIconPicker`）。
+- **`src/adapter/vxe-table.ts`**：`useVbenVxeGrid` 封装 `buildPageQuery`（别名 `toPageQuery`）与 `normalizePageResponse`，将 Vxe 分页与排序无缝转为后端 `PageQuery` / `PageResult<T>` 契约。
+- **13 个共享业务组件（`src/components/index.ts`）**：
+
+| 分类 | 组件清单 | 职责与核心约束 |
+| :-- | :-- | :-- |
+| 多租户控制 | `TenantSwitcher`、`TenantObserveBanner` | 顶栏切租户 + 多标签栏下方 36px 琥珀金观察态通栏与一键回 `'0'` |
+| 字典与枚举 | `DictTag`、`DictSelect`、`DictRadioGroup`、`EnumSelect` | 对接 `useDict`/`useEnum` 命名空间正交（含大写走静态枚举，纯小写蛇形走动态字典）、并发去重与切租户/改字典代次失效 |
+| 部门与权限树 | `DeptTreeSelect`、`MenuIconPicker`、`TreeSelectionToolbar` | 支持 `'0'` 顶级虚节点、部门子树防自环禁用、`ep:*` 离线预览、全选/展开/父子联动切换 |
+| Excel 与口令安全 | `ExcelExportButton`、`ExcelImportModal`、`ExcelFeedbackModal`、`PasswordPolicyChecklist` | 受控流导出；限 `.xlsx` / `2MB` / `500` 行 / `120s` 导入 + 失败行列表与 15 分钟 `feedbackToken` 标红工作簿下载；8~20 位强口令实时检核 |
+
+---
+
+## 5. 核心业务能力域与 12 模块契约
+
+### 5.1 列表分页与内存真明文 / 列表脱敏双轨
+
+1. **适配器与查询配置（`src/adapter/vxe-table.ts`）**：默认分页大小为 `DEFAULT_PAGE_SIZE = 20`，多列/单列排序映射为 `sorts[0].property` & `direction`。
+2. **真实调用示例（提取自 `src/api/system/user.ts`）**：
+
+```ts
+const page = await getUserPageApi({
+  current: 1,
+  size: 20,
+  deptId: '100',
+  phone: '13800138000', // 后端 11 位盲索引精确匹配
+});
+// 列表 VO 中 phone / email 为出界脱敏串（如 "138****8000"）；
+// 点击编辑时调用 getUserDetailApi(id) 获取内存真明文回填表单，杜绝掩码脏写。
+```
+
+3. **边界防御**：详情加载前严禁以列表脱敏行直接提交保存；个人中心在左侧 [`overview-card.vue`](./apps/web-solid/src/views/_core/profile/overview-card.vue) 提供脱敏切换与明文复制，右侧 [`base-setting.vue`](./apps/web-solid/src/views/_core/profile/base-setting.vue) 始终绑定详情接口返回的真明文。
+
+### 5.2 Excel 原子导入、15 分钟批注下载与流式导出
+
+1. **常量与超时配置（`src/api/system/user.ts` & `excel-import-modal.vue`）**：`USER_IMPORT_TIMEOUT_MS = 120_000`；`ExcelImportModal` 默认限制后缀 `.xlsx`、单文件 `maxBytes = 2 * 1024 * 1024`（`2MB`）、单批 `maxRows = 500`。
+2. **真实导入响应模型（`ImportResultVO`）与受控下载**：
+
+```ts
+const res = await importUsersApi(file); // 超时自动覆盖为 120_000ms
+// 校验失败时服务端全事务回滚并返回明细（任一行失败整批 0 入库）：
+// {
+//   "totalCount": 3, "successCount": 0, "failCount": 2,
+//   "feedbackToken": "32_CHAR_HEX_TOKEN",
+//   "errors": [{ "rowNum": 2, "columnName": "手机号码", "rawValue": "123", "errorMessage": "手机号格式不正确" }]
+// }
+if (res.feedbackToken) {
+  const blobRes = await downloadImportFeedbackApi(res.feedbackToken);
+  saveBlobDownload(blobRes);
+}
+```
+
+3. **边界防御**：严禁使用原生无鉴权 `<Upload action="...">` 或 `window.open()` 触发导出/批注下载，所有二进制流统一走 `requestBlobDownload` 携带 `satoken-admin` + `X-Tenant-Id` 并防目录穿越。
+
+### 5.3 12 个系统管理模块 + 工作台 + 个人中心全量矩阵
+
+详尽路由、组件路径、Store 字段与每页边界见 [views-and-routes-spec.md](./docs/specs/views-and-routes-spec.md)：
+
+| 页面 / 模块 | 路由路径 | 控制权限码 | 核心实现特征与安全边界 |
+| :-- | :-- | :-- | :-- |
+| 工作台 | `/dashboard` | 登录即访 | 展示身份摘要、认证头部/租户状态卡、架构栈基线与可关闭（按 `userId` 会话隔离）初始改密安全横幅 |
+| 个人中心 | `/profile` | 登录即访 | 左侧概览卡头像直传校验（`<= 2MB`）与手机/邮箱脱敏切换复制；右侧基本资料内存真明文提交；修改密码强口令检核与成功后全端注销 |
+| 用户管理 | `/system/user` | `system:user:{create,update,delete,import,export}` | 部门树联动分页、11 位手机号盲索引精确查询、内置 `super_admin` 与本人行保护、Excel 原子导入/批注下载/导出 |
+| 角色管理 | `/system/role` | `system:role:{create,update,delete}` | `super_admin` 行保护、菜单叶子节点精确回显、独立 `@DataScope` 弹窗校验 `CUSTOM`（`2`）非空部门树 |
+| 菜单管理 | `/system/menu` | `system:menu:{create,update,delete}` | `M`/`C`/`F` 树表、无子节点允许类型互转而含子节点按层级锁定、`platformOnly` 继承锁、`toCompatibleMenuIcon` 兼容写回并即时重建侧栏 |
+| 部门管理 | `/system/dept` | `system:dept:{create,update,delete}` | 停用父级禁增下级、编辑防子树自环、`leaderUserId` 竞态序号防御、脱敏展示 + 明文详情加载 |
+| 岗位管理 | `/system/post` | `system:post:{create,update,delete}` | 编码/名称双检索、状态开关与 `102002` 冲突内联高亮展示 |
+| 数据字典 | `/system/dict` | `system:dict:{create,update,delete}` | 类型-数据双栏联动、观察态禁写（单租户/平台可写）、`tagType` 样式实时预览、`isDefault` 冲突引导与同屏缓存刷新 |
+| 系统参数 | `/system/config` | `system:config:{create,update,delete}` | `configType === 'Y'` 禁止勾选/删除/改键名、`sys.user.initPassword` 强制联检强口令 |
+| 租户管理 | `/system/tenant` | `system:tenant:{create,update,delete}` | 仅多租户开启且平台默认租户 `'0'` 可管理；保护 `'0'` 租户；建租户弹窗展示初始超管账号口令；同步刷新顶栏 `TenantSwitcher` |
+| 租户套餐 | `/system/tenant-package` | `system:tenant-package:{create,update,delete}` | 仅多租户开启且平台默认租户 `'0'` 可管理；排除 `platformOnly` 菜单；保存前强制调 `shrink-preview` 二次确认受影响在用租户 |
+| 操作日志 | `/system/oper-log` | 随菜单只读控制 | 只读列表、TraceId 复制、720px 只读详情抽屉（2 空格 JSON 美化缩进与 `[EXCLUDED]` 脱敏显示） |
+| 登录日志 | `/system/login-log` | 随菜单只读控制 | 只读审计；呈现 `browser`、`os`、`clientIp`、状态标签与提示 `msg` |
+| 在线会话 | `/system/online` | `auth:online:kickout` | **强制 `keepAlive: false`**；脱敏 `tokenMask` + `sessionId` 不透明句柄；锁定 `[当前会话]` 禁自踢、达 `2000` 条扫描上限（`MAX_ONLINE_SCAN_LIMIT`）警告提示 |
+
+---
+
+## 6. 扩展点与非功能边界
+
+- **新增系统管理业务页面（4 步接入）**：
+  1. 在 `apps/web-solid/src/api/system/` 新建域 API 与类型并在 `src/api/index.ts` 桶导出；
+  2. 在 `apps/web-solid/src/views/system/<domain>/` 落地页面并按 `<domain>-config.ts` / `<domain>-helper.ts` / `components/` 拆分（保持单 SFC <= 400 行、单 TS <= 500 行）；
+  3. 确认组件名与服务端 `SysMenu.component` 路径（`<domain>/index`）及三段式权限标识一致；
+  4. 补充对应 `vitest` 用例并跑通全量四合一门禁。
+- **非功能底线**：
+  - 静态枚举严格 `lowerCamelCase`，动态字典严格 `snake_case`，禁止混用命名空间；
+  - 列表页严格保持脱敏展示与内存真明文分离；所有导出/导入必须走 `requestClient`，禁用裸链拼接令牌；
+  - 在线会话页面保持非保活状态，禁止启用 `keepAlive` 缓存旧失效时间；
+  - 本地开发（`pnpm dev`）默认开启端口 `28001`，可通过 `VITE_PORT` 与 `VITE_PROXY_TARGET` 环境变量按需覆写。
+
+---
+
+## 7. 配置项、脚本与错误码附录
+
+### 7.1 `.env` / `.env.development` 关键环境变量
+
+| 变量名 | 默认值（开发态） | 用途 |
+| :-- | :-- | :-- |
+| `VITE_APP_TITLE` | `ateng-solid 管理后台` | 浏览器页签标题与默认应用名 |
+| `VITE_APP_NAMESPACE` | `solid-vben` | 持久化前缀（隔离 token/tenant/偏好存储） |
+| `VITE_PORT` | `28001` | Vite 开发与预览端口（`ADR-0009`） |
+| `VITE_GLOB_API_URL` | `""`（空） | 留空以保持所有请求显式 `/admin/...` 走代理 |
+| `VITE_PROXY_TARGET` | `http://127.0.0.1:28100` | 单体 `bootstrap` 或微服务 `gateway` 目标地址 |
+| `VITE_NITRO_MOCK` | `false` | 关闭 Mock，直连真实后端 |
+
+### 7.2 常用脚本命令（仓库根目录 `ateng-solid-admin-web-vben/`）
 
 ```bash
-# 1. 安装依赖（含 postinstall 构建内部工具桩）
-pnpm install
-
-# 2. 启动本地开发服务器（默认监听 http://localhost:28001，/admin 代理至 127.0.0.1:28100）
-pnpm dev
-
-# 3. 提交前四合一质量门禁
-pnpm typecheck && pnpm lint && pnpm test && pnpm build
+pnpm install                                  # 安装并构建工作区内部包存根
+pnpm dev                                      # 启动 @ateng-solid/web-solid 开发服务器（28001）
+pnpm run typecheck                            # 全工作区 TypeScript / vue-tsc 严格检查
+pnpm run lint                                 # VBen oxlint + eslint + stylelint + cspell + 循环依赖检查
+pnpm exec vitest run --maxWorkers=4           # 运行全量单元测试
+pnpm run build                                # 执行生产环境 Vite 打包校验
 ```
 
-> 如需覆盖本地后端代理地址或端口，请复制 `apps/web-solid/.env.example` 为受 Git 忽略的 `apps/web-solid/.env.local` 修改，严禁提交本地私人配置或密钥。
+### 7.3 核心业务与 HTTP 状态响应契约
 
----
-
-## 3. 治理与参考导航
-
-- 开发规范与红线：[`AGENTS.md`](./AGENTS.md) · [`docs/agents/vben-and-antdv-next.md`](./docs/agents/vben-and-antdv-next.md) · [`docs/agents/contracts.md`](./docs/agents/contracts.md)
-- AI 索引与领域词汇：[`llms.txt`](./llms.txt) · [`CONTEXT.md`](./CONTEXT.md)
-- 贡献与安全披露：[`CONTRIBUTING.md`](./CONTRIBUTING.md) · [`SECURITY.md`](./SECURITY.md) · [`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md)
+| 状态 / 业务码 | 触发场景 | 前端处理机制 |
+| :-- | :-- | :-- |
+| `200` | 请求成功 | 解包 `data` 正常返回 |
+| `401` | 未登录 / Token 失效 / 在线强退 | 防抖冷却触发登出，保留合法 `redirect` 回跳 `/auth/login` |
+| `403` | 越权访问或权限不足 | 提示权限受限，无有效菜单时导向 `/403` 安全页 |
+| `40003` | 幂等防重放拦截 | 拦截表单重复点击提交并提醒勿频繁操作 |
+| `100002` | `super_admin` 目标工作租户不存在或已被停用 | `useTenantStore` 自动重置 `X-Tenant-Id` 回 `'0'` 并重载路由，不退出平台登录 |
+| `101004` | 连续登录失败达到账号或 IP 锁定阈值 | 登录页识别 `ACCOUNT` / `IP` 维度并启动实时倒计时禁用登录按钮 |
+| `101005` | 所选租户已被停用 / 不存在 / 已过期 | 登录页内联提示租户不可用原因 |
+| `101006` | 个人中心修改密码校验不通过 | 密码设置表单内联展示具体错误 |
+| `101007` | 在线会话强退受保护会话（如当前自身会话） | 提示禁止操作并刷新会话列表 |
+| `500`/`502`/`503`/`504` | 服务端异常、网关断连或超时 | 友好文案提示，并在存在 `X-Trace-Id` 时附加展示以便追踪操作日志 |
