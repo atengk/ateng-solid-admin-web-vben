@@ -7,14 +7,26 @@ import type {
   UpdateProfileRequest,
 } from '#/api';
 
-import { createApp, h, nextTick } from 'vue';
-import { createMemoryHistory, createRouter } from 'vue-router';
+import { createApp, defineComponent, h, KeepAlive, nextTick, watch } from 'vue';
+import {
+  createMemoryHistory,
+  createRouter,
+  RouterView,
+  useRoute,
+} from 'vue-router';
 
-import { initStores, useAccessStore, useUserStore } from '@vben/stores';
+import {
+  getTabKey,
+  initStores,
+  useAccessStore,
+  useTabbarStore,
+  useUserStore,
+} from '@vben/stores';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AdminApiError } from '#/api';
+import { coreRoutes } from '#/router/routes/core';
 import { registerAuthNavigation, useAuthStore } from '#/store';
 import { clearDictCache, registerSolidIcons } from '#/utils';
 
@@ -198,6 +210,144 @@ function selectGenderRadio(container: Element, value: string): void {
   } else {
     wrapper.click();
   }
+}
+
+async function mountCoreLayoutProfileHarness(initialPath = '/profile') {
+  const rootRoute = coreRoutes.find((item) => item.name === 'Root');
+  if (!rootRoute?.children) {
+    throw new Error('Missing Root route in coreRoutes');
+  }
+  const profileRoute = rootRoute.children.find(
+    (item) => item.name === 'Profile',
+  );
+  if (!profileRoute) {
+    throw new Error('Missing Profile route in coreRoutes');
+  }
+
+  const LayoutShell = defineComponent({
+    name: 'CoreProfileLayoutShell',
+    setup() {
+      const currentRoute = useRoute();
+      const tabbarStore = useTabbarStore();
+
+      watch(
+        () => currentRoute.fullPath,
+        () => {
+          const matchedMeta =
+            currentRoute.matched[currentRoute.matched.length - 1]?.meta;
+          tabbarStore.addTab({
+            ...currentRoute,
+            key: getTabKey(currentRoute),
+            meta: matchedMeta || currentRoute.meta,
+          });
+        },
+        { immediate: true },
+      );
+
+      return () =>
+        h(RouterView, null, {
+          default: ({
+            Component,
+            route: slotRoute,
+          }: {
+            Component: unknown;
+            route: typeof currentRoute;
+          }) =>
+            Component
+              ? h(
+                  KeepAlive,
+                  { include: tabbarStore.getCachedTabs },
+                  {
+                    default: () =>
+                      h(Component as never, {
+                        key: getTabKey(slotRoute),
+                      }),
+                  },
+                )
+              : null,
+        });
+    },
+  });
+
+  const testRouter = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      {
+        children: rootRoute.children.map((child) =>
+          child.name === 'Dashboard'
+            ? {
+                component: {
+                  render: () => h('div', { 'data-testid': 'dashboard-stub' }),
+                },
+                meta: child.meta,
+                name: child.name,
+                path: child.path,
+              }
+            : child,
+        ),
+        component: LayoutShell,
+        meta: rootRoute.meta,
+        name: rootRoute.name,
+        path: rootRoute.path,
+        redirect: rootRoute.redirect,
+      },
+      {
+        component: { render: () => h('div') },
+        meta: { ignoreAccess: true, title: '登录' },
+        name: 'Login',
+        path: '/auth/login',
+      },
+    ],
+  });
+
+  await testRouter.push(initialPath);
+  await testRouter.isReady();
+
+  const container = document.createElement('div');
+  document.body.append(container);
+
+  const app = createApp({ render: () => h(RouterView) });
+  await initStores(app, { namespace: `profile-tabbar-${Date.now()}` });
+  app.use(testRouter);
+  registerAuthNavigation(testRouter);
+
+  const accessStore = useAccessStore();
+  const authStore = useAuthStore();
+  const userStore = useUserStore();
+  const adminProfile = createSampleAdminProfile();
+  accessStore.setAccessToken('tok-profile');
+  authStore.setTenantEnabled(true);
+  authStore.profile = adminProfile;
+  userStore.setUserInfo({
+    avatar: adminProfile.avatar ?? '',
+    homePath: '/dashboard',
+    realName: adminProfile.nickname,
+    roles: adminProfile.roles,
+    userId: adminProfile.userId,
+    username: adminProfile.username,
+  });
+
+  app.mount(container);
+
+  return {
+    cleanup: () => {
+      app.unmount();
+      container.remove();
+    },
+    container,
+    profileRoute,
+    tabbarStore: useTabbarStore(),
+    testRouter,
+  };
+}
+
+function clickProfileTab(container: Element, label: string): void {
+  const tabs = [...container.querySelectorAll('[role="tab"]')];
+  const target = tabs.find((item) => item.textContent?.includes(label));
+  if (!(target instanceof HTMLElement)) {
+    throw new TypeError(`Missing tab with label "${label}"`);
+  }
+  target.click();
 }
 
 describe('/profile personal center integration', () => {
@@ -545,6 +695,104 @@ describe('/profile personal center integration', () => {
         expect(testRouter.currentRoute.value.fullPath).toBe('/auth/login');
       });
       expect(profileApiMocks.logoutApi).not.toHaveBeenCalled();
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('reuses a single tab and single component instance when switching tabs inside /profile', async () => {
+    profileApiMocks.getPersonalProfileApi.mockResolvedValue(
+      createSamplePersonalProfile(),
+    );
+    profileApiMocks.getDictDataByTypeApi.mockResolvedValue([]);
+
+    const { cleanup, container, tabbarStore, testRouter } =
+      await mountCoreLayoutProfileHarness('/profile');
+
+    try {
+      await vi.waitFor(() => {
+        expect(profileApiMocks.getPersonalProfileApi).toHaveBeenCalledTimes(1);
+        expect(profileApiMocks.getDictDataByTypeApi).toHaveBeenCalledTimes(1);
+      });
+
+      expect(
+        tabbarStore.getTabs.filter((tab) => tab.path === '/profile'),
+      ).toHaveLength(1);
+      expect(getTabKey(testRouter.currentRoute.value)).toBe('/profile');
+
+      // 切换至「修改密码」Tab（URL 变为 /profile?tab=password）
+      clickProfileTab(container, '修改密码');
+      await vi.waitFor(() => {
+        expect(testRouter.currentRoute.value.fullPath).toBe(
+          '/profile?tab=password',
+        );
+        expect(
+          container.querySelector('[data-testid="profile-password-panel"]'),
+        ).not.toBeNull();
+      });
+
+      // 不应新增重复标签，也不应重新挂载组件或触发双份请求
+      expect(
+        tabbarStore.getTabs.filter((tab) => tab.path === '/profile'),
+      ).toHaveLength(1);
+      expect(getTabKey(testRouter.currentRoute.value)).toBe('/profile');
+      expect(profileApiMocks.getPersonalProfileApi).toHaveBeenCalledTimes(1);
+      expect(profileApiMocks.getDictDataByTypeApi).toHaveBeenCalledTimes(1);
+
+      // 切回「基本资料」Tab（URL 恢复为 /profile）
+      clickProfileTab(container, '基本资料');
+      await vi.waitFor(() => {
+        expect(testRouter.currentRoute.value.fullPath).toBe('/profile');
+      });
+
+      expect(
+        tabbarStore.getTabs.filter((tab) => tab.path === '/profile'),
+      ).toHaveLength(1);
+      expect(getTabKey(testRouter.currentRoute.value)).toBe('/profile');
+      expect(profileApiMocks.getPersonalProfileApi).toHaveBeenCalledTimes(1);
+      expect(profileApiMocks.getDictDataByTypeApi).toHaveBeenCalledTimes(1);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('keeps a single profile tab when arriving at /profile?tab=password from dashboard and switching back to basic tab', async () => {
+    profileApiMocks.getPersonalProfileApi.mockResolvedValue(
+      createSamplePersonalProfile(),
+    );
+    profileApiMocks.getDictDataByTypeApi.mockResolvedValue([]);
+
+    const { cleanup, container, tabbarStore, testRouter } =
+      await mountCoreLayoutProfileHarness('/dashboard');
+
+    try {
+      await testRouter.push({
+        name: 'Profile',
+        query: { tab: 'password' },
+      });
+
+      await vi.waitFor(() => {
+        expect(profileApiMocks.getPersonalProfileApi).toHaveBeenCalledTimes(1);
+        expect(
+          container.querySelector('[data-testid="profile-password-panel"]'),
+        ).not.toBeNull();
+      });
+
+      expect(
+        tabbarStore.getTabs.filter((tab) => tab.path === '/profile'),
+      ).toHaveLength(1);
+      expect(getTabKey(testRouter.currentRoute.value)).toBe('/profile');
+
+      clickProfileTab(container, '基本资料');
+      await vi.waitFor(() => {
+        expect(testRouter.currentRoute.value.fullPath).toBe('/profile');
+      });
+
+      expect(
+        tabbarStore.getTabs.filter((tab) => tab.path === '/profile'),
+      ).toHaveLength(1);
+      expect(profileApiMocks.getPersonalProfileApi).toHaveBeenCalledTimes(1);
+      expect(profileApiMocks.getDictDataByTypeApi).toHaveBeenCalledTimes(1);
     } finally {
       cleanup();
     }

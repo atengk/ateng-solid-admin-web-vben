@@ -40,6 +40,7 @@ const coreRoutes: RouteRecordRaw[] = [
       {
         component: () => import('#/views/_core/profile/index.vue'),
         meta: {
+          fullPathKey: false,
           hideInMenu: true,
           icon: 'lucide:user',
           keepAlive: true,
