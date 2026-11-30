@@ -2,6 +2,8 @@ import { addCollection } from '@vben/icons';
 
 import epCollection from '@iconify/json/json/ep.json';
 
+import { OFFLINE_ICON_SUBSETS } from './offline-icon-subsets';
+
 /**
  * 双向兼容菜单图标解析与离线 Element Plus (`ep`) Iconify 图标集注册工具。
  *
@@ -57,17 +59,21 @@ const EP_ICON_KEY_SET = new Set<string>(Object.keys(rawEpIcons));
  */
 export const EP_ICON_NAMES: readonly string[] = [...EP_ICON_KEY_SET];
 
-let epCollectionRegistered = false;
+let offlineCollectionsRegistered = false;
 
 /**
- * 幂等将离线 `ep` Iconify 图标集注册到 `@iconify/vue`，保证内网/无外网环境正常渲染菜单图标。
+ * 幂等将离线 `ep` 全集及按需 `lucide` / `mdi` / `ant-design` / `fluent-mdl2` 子集注册到 `@iconify/vue`，
+ * 保证纯内网/无外网环境正常渲染菜单与布局图标。
  */
 export function registerSolidIcons(): void {
-  if (epCollectionRegistered) {
+  if (offlineCollectionsRegistered) {
     return;
   }
   addCollection(epCollection);
-  epCollectionRegistered = true;
+  for (const subset of OFFLINE_ICON_SUBSETS) {
+    addCollection(subset);
+  }
+  offlineCollectionsRegistered = true;
 }
 
 /**

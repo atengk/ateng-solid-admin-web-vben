@@ -226,6 +226,11 @@ interface ApplicationPluginOptions extends CommonPluginOptions {
    */
   extraAppConfig?: boolean;
   /**
+   * 是否开启 Vben Form 字段插槽迁移告警插件
+   * @default false
+   */
+  formFieldSlotMigrationWarning?: boolean;
+  /**
    * 是否开启 HTML 插件
    * @default true
    */

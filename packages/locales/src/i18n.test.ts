@@ -339,4 +339,23 @@ describe('application locales', () => {
       report.mockRestore();
     }
   });
+
+  it('supports RegExp missingWarn to suppress raw non-key strings while keeping dot-key warnings', async () => {
+    const app = await runtime();
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      await app.setupI18n(createHost(), {
+        missingWarn: /^[a-z][a-zA-Z0-9_-]*(\.[a-zA-Z0-9_-]+)+$/,
+      });
+
+      expect(app.i18n.global.t('用户管理')).toBe('用户管理');
+      expect(app.i18n.global.t('工作台')).toBe('工作台');
+      expect(warnSpy).not.toHaveBeenCalled();
+
+      expect(app.i18n.global.t('page.missing.demo')).toBe('page.missing.demo');
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
 });

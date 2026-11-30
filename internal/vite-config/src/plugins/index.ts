@@ -111,6 +111,7 @@ async function loadApplicationPlugins(
     compress,
     compressTypes,
     extraAppConfig,
+    formFieldSlotMigrationWarning = false,
     html,
     dayjs,
     i18n,
@@ -162,7 +163,7 @@ async function loadApplicationPlugins(
       },
     },
     {
-      condition: !isBuild,
+      condition: !isBuild && formFieldSlotMigrationWarning,
       plugins: () => [viteFormFieldSlotMigrationWarningPlugin()],
     },
     {
