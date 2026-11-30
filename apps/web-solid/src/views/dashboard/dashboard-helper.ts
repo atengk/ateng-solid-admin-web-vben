@@ -98,3 +98,37 @@ export function flattenDashboardShortcuts(
   walk(menus);
   return result;
 }
+
+/**
+ * 递归判定可访问菜单树中是否包含指定站内可见菜单路径。
+ *
+ * @param menus 当前用户可访问的菜单树
+ * @param targetPath 目标路由路径（如 `'/system/online'`）
+ * @returns 菜单树中存在且处于展示态时返回 `true`
+ */
+export function hasAccessibleMenuPath(
+  menus: readonly MenuRecordRaw[],
+  targetPath: string,
+): boolean {
+  const normalizedTarget = targetPath.trim();
+  if (!Array.isArray(menus) || menus.length === 0 || !normalizedTarget) {
+    return false;
+  }
+
+  for (const node of menus) {
+    if (node.show === false) {
+      continue;
+    }
+    if (node.path === normalizedTarget) {
+      return true;
+    }
+    if (
+      Array.isArray(node.children) &&
+      node.children.length > 0 &&
+      hasAccessibleMenuPath(node.children, normalizedTarget)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}

@@ -31,10 +31,13 @@ import {
 
 import {
   flattenDashboardShortcuts,
+  hasAccessibleMenuPath,
   resolveGreetingText,
 } from './dashboard-helper';
 
 defineOptions({ name: 'DashboardWorkspacePage' });
+
+const ONLINE_SESSION_PATH = '/system/online';
 
 const PASSWORD_REMINDER_TITLE =
   '当前账号仍在使用初始或管理员重置口令，为保障账号安全建议尽快修改密码。';
@@ -97,9 +100,22 @@ const shortcuts = computed(() =>
   flattenDashboardShortcuts(accessStore.accessMenus),
 );
 
-const canViewOnlineUsers = computed(() =>
-  hasAccessByCodes(['auth:online:list']),
-);
+const canViewOnlineUsers = computed(() => {
+  if (
+    !hasAccessByCodes(['auth:online:list']) ||
+    !hasAccessibleMenuPath(accessStore.accessMenus, ONLINE_SESSION_PATH)
+  ) {
+    return false;
+  }
+  // 同时核验当前路由表存在真实可达页面，避免跨租户观察态保留超管通配权限码时越权跳转
+  const resolved = router.resolve(ONLINE_SESSION_PATH);
+  return (
+    resolved.matched.length > 0 &&
+    resolved.name !== 'FallbackNotFound' &&
+    resolved.name !== 'Forbidden' &&
+    resolved.matched.some((record) => record.path !== '/:path(.*)*')
+  );
+});
 
 const dismissStorageKey = computed(
   () =>
@@ -153,7 +169,7 @@ async function handleOpenShortcut(item: DashboardShortcutItem): Promise<void> {
 }
 
 async function goToOnline(): Promise<void> {
-  await router.push('/system/online');
+  await router.push(ONLINE_SESSION_PATH);
 }
 
 async function handleEmptyLogout(): Promise<void> {

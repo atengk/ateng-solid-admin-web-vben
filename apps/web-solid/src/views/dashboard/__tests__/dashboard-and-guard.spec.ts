@@ -13,13 +13,16 @@ import { AdminApiError } from '#/api';
 import {
   convertRouteMenusToVbenRoutes,
   hasAccessibleBusinessMenus,
+  reloadAccessRoutes,
 } from '#/router/access';
 import { createRouterGuard } from '#/router/guard';
+import { resetDynamicRoutes } from '#/router/reset';
 import { routes } from '#/router/routes';
 import {
   ACTIVE_TENANT_STORAGE_KEY,
   PASSWORD_REMINDER_DISMISS_PREFIX,
   registerAuthNavigation,
+  registerTenantRouteController,
   useAuthStore,
   useTenantStore,
 } from '#/store';
@@ -602,8 +605,23 @@ describe('protected dashboard, route guard & zero-menu /403 anti-deadlock', () =
         expect(router.currentRoute.value.path).toBe('/system/user');
       });
 
-      // 授予 auth:online:list 后渲染在线会话快捷链接
+      // 仅授予 auth:online:list 但菜单不含 /system/online 时仍隐藏在线会话入口
       accessStore.setAccessCodes(['system:user:list', 'auth:online:list']);
+      await nextTick();
+      expect(
+        container.querySelector('[data-testid="dashboard-online-link"]'),
+      ).toBeNull();
+
+      // 当可访问菜单与路由均包含 /system/online 时渲染在线会话快捷链接
+      accessStore.setAccessMenus([
+        ...accessStore.accessMenus,
+        {
+          icon: 'ep:monitor',
+          name: '在线会话',
+          path: '/system/online',
+          show: true,
+        },
+      ]);
       await nextTick();
       const onlineLink = container.querySelector(
         '[data-testid="dashboard-online-link"]',
@@ -638,4 +656,157 @@ describe('protected dashboard, route guard & zero-menu /403 anti-deadlock', () =
       container.remove();
     }
   });
+
+  it('hides online session shortcut when super_admin switches to a tenant package without /system/online and restores it on reset', async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [...routes],
+    });
+    createRouterGuard(router);
+
+    const app = createApp({ render: () => h(DashboardView) });
+    await initStores(app, { namespace: `dash-tenant-online-${Date.now()}` });
+    app.use(router);
+    registerAuthNavigation(router);
+    registerTenantRouteController({
+      reloadAccessRoutes,
+      resetDynamicRoutes,
+    });
+
+    const accessStore = useAccessStore();
+    const authStore = useAuthStore();
+    const tenantStore = useTenantStore();
+
+    const fullPlatformMenus: RouteMenuVO[] = [
+      {
+        children: [
+          {
+            children: [],
+            component: 'system/user/index',
+            icon: 'User',
+            id: '1001',
+            keepAlive: true,
+            menuType: 'C',
+            name: 'SysUser',
+            parentId: '1000',
+            path: '/system/user',
+            sort: 1,
+            title: '用户管理',
+            visible: 0,
+          },
+          {
+            children: [],
+            component: 'system/online/index',
+            icon: 'Monitor',
+            id: '1002',
+            keepAlive: false,
+            menuType: 'C',
+            name: 'OnlineSession',
+            parentId: '1000',
+            path: '/system/online',
+            sort: 2,
+            title: '在线会话',
+            visible: 0,
+          },
+        ],
+        component: 'BasicLayout',
+        icon: 'Setting',
+        id: '1000',
+        menuType: 'M',
+        name: 'SystemDir',
+        parentId: '0',
+        path: '/system',
+        redirect: '/system/user',
+        sort: 1,
+        title: '系统管理',
+        visible: 0,
+      },
+    ];
+
+    const compactTenantMenus: RouteMenuVO[] = [
+      {
+        children: [
+          {
+            children: [],
+            component: 'system/user/index',
+            icon: 'User',
+            id: '1001',
+            keepAlive: true,
+            menuType: 'C',
+            name: 'SysUser',
+            parentId: '1000',
+            path: '/system/user',
+            sort: 1,
+            title: '用户管理',
+            visible: 0,
+          },
+        ],
+        component: 'BasicLayout',
+        icon: 'Setting',
+        id: '1000',
+        menuType: 'M',
+        name: 'SystemDir',
+        parentId: '0',
+        path: '/system',
+        redirect: '/system/user',
+        sort: 1,
+        title: '系统管理',
+        visible: 0,
+      },
+    ];
+
+    const superProfile = createSampleProfile({
+      permissions: ['*:*:*'],
+      roles: ['super_admin'],
+      tenantEnabled: true,
+      tenantId: '0',
+      tenantName: '平台默认租户',
+    });
+
+    accessStore.setAccessToken('tok-super-observe');
+    apiMocks.getAuthInfoApi.mockResolvedValue(superProfile);
+    apiMocks.getAuthRoutesApi.mockResolvedValueOnce(fullPlatformMenus);
+
+    await router.push('/dashboard');
+    await router.isReady();
+
+    const container = document.createElement('div');
+    document.body.append(container);
+    app.mount(container);
+    await nextTick();
+
+    try {
+      // 平台默认租户视角下可访问 /system/online，按钮显示
+      expect(authStore.permissions).toContain('*:*:*');
+      expect(
+        container.querySelector('[data-testid="dashboard-online-link"]'),
+      ).not.toBeNull();
+
+      // 切换至不含 /system/online 的精简套餐租户进入观察态
+      apiMocks.getAuthRoutesApi.mockResolvedValueOnce(compactTenantMenus);
+      const switched = await tenantStore.switchTenant('2001', router);
+      expect(switched).toBe(true);
+      await nextTick();
+
+      expect(tenantStore.isObservingTenant).toBe(true);
+      expect(authStore.permissions).toContain('*:*:*');
+      expect(
+        container.querySelector('[data-testid="dashboard-online-link"]'),
+      ).toBeNull();
+
+      // 切回平台默认租户 0 后，在线会话入口恢复显示
+      apiMocks.getAuthRoutesApi.mockResolvedValueOnce(fullPlatformMenus);
+      const restored = await tenantStore.resetToPlatform(router);
+      expect(restored).toBe(true);
+      await nextTick();
+
+      expect(tenantStore.isObservingTenant).toBe(false);
+      expect(
+        container.querySelector('[data-testid="dashboard-online-link"]'),
+      ).not.toBeNull();
+    } finally {
+      app.unmount();
+      container.remove();
+    }
+  }, 15_000);
 });
