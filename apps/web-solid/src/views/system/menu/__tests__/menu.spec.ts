@@ -473,6 +473,22 @@ describe('/system/menu tree CRUD view, bidirectional icons & live route rebuild'
         { timeout: 3000 },
       );
 
+      // 上级菜单 TreeSelect 聚焦时 aria-live 无障碍文本应读取真实节点标签而非 [object Object]
+      const parentSelect = document.body.querySelector(
+        '[data-testid="menu-form-parent"]',
+      ) as HTMLElement | null;
+      expect(parentSelect).not.toBeNull();
+      const parentInput =
+        parentSelect?.querySelector<HTMLInputElement>('input');
+      parentInput?.focus();
+      parentInput?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      await nextTick();
+      const parentLiveRegion = parentSelect?.parentElement?.querySelector(
+        '[aria-live="polite"]',
+      );
+      expect(parentLiveRegion?.textContent).toContain('平台治理');
+      expect(parentLiveRegion?.textContent).not.toContain('[object Object]');
+
       // 外链菜单与页面缓存开关不继承 w-full 拉伸样式
       const externalSwitch = document.body.querySelector(
         '[data-testid="menu-form-external"]',
@@ -661,6 +677,88 @@ describe('/system/menu tree CRUD view, bidirectional icons & live route rebuild'
         expect(menuApiMocks.deleteMenuApi).toHaveBeenCalledWith('1101');
         expect(menuApiMocks.getAuthInfoApi).toHaveBeenCalledTimes(3);
       });
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('disables row child creation button when menu directory or page is inactive', async () => {
+    const baseTree = createSampleMenuTree();
+    baseTree.push({
+      children: [
+        {
+          children: [],
+          component: 'system/notice/index',
+          createTime: '2026-11-29 09:20:00',
+          icon: 'Bell',
+          id: '3100',
+          isExternal: false,
+          keepAlive: true,
+          menuType: 'C',
+          name: 'SysNotice',
+          parentId: '3000',
+          path: '/system/notice',
+          perms: 'system:notice:list',
+          platformOnly: false,
+          redirect: null,
+          sort: 1,
+          status: 1,
+          title: '停用公告菜单',
+          visible: 0,
+        },
+      ],
+      component: '',
+      createTime: '2026-11-29 09:15:00',
+      icon: 'Folder',
+      id: '3000',
+      isExternal: false,
+      keepAlive: false,
+      menuType: 'M',
+      name: 'DisabledDir',
+      parentId: '0',
+      path: '/disabled-dir',
+      perms: null,
+      platformOnly: false,
+      redirect: null,
+      sort: 3,
+      status: 1,
+      title: '停用目录',
+      visible: 0,
+    });
+    menuApiMocks.getMenuTreeApi.mockResolvedValue(baseTree);
+
+    const { cleanup, container } = await mountMenuPage({
+      permissions: ['*:*:*'],
+      roles: ['super_admin'],
+    });
+
+    try {
+      await vi.waitFor(() => {
+        expect(container.textContent).toContain('停用目录');
+        expect(container.textContent).toContain('停用公告菜单');
+      });
+
+      const activeAddBtn = container.querySelector(
+        '[data-testid="menu-add-child-btn-2000"]',
+      ) as HTMLButtonElement | null;
+      expect(activeAddBtn?.disabled).toBe(false);
+
+      const disabledDirAddBtn = container.querySelector(
+        '[data-testid="menu-add-child-btn-3000"]',
+      ) as HTMLButtonElement | null;
+      const disabledPageAddBtn = container.querySelector(
+        '[data-testid="menu-add-child-btn-3100"]',
+      ) as HTMLButtonElement | null;
+      expect(disabledDirAddBtn).not.toBeNull();
+      expect(disabledDirAddBtn?.disabled).toBe(true);
+      expect(disabledPageAddBtn).not.toBeNull();
+      expect(disabledPageAddBtn?.disabled).toBe(true);
+
+      disabledDirAddBtn?.click();
+      await nextTick();
+      expect(
+        document.body.querySelector('[data-testid="menu-form-drawer"]'),
+      ).toBeNull();
     } finally {
       cleanup();
     }

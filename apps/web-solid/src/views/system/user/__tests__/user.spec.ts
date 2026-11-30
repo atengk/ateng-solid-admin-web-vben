@@ -40,6 +40,7 @@ import {
   canSelectUserRow,
   filterAssignableRoles,
   normalizeUserSearchQuery,
+  PHONE_QUERY_PLACEHOLDER,
   resolveUserRowProtection,
   validateUserPhoneQuery,
 } from '../user-helper';
@@ -379,6 +380,7 @@ describe('/system/user split layout & RBAC user management', () => {
     expect(validateUserPhoneQuery('13800')).toContain('11 位');
     expect(validateUserPhoneQuery('13800138000')).toBeNull();
     expect(validateUserPhoneQuery('')).toBeNull();
+    expect(PHONE_QUERY_PLACEHOLDER).toBe('请输入 11 位手机号');
 
     expect(
       buildUserExportPayload(
@@ -681,6 +683,20 @@ describe('/system/user split layout & RBAC user management', () => {
       expect(postsSelect?.textContent).toContain('开发工程师');
       expect(rolesSelect?.textContent).toContain('部门主管');
       expect(rolesSelect?.textContent?.trim()).not.toBe('2');
+
+      const deptSelect = document.body.querySelector(
+        '[data-testid="user-form-dept"]',
+      ) as HTMLElement | null;
+      expect(deptSelect).not.toBeNull();
+      const deptInput = deptSelect?.querySelector<HTMLInputElement>('input');
+      deptInput?.focus();
+      deptInput?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      await nextTick();
+      const deptLiveRegion = deptSelect?.parentElement?.querySelector(
+        '[aria-live="polite"]',
+      );
+      expect(deptLiveRegion?.textContent).toContain('研发部');
+      expect(deptLiveRegion?.textContent).not.toContain('[object Object]');
 
       const closeEditBtn = [...document.body.querySelectorAll('button')].find(
         (b) => {

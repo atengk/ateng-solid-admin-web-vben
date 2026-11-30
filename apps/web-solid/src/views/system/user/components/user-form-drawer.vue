@@ -11,7 +11,11 @@ import { Alert, InputPassword, Select, Tag, TreeSelect } from 'antdv-next';
 
 import { useVbenForm } from '#/adapter/form';
 import { DEFAULT_TENANT_ID } from '#/api';
-import { PasswordPolicyChecklist } from '#/components';
+import {
+  attachTreeSelectNodeTitle,
+  PasswordPolicyChecklist,
+  renderStatusTreeNodeTitle,
+} from '#/components';
 import { useTenantStore } from '#/store';
 
 import { useUserDrawerActions } from '../use-user-drawer';
@@ -88,10 +92,13 @@ const isStatusLocked = computed<boolean>(
 );
 
 const deptSelectorOptions = computed(() =>
-  buildUserDeptTreeOptions(
-    deptTreeRaw.value,
-    mode.value === 'edit' ? originalDeptId.value : undefined,
-    mode.value === 'edit' ? originalDeptName.value : undefined,
+  attachTreeSelectNodeTitle(
+    buildUserDeptTreeOptions(
+      deptTreeRaw.value,
+      mode.value === 'edit' ? originalDeptId.value : undefined,
+      mode.value === 'edit' ? originalDeptName.value : undefined,
+    ),
+    renderStatusTreeNodeTitle,
   ),
 );
 
@@ -249,11 +256,16 @@ const { handleConfirm, initializeDrawer } = useUserDrawerActions({
             allow-clear
             class="w-full"
             data-testid="user-form-dept"
-            :field-names="{ children: 'children', label: 'label', value: 'id' }"
+            :field-names="{
+              children: 'children',
+              label: 'title',
+              value: 'id',
+            }"
             placeholder="请选择归属部门"
             :show-search="{ treeNodeFilterProp: 'label' }"
             tree-default-expand-all
             :tree-data="deptSelectorOptions"
+            tree-node-label-prop="label"
             :value="slotProps.modelValue || undefined"
             @update:value="
               (val) =>
@@ -261,14 +273,7 @@ const { handleConfirm, initializeDrawer } = useUserDrawerActions({
                   val || undefined,
                 )
             "
-          >
-            <template #treeTitleRender="node">
-              <div class="inline-flex items-center gap-1.5">
-                <span>{{ node.label }}</span>
-                <Tag v-if="node.status === 1" color="default">已停用</Tag>
-              </div>
-            </template>
-          </TreeSelect>
+          />
         </template>
 
         <template #postIds="slotProps">

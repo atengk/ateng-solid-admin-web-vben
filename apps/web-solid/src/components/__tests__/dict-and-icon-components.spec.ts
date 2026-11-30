@@ -328,6 +328,16 @@ describe('business form & display components + adapter registration', () => {
             sort: 1,
             status: 0,
           },
+          {
+            ancestors: '0,100',
+            children: [],
+            createTime: '2026-11-29 10:00:00',
+            deptName: '停用子部',
+            id: '102',
+            parentId: '100',
+            sort: 2,
+            status: 1,
+          },
         ],
         createTime: '2026-11-29 10:00:00',
         deptName: '阿腾科技',
@@ -360,6 +370,16 @@ describe('business form & display components + adapter registration', () => {
         '[data-testid="dept-tree-select"]',
       ) as HTMLElement | null;
       expect(selectBox).not.toBeNull();
+      const inputEl = selectBox?.querySelector<HTMLInputElement>('input');
+      inputEl?.focus();
+      inputEl?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      await nextTick();
+      const liveRegion = selectBox?.parentElement?.querySelector(
+        '[aria-live="polite"]',
+      );
+      expect(liveRegion?.textContent).toContain('阿腾科技');
+      expect(liveRegion?.textContent).not.toContain('[object Object]');
+
       const selectorTarget =
         selectBox?.querySelector<HTMLElement>('.ant-select-selector') ??
         selectBox;
@@ -371,6 +391,8 @@ describe('business form & display components + adapter registration', () => {
       await vi.waitFor(() => {
         expect(document.body.textContent).toContain('顶级部门');
         expect(document.body.textContent).toContain('研发部');
+        expect(document.body.textContent).toContain('停用子部');
+        expect(document.body.textContent).toContain('已停用');
       });
 
       const disabledNodes = [

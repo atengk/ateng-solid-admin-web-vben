@@ -3,7 +3,7 @@ import type { MenuFormDraft, MenuParentSelectorOption } from '../menu-helper';
 
 import type { MenuTreeVO, MenuType } from '#/api';
 
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, h, nextTick, ref, watch } from 'vue';
 
 import { useVbenDrawer } from '@vben/common-ui';
 
@@ -25,6 +25,7 @@ import {
   resolveContextualErrorMessage,
   updateMenuApi,
 } from '#/api';
+import { attachTreeSelectNodeTitle } from '#/components';
 import { preloadDicts } from '#/utils';
 
 import { createMenuFormSchema } from '../menu-form-schema';
@@ -81,11 +82,26 @@ const submitError = ref('');
 let isInitializing = false;
 let openSeq = 0;
 
-const parentTreeOptions = computed<MenuParentSelectorOption[]>(() =>
-  buildMenuParentOptions(
-    fullMenuTree.value,
-    currentMenuType.value,
-    mode.value === 'edit' ? editingId.value : undefined,
+function renderMenuParentNodeTitle(node: MenuParentSelectorOption) {
+  return h('div', { class: 'inline-flex items-center gap-1.5' }, [
+    h('span', node.label),
+    node.id === ROOT_MENU_ID
+      ? null
+      : h(Tag, { color: MENU_TYPE_TAG_COLOR[node.menuType as MenuType] }, () =>
+          node.menuType === 'M' ? '目录' : '菜单',
+        ),
+    node.platformOnly ? h(Tag, { color: 'warning' }, () => '平台专属') : null,
+  ]);
+}
+
+const parentTreeOptions = computed(() =>
+  attachTreeSelectNodeTitle(
+    buildMenuParentOptions(
+      fullMenuTree.value,
+      currentMenuType.value,
+      mode.value === 'edit' ? editingId.value : undefined,
+    ),
+    renderMenuParentNodeTitle,
   ),
 );
 
@@ -467,7 +483,7 @@ async function handleConfirm(): Promise<void> {
             :allow-clear="false"
             :field-names="{
               children: 'children',
-              label: 'label',
+              label: 'title',
               value: 'id',
             }"
             :placeholder="
@@ -481,23 +497,11 @@ async function handleConfirm(): Promise<void> {
             class="w-full"
             data-testid="menu-form-parent"
             tree-default-expand-all
+            tree-node-label-prop="label"
             @update:value="
               (val) => slotProps.componentField['onUpdate:modelValue'](val)
             "
-          >
-            <template #treeTitleRender="node">
-              <div class="inline-flex items-center gap-1.5">
-                <span>{{ node.label }}</span>
-                <Tag
-                  v-if="node.id !== ROOT_MENU_ID"
-                  :color="MENU_TYPE_TAG_COLOR[node.menuType as MenuType]"
-                >
-                  {{ node.menuType === 'M' ? '目录' : '菜单' }}
-                </Tag>
-                <Tag v-if="node.platformOnly" color="warning">平台专属</Tag>
-              </div>
-            </template>
-          </TreeSelect>
+          />
         </template>
 
         <template #platformOnly="slotProps">

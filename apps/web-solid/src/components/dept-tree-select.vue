@@ -2,14 +2,18 @@
 import type { DeptTreeSelectProps } from './types';
 
 import type { DeptTreeVO } from '#/api';
-import type { DeptSelectorOption } from '#/utils';
 
 import { computed, onMounted, ref, watch } from 'vue';
 
-import { Tag, TreeSelect } from 'antdv-next';
+import { TreeSelect } from 'antdv-next';
 
 import { getDeptOptionsApi } from '#/api';
 import { buildDeptSelectorOptions } from '#/utils';
+
+import {
+  attachTreeSelectNodeTitle,
+  renderStatusTreeNodeTitle,
+} from './tree-select-title';
 
 /**
  * 部门树形下拉选择器：
@@ -43,14 +47,17 @@ const sourceTree = computed<DeptTreeVO[]>(() =>
   props.treeData === undefined ? remoteTree.value : props.treeData,
 );
 
-const treeOptions = computed<DeptSelectorOption[]>(() =>
-  buildDeptSelectorOptions(sourceTree.value, {
-    currentParentId: props.currentParentId,
-    excludeDeptId: props.excludeDeptId,
-    includeRoot: props.includeRoot,
-    onlyActive: props.onlyActive,
-    rootLabel: props.rootLabel,
-  }),
+const treeOptions = computed(() =>
+  attachTreeSelectNodeTitle(
+    buildDeptSelectorOptions(sourceTree.value, {
+      currentParentId: props.currentParentId,
+      excludeDeptId: props.excludeDeptId,
+      includeRoot: props.includeRoot,
+      onlyActive: props.onlyActive,
+      rootLabel: props.rootLabel,
+    }),
+    renderStatusTreeNodeTitle,
+  ),
 );
 
 async function loadRemoteOptions(): Promise<void> {
@@ -98,7 +105,7 @@ function handleUpdateValue(nextValue: unknown): void {
   <TreeSelect
     :allow-clear="props.allowClear"
     :disabled="props.disabled"
-    :field-names="{ children: 'children', label: 'label', value: 'id' }"
+    :field-names="{ children: 'children', label: 'title', value: 'id' }"
     :loading="loading"
     :placeholder="props.placeholder"
     :show-search="{ treeNodeFilterProp: 'label' }"
@@ -107,13 +114,7 @@ function handleUpdateValue(nextValue: unknown): void {
     class="w-full"
     data-testid="dept-tree-select"
     tree-default-expand-all
+    tree-node-label-prop="label"
     @update:value="handleUpdateValue"
-  >
-    <template #treeTitleRender="node">
-      <div class="inline-flex items-center gap-1.5">
-        <span>{{ node.label }}</span>
-        <Tag v-if="node.status === 1" color="default">已停用</Tag>
-      </div>
-    </template>
-  </TreeSelect>
+  />
 </template>

@@ -11,5 +11,10 @@ export { default as MenuIconPicker } from './menu-icon-picker.vue';
 export { default as PasswordPolicyChecklist } from './password-policy-checklist.vue';
 export { default as TenantObserveBanner } from './tenant-observe-banner.vue';
 export { default as TenantSwitcher } from './tenant-switcher.vue';
+export {
+  attachTreeSelectNodeTitle,
+  renderStatusTreeNodeTitle,
+  type TreeSelectTitledNode,
+} from './tree-select-title';
 export { default as TreeSelectionToolbar } from './tree-selection-toolbar.vue';
 export type * from './types';

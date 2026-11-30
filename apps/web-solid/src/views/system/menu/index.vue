@@ -12,7 +12,7 @@ import { useAccess } from '@vben/access';
 import { Page, useVbenDrawer } from '@vben/common-ui';
 import { IconifyIcon } from '@vben/icons';
 
-import { Button, message, Modal, Switch, Tag } from 'antdv-next';
+import { Button, message, Modal, Switch, Tag, Tooltip } from 'antdv-next';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 import { deleteMenuApi, getMenuTreeApi, updateMenuStatusApi } from '#/api';
@@ -432,18 +432,42 @@ function handleDelete(row: MenuTreeVO): void {
 
         <template #actions="{ row }">
           <div class="inline-flex items-center justify-center gap-1">
-            <Button
+            <span
               v-if="canCreateMenu && row.menuType !== 'F'"
-              :data-testid="`menu-add-child-btn-${row.id}`"
-              size="small"
-              type="link"
-              @click="openCreateDrawer(row)"
+              class="inline-flex"
             >
-              <template #icon>
-                <IconifyIcon class="size-3.5" icon="ep:plus" />
-              </template>
-              新增
-            </Button>
+              <Tooltip
+                v-if="row.status !== 0"
+                placement="top"
+                title="已停用菜单不可挂载下级节点"
+              >
+                <span>
+                  <Button
+                    :data-testid="`menu-add-child-btn-${row.id}`"
+                    disabled
+                    size="small"
+                    type="link"
+                  >
+                    <template #icon>
+                      <IconifyIcon class="size-3.5" icon="ep:plus" />
+                    </template>
+                    新增
+                  </Button>
+                </span>
+              </Tooltip>
+              <Button
+                v-else
+                :data-testid="`menu-add-child-btn-${row.id}`"
+                size="small"
+                type="link"
+                @click="openCreateDrawer(row)"
+              >
+                <template #icon>
+                  <IconifyIcon class="size-3.5" icon="ep:plus" />
+                </template>
+                新增
+              </Button>
+            </span>
 
             <Button
               v-if="canUpdateMenu"

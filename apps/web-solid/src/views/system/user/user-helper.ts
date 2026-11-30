@@ -27,7 +27,7 @@ import {
  */
 
 /** 手机号精确查询输入框占位提示 */
-export const PHONE_QUERY_PLACEHOLDER = '请输入完整 11 位手机号（精确查询）';
+export const PHONE_QUERY_PLACEHOLDER = '请输入 11 位手机号';
 
 /** 中国大陆 11 位手机号统一格式校验正则 */
 export const CN_MOBILE_PHONE_PATTERN = /^1[3-9]\d{9}$/;
