@@ -38,18 +38,20 @@ export const overridesPreferences = defineOverridesPreferences({
   theme: {
     builtinType: 'default',
     colorPrimary: '#1d4ed8',
+    mode: 'light',
   },
   widget: {
     languageToggle: false,
+    logoutButtonPosition: 'user-dropdown',
     timezone: false,
     timezoneButtonPosition: 'none',
   },
 });
 
-const PREFERENCE_MIGRATION_VERSION = '2026-11-30-v1';
+const PREFERENCE_MIGRATION_VERSION = '2026-11-30-v2';
 
 /**
- * 一次性同步实例默认偏好迁移：清理历史浏览器缓存残留的顶栏/用户菜单时区入口、手风琴折叠与默认卡通头像。
+ * 一次性同步实例默认偏好迁移：清理历史浏览器缓存残留的暗黑默认主题、顶栏/用户菜单时区入口、手风琴折叠与默认卡通头像。
  *
  * @param namespace 应用缓存命名空间
  */
@@ -57,6 +59,7 @@ export function applySolidPreferenceMigrations(namespace: string): void {
   const defaultsPatch = {
     app: { defaultAvatar: '' },
     navigation: { accordion: false },
+    theme: { mode: 'light' as const },
     widget: {
       timezone: false,
       timezoneButtonPosition: 'none' as const,

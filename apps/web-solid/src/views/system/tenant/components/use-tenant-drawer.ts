@@ -93,7 +93,7 @@ export function useTenantFormDrawer(callbacks: UseTenantFormDrawerCallbacks) {
   );
 
   const [Form, formApi] = useVbenForm({
-    commonConfig: { componentProps: { class: 'w-full' }, labelWidth: 96 },
+    commonConfig: { componentProps: { class: 'w-full' }, labelWidth: 108 },
     handleValuesChange: (values) => {
       currentAdminPassword.value =
         typeof values.adminPassword === 'string' ? values.adminPassword : '';

@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import type { FormInstance, InputRef } from 'antdv-next';
 
-import { nextTick, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 
 import {
   Alert,
@@ -58,6 +58,10 @@ const {
   },
 });
 
+const isMultiTenantMode = computed<boolean>(
+  () => tenantModeResolved.value && captcha.tenantEnabled,
+);
+
 function handleTenantInput(): void {
   tenantCodeTouched.value = true;
 }
@@ -105,11 +109,7 @@ function handleTenantInput(): void {
       layout="vertical"
       @finish="handleSubmit"
     >
-      <FormItem
-        v-if="tenantModeResolved && captcha.tenantEnabled"
-        name="tenantCode"
-        label="租户编码"
-      >
+      <FormItem v-if="isMultiTenantMode" name="tenantCode" label="租户编码">
         <Input
           ref="tenantInputRef"
           v-model:value="form.tenantCode"
@@ -178,14 +178,10 @@ function handleTenantInput(): void {
           v-model:checked="rememberAccount"
           data-testid="login-remember-checkbox"
         >
-          记住账号与租户
+          {{ isMultiTenantMode ? '记住账号与租户' : '记住账号' }}
         </Checkbox>
         <span class="text-xs text-muted-foreground">
-          {{
-            tenantModeResolved && captcha.tenantEnabled
-              ? 'SaaS 多租户模式'
-              : '平台单租户模式'
-          }}
+          {{ isMultiTenantMode ? 'SaaS 多租户模式' : '平台单租户模式' }}
         </span>
       </div>
 

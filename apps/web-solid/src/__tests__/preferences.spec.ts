@@ -16,9 +16,13 @@ describe('web-solid preferences defaults & migration', () => {
     localStorage.clear();
   });
 
-  it('disables header/user-dropdown timezone button, disables accordion sidebar, and clears cartoon defaultAvatar', async () => {
+  it('defaults to light theme mode, disables timezone/accordion, puts logout in user-dropdown, clears cartoon defaultAvatar, and migrates legacy cache once', async () => {
     expect(overridesPreferences.app?.defaultAvatar).toBe('');
     expect(overridesPreferences.navigation?.accordion).toBe(false);
+    expect(overridesPreferences.theme?.mode).toBe('light');
+    expect(overridesPreferences.widget?.logoutButtonPosition).toBe(
+      'user-dropdown',
+    );
     expect(overridesPreferences.widget?.timezone).toBe(false);
     expect(overridesPreferences.widget?.timezoneButtonPosition).toBe('none');
 
@@ -32,17 +36,23 @@ describe('web-solid preferences defaults & migration', () => {
     updatePreferences({
       app: { defaultAvatar: 'https://example.com/old-mascot.webp' },
       navigation: { accordion: true },
+      theme: { mode: 'dark' },
       widget: { timezone: true, timezoneButtonPosition: 'header' },
     });
 
     applySolidPreferenceMigrations(namespace);
     expect(preferences.app.defaultAvatar).toBe('');
     expect(preferences.navigation.accordion).toBe(false);
+    expect(preferences.theme.mode).toBe('light');
     expect(preferences.widget.timezone).toBe(false);
     expect(preferences.widget.timezoneButtonPosition).toBe('none');
 
-    updatePreferences({ navigation: { accordion: true } });
+    updatePreferences({
+      navigation: { accordion: true },
+      theme: { mode: 'dark' },
+    });
     applySolidPreferenceMigrations(namespace);
     expect(preferences.navigation.accordion).toBe(true);
+    expect(preferences.theme.mode).toBe('dark');
   });
 });

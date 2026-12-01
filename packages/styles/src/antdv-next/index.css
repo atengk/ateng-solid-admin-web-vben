@@ -88,3 +88,39 @@
 .css-var-root.ant-tooltip-css-var {
   --ant-tooltip-z-index-popup: 2001;
 }
+
+/** 收紧 TreeSelect 下拉树箭头与缩进间距，纯扁平无子级时折叠空占位 */
+.ant-tree-select-dropdown .ant-select-tree {
+  --ant-tree-select-indent-size: 16px;
+  --ant-tree-select-switcher-size: 16px;
+
+  .ant-select-tree-checkbox {
+    margin-inline-end: 4px;
+  }
+
+  .ant-select-tree-node-content-wrapper {
+    padding-inline: 4px var(--ant-padding-xs);
+  }
+
+  &:not(.ant-select-tree-show-line)
+    .ant-select-tree-list-holder-inner:not(
+      :has(
+        .ant-select-tree-treenode-switcher-open,
+        .ant-select-tree-treenode-switcher-close,
+        .ant-select-tree-indent-unit
+      )
+    ) {
+    .ant-select-tree-switcher-noop {
+      display: none;
+    }
+
+    .ant-select-tree-node-content-wrapper {
+      padding-inline: var(--ant-padding-xs);
+    }
+  }
+}
+
+/** 日期与时间范围选择器开始/结束输入框（含占位提示）居中对齐 */
+.ant-picker-range .ant-picker-input > input {
+  text-align: center;
+}

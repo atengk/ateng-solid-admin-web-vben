@@ -477,6 +477,17 @@ describe('/system/tenant multi-tenant governance, init credentials & switcher sy
         { timeout: 3000 },
       );
 
+      const adminLabel = [
+        ...document.body.querySelectorAll(
+          '[data-testid="tenant-form-drawer"] [data-slot="form-label"]',
+        ),
+      ].find((el) => el.textContent?.includes('管理员账号')) as
+        | HTMLElement
+        | undefined;
+      expect(adminLabel).toBeDefined();
+      expect(adminLabel?.style.width).toBe('108px');
+      expect(adminLabel?.classList.contains('gap-0')).toBe(true);
+
       setFieldInput(document.body, 'tenant-form-code', '300001');
       setFieldInput(document.body, 'tenant-form-name', '华南示例租户');
       setFieldInput(document.body, 'tenant-form-admin-username', 'hn_admin');

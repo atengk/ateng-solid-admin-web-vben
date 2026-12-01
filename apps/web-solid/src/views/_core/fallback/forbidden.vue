@@ -34,6 +34,14 @@ function handleBackHome() {
   void router.push(preferences.app.defaultHomePath);
 }
 
+function handleGoBack() {
+  if (window.history.length > 1) {
+    router.back();
+    return;
+  }
+  handleBackHome();
+}
+
 async function handleLogout() {
   logoutLoading.value = true;
   try {
@@ -48,14 +56,20 @@ async function handleLogout() {
   <Fallback :description="descriptionText" status="403" title="暂无访问权限">
     <template #action>
       <div class="flex flex-wrap items-center justify-center gap-3">
+        <template v-if="hasAccessibleMenus">
+          <Button
+            data-testid="forbidden-home-btn"
+            type="primary"
+            @click="handleBackHome"
+          >
+            返回工作台
+          </Button>
+          <Button data-testid="forbidden-back-btn" @click="handleGoBack">
+            返回上一页
+          </Button>
+        </template>
         <Button
-          v-if="hasAccessibleMenus"
-          data-testid="forbidden-home-btn"
-          @click="handleBackHome"
-        >
-          返回工作台
-        </Button>
-        <Button
+          v-else
           data-testid="forbidden-logout-btn"
           :loading="logoutLoading"
           type="primary"

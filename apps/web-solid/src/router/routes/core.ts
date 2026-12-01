@@ -7,17 +7,31 @@ import { $t } from '#/locales';
 
 const BasicLayout = () => import('#/layouts/basic.vue');
 const AuthPageLayout = () => import('#/layouts/auth.vue');
+const FallbackLayout = () => import('#/layouts/fallback-layout.vue');
 
 /** 全局 404 页面 */
 const fallbackNotFoundRoute: RouteRecordRaw = {
-  component: () => import('#/views/_core/fallback/not-found.vue'),
+  children: [
+    {
+      component: () => import('#/views/_core/fallback/not-found.vue'),
+      meta: {
+        hideInBreadcrumb: true,
+        hideInMenu: true,
+        hideInTab: true,
+        title: '404',
+      },
+      name: 'FallbackNotFound',
+      path: '',
+    },
+  ],
+  component: FallbackLayout,
   meta: {
     hideInBreadcrumb: true,
     hideInMenu: true,
     hideInTab: true,
     title: '404',
   },
-  name: 'FallbackNotFound',
+  name: 'FallbackNotFoundLayout',
   path: '/:path(.*)*',
 };
 
@@ -60,14 +74,27 @@ const coreRoutes: RouteRecordRaw[] = [
     redirect: preferences.app.defaultHomePath,
   },
   {
-    component: () => import('#/views/_core/fallback/forbidden.vue'),
+    children: [
+      {
+        component: () => import('#/views/_core/fallback/forbidden.vue'),
+        meta: {
+          hideInBreadcrumb: true,
+          hideInMenu: true,
+          hideInTab: true,
+          title: '403',
+        },
+        name: 'Forbidden',
+        path: '',
+      },
+    ],
+    component: FallbackLayout,
     meta: {
       hideInBreadcrumb: true,
       hideInMenu: true,
       hideInTab: true,
       title: '403',
     },
-    name: 'Forbidden',
+    name: 'ForbiddenLayout',
     path: '/403',
   },
   {

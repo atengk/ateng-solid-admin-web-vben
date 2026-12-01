@@ -1,6 +1,6 @@
 import type { AdminProfileVO, CaptchaVO } from '#/api';
 
-import { defineComponent, h, nextTick } from 'vue';
+import { createApp, defineComponent, h, nextTick } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
 import { createPinia, setActivePinia } from 'pinia';
@@ -14,6 +14,7 @@ import {
 } from '#/router/redirect';
 import { useAuthStore, useTenantStore } from '#/store';
 
+import LoginView from '../login.vue';
 import { LOGIN_REMEMBER_STORAGE_KEY, useLoginAuth } from '../use-login-auth';
 
 const apiMocks = vi.hoisted(() => ({
@@ -53,8 +54,8 @@ function createSampleProfile(
   };
 }
 
-async function mountWithLoginAuth(
-  onTenantUnavailable?: () => void,
+async function mountLoginComponent(
+  component: Parameters<typeof createApp>[0],
   redirectQuery?: string,
 ) {
   const router = createRouter({
@@ -83,17 +84,9 @@ async function mountWithLoginAuth(
   });
   await router.isReady();
 
-  let exposed!: ReturnType<typeof useLoginAuth>;
-  const { createApp } = await import('vue');
-  const Host = defineComponent({
-    setup() {
-      exposed = useLoginAuth({ onTenantUnavailable });
-      return () => h('div');
-    },
-  });
   const container = document.createElement('div');
   document.body.append(container);
-  const app = createApp(Host);
+  const app = createApp(component);
   const pinia = createPinia();
   setActivePinia(pinia);
   app.use(pinia);
@@ -109,9 +102,32 @@ async function mountWithLoginAuth(
       app.unmount();
       container.remove();
     },
-    exposed,
+    container,
     router,
   };
+}
+
+async function mountWithLoginAuth(
+  onTenantUnavailable?: () => void,
+  redirectQuery?: string,
+) {
+  let exposed!: ReturnType<typeof useLoginAuth>;
+  const Host = defineComponent({
+    setup() {
+      exposed = useLoginAuth({ onTenantUnavailable });
+      return () => h('div');
+    },
+  });
+  const mounted = await mountLoginComponent(Host, redirectQuery);
+
+  return {
+    ...mounted,
+    exposed,
+  };
+}
+
+async function mountLoginView(redirectQuery?: string) {
+  return mountLoginComponent(LoginView, redirectQuery);
 }
 
 describe('redirect safety & authentication login flow', () => {
@@ -278,6 +294,59 @@ describe('redirect safety & authentication login flow', () => {
       expect(ctx.exposed.submitDisabled.value).toBe(false);
     } finally {
       ctx.cleanup();
+    }
+  });
+
+  it('toggles tenant field, remember checkbox label, and mode indicator based on tenantEnabled', async () => {
+    apiMocks.getCaptcha.mockResolvedValueOnce({
+      captchaKey: 'ck-single',
+      enabled: false,
+      expireSeconds: 120,
+      imageBase64: '',
+      tenantEnabled: false,
+    });
+
+    const singleCtx = await mountLoginView();
+    try {
+      expect(
+        singleCtx.container.querySelector('[data-testid="login-tenant-input"]'),
+      ).toBeNull();
+      const singleRememberEl = singleCtx.container.querySelector(
+        '[data-testid="login-remember-checkbox"]',
+      );
+      const singleRememberText =
+        singleRememberEl?.closest('label')?.textContent?.trim() ??
+        singleRememberEl?.textContent?.trim();
+      expect(singleRememberText).toBe('记住账号');
+      expect(singleRememberText).not.toContain('记住账号与租户');
+      expect(singleCtx.container.textContent).toContain('平台单租户模式');
+    } finally {
+      singleCtx.cleanup();
+    }
+
+    apiMocks.getCaptcha.mockResolvedValueOnce({
+      captchaKey: 'ck-multi',
+      enabled: false,
+      expireSeconds: 120,
+      imageBase64: '',
+      tenantEnabled: true,
+    });
+
+    const multiCtx = await mountLoginView();
+    try {
+      expect(
+        multiCtx.container.querySelector('[data-testid="login-tenant-input"]'),
+      ).not.toBeNull();
+      const multiRememberEl = multiCtx.container.querySelector(
+        '[data-testid="login-remember-checkbox"]',
+      );
+      const multiRememberText =
+        multiRememberEl?.closest('label')?.textContent?.trim() ??
+        multiRememberEl?.textContent?.trim();
+      expect(multiRememberText).toBe('记住账号与租户');
+      expect(multiCtx.container.textContent).toContain('SaaS 多租户模式');
+    } finally {
+      multiCtx.cleanup();
     }
   });
 });

@@ -36,6 +36,7 @@ vi.mock('@vben/layouts', () => {
         h('div', { 'data-testid': 'auth-page-layout-stub' }, [
           slots.slogan?.(),
           slots.default?.(),
+          slots.copyright?.(),
         ]);
     },
   });
@@ -116,7 +117,7 @@ describe('brand lockup, transparent favicon, auth slogan, and user dropdown menu
 
   it('keeps Ateng Solid branding, custom zh-CN/en-US slogans, change-password locale, and transparent favicon', () => {
     expect(zhAuth.pageTitle).toBe('稳固底座 · 精密治理');
-    expect(zhAuth.pageDesc).toContain('企业级二开场景');
+    expect(zhAuth.pageDesc).toBe('企业级统一认证、多租户与系统运维工作台');
     expect(enAuth.pageTitle.length).toBeGreaterThan(0);
     expect(enAuth.pageDesc.length).toBeGreaterThan(0);
     expect(zhPage.auth.changePassword).toBe('修改密码');
@@ -170,6 +171,11 @@ describe('brand lockup, transparent favicon, auth slogan, and user dropdown menu
       expect(
         container.querySelector('[data-testid="login-slogan-illustration"]'),
       ).not.toBeNull();
+      expect(
+        container
+          .querySelector('[data-testid="auth-footer-version"]')
+          ?.textContent?.trim(),
+      ).toBe('v0.1.0');
     } finally {
       app.unmount();
       container.remove();
