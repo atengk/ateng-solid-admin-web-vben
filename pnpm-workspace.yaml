@@ -4,10 +4,8 @@ packages:
   - packages/*
   - packages/@core/base/*
   - packages/@core/ui-kit/*
-  - packages/@core/forward/*
   - packages/@core/*
   - packages/effects/*
-  - packages/business/*
   - apps/*
   - scripts/*
 
@@ -17,8 +15,6 @@ publicHoistPattern:
   - oxlint
   - stylelint
   - '*postcss*'
-  - '@commitlint/*'
-  - czg
 
 strictPeerDependencies: false
 autoInstallPeers: true
@@ -37,9 +33,6 @@ overrides:
 catalog:
   '@ast-grep/napi': ^0.51.0
   '@changesets/git': ^4.0.1
-  '@clack/prompts': ^1.8.1
-  '@commitlint/cli': ^21.2.4
-  '@commitlint/config-conventional': ^21.2.4
   '@ctrl/tinycolor': ^4.2.1
   '@eslint-community/eslint-plugin-eslint-comments': ^4.8.1
   '@eslint/js': ^10.0.1
@@ -97,12 +90,9 @@ catalog:
   circular-dependency-scanner: ^3.0.1
   class-variance-authority: ^0.7.1
   clsx: ^2.1.1
-  commitlint-plugin-function-rules: ^5.0.1
   consola: ^3.4.2
   cross-env: ^10.1.0
   cspell: ^10.3.3
-  cz-git: ^1.14.0
-  czg: ^1.14.0
   dayjs: ^1.11.21
   defu: ^6.1.7
   dotenv: ^17.4.2
