@@ -128,7 +128,7 @@ jobs:
           fi
 
       - name: 安装 pnpm (按 packageManager 自动匹配)
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
 
       - name: 设置 Node.js 22 环境
         uses: actions/setup-node@v4

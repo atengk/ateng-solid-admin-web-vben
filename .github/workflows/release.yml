@@ -55,7 +55,7 @@ jobs:
           done < <(find . \( -path '*/node_modules' -o -path '*/dist' -o -path '*/.git' \) -prune -o \( -name 'package.json' -o -name 'pnpm-lock.yaml' -o -name 'pnpm-workspace.yaml' \) -print0)
 
       - name: 安装 pnpm (按 packageManager 自动匹配)
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
 
       - name: 设置 Node.js 22 环境
         uses: actions/setup-node@v4
@@ -147,7 +147,7 @@ jobs:
           fi
 
       - name: 安装 pnpm (按 packageManager 自动匹配)
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
 
       - name: 设置 Node.js 22 环境
         uses: actions/setup-node@v4
