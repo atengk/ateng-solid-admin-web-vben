@@ -1253,4 +1253,28 @@ describe('useVbenForm integration', () => {
       { name: ' hello ' },
     );
   });
+
+  it('overrides Label default gap-2 with gap-0 so required mark sits tightly next to label text', async () => {
+    const [Form] = useVbenForm({
+      commonConfig: { labelWidth: 108 },
+      schema: [
+        {
+          component: TestInput,
+          fieldName: 'adminUsername',
+          label: '管理员账号',
+          rules: 'required',
+        },
+      ],
+      showDefaultActions: false,
+    });
+    const wrapper = mount(Form);
+    wrappers.push(wrapper);
+    await flushPromises();
+
+    const label = wrapper.get('[data-slot="form-label"]');
+    const classTokens = label.classes();
+    expect(classTokens).toContain('gap-0');
+    expect(classTokens).not.toContain('gap-2');
+    expect((label.element as HTMLElement).style.width).toBe('108px');
+  });
 });

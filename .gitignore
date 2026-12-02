@@ -23,6 +23,9 @@ package-lock.json
 # local env files
 .env.local
 .env.*.local
+deploy/compose/.env
+deploy/compose/.env.*
+!deploy/compose/.env.example
 .eslintcache
 
 logs

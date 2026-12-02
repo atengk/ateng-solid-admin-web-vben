@@ -1,124 +1,244 @@
-import type { Recordable, UserInfo } from '@vben/types';
+import type { Router } from 'vue-router';
 
-import { ref } from 'vue';
-import { useRouter } from 'vue-router';
+import type { AdminLoginRequest, AdminProfileVO } from '#/api';
+
+import { computed, ref } from 'vue';
 
 import { LOGIN_PATH } from '@vben/constants';
 import { preferences } from '@vben/preferences';
-import { resetAllStores, useAccessStore, useUserStore } from '@vben/stores';
+import { useAccessStore, useTabbarStore, useUserStore } from '@vben/stores';
 
-import { notification } from 'antdv-next';
-import { defineStore } from 'pinia';
+import { defineStore, storeToRefs } from 'pinia';
 
-import { getAccessCodesApi, getUserInfoApi, loginApi, logoutApi } from '#/api';
-import { $t } from '#/locales';
+import {
+  DEFAULT_TENANT_ID,
+  loginApi,
+  logoutApi,
+  resetSessionExpiredCooldown,
+} from '#/api';
+import { buildLoginRedirectQuery } from '#/router/redirect';
+import { clearDictCache } from '#/utils';
+
+import {
+  TENANT_ENABLED_STORAGE_KEY,
+  useAuthSessionStore,
+} from './auth-session';
+import { useTenantStore } from './tenant';
+
+/**
+ * 管理端认证会话、身份摘要与多租户开关状态仓库（对齐后端 `/admin/auth/**` 协议）。
+ *
+ * @author Ateng
+ * @since 2026-11-29
+ */
+
+export const PASSWORD_REMINDER_DISMISS_PREFIX =
+  'solid-vben-pwd-reminder-dismissed:';
+export { TENANT_ENABLED_STORAGE_KEY };
+
+let registeredRouter: null | Router = null;
+let routeResetter: (() => void) | null = null;
+
+/**
+ * 注入路由实例与动态路由复位器（由 `bootstrap.ts` 调用，避免 Store 与 Router 循环依赖）。
+ */
+export function registerAuthNavigation(
+  routerInstance: Router,
+  resetDynamicRoutes?: () => void,
+): void {
+  registeredRouter = routerInstance;
+  routeResetter = resetDynamicRoutes ?? null;
+}
+
+function clearPasswordReminderDismissals(): void {
+  if (typeof sessionStorage === 'undefined') {
+    return;
+  }
+  try {
+    const keysToRemove: string[] = [];
+    for (let idx = 0; idx < sessionStorage.length; idx += 1) {
+      const key = sessionStorage.key(idx);
+      if (key && key.startsWith(PASSWORD_REMINDER_DISMISS_PREFIX)) {
+        keysToRemove.push(key);
+      }
+    }
+    for (const key of keysToRemove) {
+      sessionStorage.removeItem(key);
+    }
+  } catch {
+    // 会话存储受限时静默忽略
+  }
+}
 
 export const useAuthStore = defineStore('auth', () => {
   const accessStore = useAccessStore();
   const userStore = useUserStore();
-  const router = useRouter();
+  const tabbarStore = useTabbarStore();
+  const sessionStore = useAuthSessionStore();
 
-  const loginLoading = ref(false);
+  const {
+    hasAccessibleMenus,
+    isAuthenticated,
+    isInitialized,
+    profile,
+    tenantEnabled,
+    tenantEnabledKnown,
+  } = storeToRefs(sessionStore);
+
+  const loginLoading = ref<boolean>(false);
+
+  const passwordNeedsChange = computed<boolean>(() =>
+    Boolean(profile.value?.passwordNeedsChange),
+  );
+  const roles = computed<string[]>(() => userStore.userRoles);
+  const permissions = computed<string[]>(() => accessStore.accessCodes);
+
+  function setTenantEnabled(enabled: boolean): void {
+    sessionStore.setTenantEnabled(enabled);
+  }
+
+  function setHasAccessibleMenus(accessible: boolean): void {
+    sessionStore.setHasAccessibleMenus(accessible);
+  }
 
   /**
-   * 异步处理登录操作
-   * Asynchronously handle the login process
-   * @param params 登录表单数据
+   * 同步清理本地认证令牌、身份摘要、工作租户、非固定页签与动态路由状态。
    */
-  async function authLogin(
-    params: Recordable<any>,
-    onSuccess?: () => Promise<void> | void,
-  ) {
-    // 异步处理用户登录操作并获取 accessToken
-    let userInfo: null | UserInfo = null;
+  function clearLocalSession(): void {
+    accessStore.setAccessToken(null);
+    accessStore.setRefreshToken(null);
+    accessStore.setAccessCodes([]);
+    accessStore.setAccessMenus([]);
+    accessStore.setAccessRoutes([]);
+    accessStore.setIsAccessChecked(false);
+    accessStore.setLoginExpired(false);
+
+    userStore.setUserInfo(null);
+    sessionStore.resetSessionState();
+
+    clearPasswordReminderDismissals();
+    clearDictCache();
+    useTenantStore().resetLocalTenant();
+
+    tabbarStore.tabs = tabbarStore.tabs.filter((tab) =>
+      Boolean(tab.meta?.affixTab),
+    );
+    tabbarStore.cachedRoutes.clear();
+    void tabbarStore.updateCacheTabs();
+    routeResetter?.();
+  }
+
+  /**
+   * 从 `/admin/auth/info` 拉取最新身份摘要、角色与细粒度权限并校准多租户上下文。
+   */
+  async function fetchUserInfo(): Promise<AdminProfileVO> {
+    const syncedProfile = await sessionStore.refreshProfile();
+    useTenantStore().initForUser(syncedProfile);
+    return syncedProfile;
+  }
+
+  /**
+   * 提交管理端登录：签发裸 `satoken-admin` 令牌后立即拉取 `/admin/auth/info` 完整同步权限与租户上下文；
+   * 若身份拉取失败则回滚局部会话，防止登录页残留半登录态令牌。
+   */
+  async function login(payload: AdminLoginRequest): Promise<AdminProfileVO> {
+    loginLoading.value = true;
+    let tokenIssued = false;
     try {
-      loginLoading.value = true;
-      const { accessToken } = await loginApi(params);
+      const session = await loginApi(payload);
+      resetSessionExpiredCooldown();
 
-      // 如果成功获取到 accessToken
-      if (accessToken) {
-        accessStore.setAccessToken(accessToken);
+      const effectiveTenantId = session.tenantId?.trim() || DEFAULT_TENANT_ID;
+      sessionStore.inferTenantEnabledFromId(effectiveTenantId);
+      useTenantStore().recordLoginTenant(effectiveTenantId, session.tenantName);
 
-        // 获取用户信息并存储到 accessStore 中
-        const [fetchUserInfoResult, accessCodes] = await Promise.all([
-          fetchUserInfo(),
-          getAccessCodesApi(),
-        ]);
+      clearPasswordReminderDismissals();
+      accessStore.setAccessToken(session.tokenValue);
+      tokenIssued = true;
 
-        userInfo = fetchUserInfoResult;
-
-        userStore.setUserInfo(userInfo);
-        accessStore.setAccessCodes(accessCodes);
-
-        if (accessStore.loginExpired) {
-          accessStore.setLoginExpired(false);
-        } else {
-          onSuccess
-            ? await onSuccess?.()
-            : await router.push(
-                userInfo.homePath || preferences.app.defaultHomePath,
-              );
-        }
-
-        if (userInfo?.realName) {
-          notification.success({
-            description: `${$t('authentication.loginSuccessDesc')}:${userInfo?.realName}`,
-            duration: 3,
-            title: $t('authentication.loginSuccess'),
-          });
-        }
+      return await fetchUserInfo();
+    } catch (error) {
+      if (tokenIssued) {
+        clearLocalSession();
       }
+      throw error;
     } finally {
       loginLoading.value = false;
     }
-
-    return {
-      userInfo,
-    };
   }
 
-  async function logout(redirect: boolean = true) {
-    try {
-      await logoutApi();
-    } catch {
-      // 不做任何处理
+  /**
+   * 注销登录态并安全重定向至登录页（已在登录页时绝不拼接嵌套 `?redirect=`）。
+   */
+  async function logout(options?: {
+    redirect?: string;
+    remote?: boolean;
+    router?: Router;
+  }): Promise<void> {
+    if (options?.remote !== false && accessStore.accessToken) {
+      try {
+        await logoutApi();
+      } catch {
+        // 服务端会话过期或网络故障时仍必须清理本地会话
+      }
     }
-    resetAllStores();
-    accessStore.setLoginExpired(false);
 
-    // 已经在登录页时不能再带 redirect：此时 currentRoute.fullPath 就是登录页本身，
-    // 再编码一层会得到「登录页?redirect=编码后的登录页」，下一次又在这个基础上再包一层，
-    // 反复登出会让 URL 逐跳变长，且没有上限。
-    // On the login page the current route is the login page itself, so carrying it as
-    // `redirect` would nest one more encoded layer on every repeat.
-    const currentRoute = router.currentRoute.value;
-    const alreadyOnLogin = currentRoute.path === LOGIN_PATH;
+    clearLocalSession();
 
-    // 回登录页带上当前路由地址
-    await router.replace({
+    const targetRouter = options?.router ?? registeredRouter;
+    if (!targetRouter) {
+      return;
+    }
+
+    const currentRoute = targetRouter.currentRoute.value;
+    const alreadyOnLogin =
+      currentRoute.path === LOGIN_PATH || currentRoute.path === '/login';
+    const query = alreadyOnLogin
+      ? {}
+      : buildLoginRedirectQuery(
+          options?.redirect ?? currentRoute.fullPath,
+          preferences.app.defaultHomePath,
+        );
+
+    await targetRouter.replace({
       path: LOGIN_PATH,
-      query:
-        redirect && !alreadyOnLogin
-          ? { redirect: encodeURIComponent(currentRoute.fullPath) }
-          : {},
+      query,
     });
   }
 
-  async function fetchUserInfo() {
-    const userInfo = await getUserInfoApi();
-    userStore.setUserInfo(userInfo);
-    return userInfo;
+  /**
+   * 局部刷新个人中心已变更的昵称与头像摘要，同步驱动顶栏用户区与页签展示更新。
+   */
+  function updateUserSummary(patch: {
+    avatar?: null | string;
+    nickname?: string;
+  }): void {
+    sessionStore.updateUserSummary(patch);
   }
 
-  function $reset() {
+  function $reset(): void {
+    clearLocalSession();
     loginLoading.value = false;
   }
 
   return {
     $reset,
-    authLogin,
+    clearLocalSession,
     fetchUserInfo,
+    hasAccessibleMenus,
+    isAuthenticated,
+    isInitialized,
+    login,
     loginLoading,
     logout,
+    passwordNeedsChange,
+    permissions,
+    profile,
+    roles,
+    setHasAccessibleMenus,
+    setTenantEnabled,
+    tenantEnabled,
+    tenantEnabledKnown,
+    updateUserSummary,
   };
 });

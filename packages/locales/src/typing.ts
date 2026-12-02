@@ -28,6 +28,6 @@ export interface LocaleSetupOptions {
   initialLocale?: string;
   languages?: Record<string, LocaleDefinition>;
   loadMessages?: LoadMessageFn;
-  missingWarn?: boolean;
+  missingWarn?: boolean | RegExp;
   onLocaleChanged?: (locale: string) => Promise<void> | void;
 }

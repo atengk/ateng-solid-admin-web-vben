@@ -23,7 +23,10 @@ const { forwardRef } = useForwardExpose();
 </script>
 
 <template>
-  <FormLabel :ref="forwardRef" :class="cn('flex items-center', props.class)">
+  <FormLabel
+    :ref="forwardRef"
+    :class="cn('flex items-center gap-0', props.class)"
+  >
     <span v-if="required" class="mr-0.5 text-destructive">*</span>
     <slot></slot>
     <VbenHelpTooltip v-if="help" trigger-class="size-3.5 ml-1">

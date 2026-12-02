@@ -15,7 +15,11 @@ export default defineConfig({
   // - options（含 typeAware）：合并且生效，无例外。
   // 清单与 env/globals 由包导出共享，eslint 桥接同样消费，保持两工具口径一致。
   extends: [...oxlintConfigs],
-  ignorePatterns: [...oxlintIgnorePatterns, '.githooks/**'],
+  ignorePatterns: [
+    ...oxlintIgnorePatterns,
+    '.githooks/**',
+    'scripts/customize/**',
+  ],
   env: oxlintEnv,
   globals: oxlintGlobals,
   settings: tailwindcssSettings,

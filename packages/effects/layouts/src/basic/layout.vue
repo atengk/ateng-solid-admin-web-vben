@@ -187,6 +187,31 @@ const {
 } = useExtraMenu(mixHeaderMenus);
 
 /**
+ * 递归收集全部拥有可见子菜单的目录路径，供非手风琴模式下侧边栏默认展开。
+ */
+function collectExpandableMenuPaths(menus: MenuRecordRaw[]): string[] {
+  const paths: string[] = [];
+  for (const menu of menus) {
+    if (menu.show !== false && menu.children && menu.children.length > 0) {
+      paths.push(menu.path, ...collectExpandableMenuPaths(menu.children));
+    }
+  }
+  return paths;
+}
+
+const sidebarDefaultOpeneds = computed(() =>
+  preferences.navigation.accordion
+    ? []
+    : collectExpandableMenuPaths(sidebarMenus.value),
+);
+
+const extraDefaultOpeneds = computed(() =>
+  preferences.navigation.accordion
+    ? []
+    : collectExpandableMenuPaths(extraMenus.value),
+);
+
+/**
  * 包装菜单，翻译菜单名称
  * @param menus 原始菜单数据
  * @param deep 是否深度包装。对于双列布局，只需要包装第一层，因为更深层的数据会在扩展菜单中重新包装
@@ -384,6 +409,7 @@ const headerSlots = computed(() => {
         :collapse="preferences.sidebar.collapsed"
         :collapse-show-title="preferences.sidebar.collapsedShowTitle"
         :default-active="sidebarActive"
+        :default-openeds="sidebarDefaultOpeneds"
         :menus="wrapperMenus(sidebarMenus)"
         :rounded="isMenuRounded"
         :theme="sidebarTheme"
@@ -408,6 +434,7 @@ const headerSlots = computed(() => {
       <LayoutExtraMenu
         :accordion="preferences.navigation.accordion"
         :collapse="preferences.sidebar.extraCollapse"
+        :default-openeds="extraDefaultOpeneds"
         :menus="wrapperMenus(extraMenus)"
         :rounded="isMenuRounded"
         :theme="sidebarThemeSub"
@@ -437,7 +464,13 @@ const headerSlots = computed(() => {
 
     <!-- 主体内容 -->
     <template #content>
-      <LayoutContent />
+      <div v-if="$slots['content-before']" class="flex h-full min-h-0 flex-col">
+        <slot name="content-before"></slot>
+        <div class="min-h-0 flex-1">
+          <LayoutContent />
+        </div>
+      </div>
+      <LayoutContent v-else />
     </template>
 
     <template v-if="preferences.transition.loading" #content-overlay>

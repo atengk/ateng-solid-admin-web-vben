@@ -31,7 +31,7 @@
 
 ## 3. 验证门禁、本地配置与 Git 纪律
 
-- **四合一验证门禁**：交付前在仓库根目录执行 `pnpm typecheck && pnpm lint && pnpm test && pnpm build` 全绿（默认本地开发/预览端口 `28001`，通过 `/admin` 代理至 `http://127.0.0.1:28100`）；Vitest 仅在 HTTP 传输边界使用 `vi.mock` 离线自洽。
+- **四合一验证门禁（推送前执行）**：**严禁每次修改完都执行耗时的全量四合一检查**；仅在**最终准备推送至远端前**在仓库根目录执行一次 `pnpm typecheck && pnpm lint && pnpm test && pnpm build` 全绿（日常修改除非用户显式要求，否则不跑全量检查并如实说明未执行验证；默认本地开发/预览端口 `28001`，通过 `/admin` 代理至 `http://127.0.0.1:28100`）；Vitest 仅在 HTTP 传输边界使用 `vi.mock` 离线自洽。
 - **本地配置与 Git**：公共开发/生产配置写入 `apps/web-solid/.env.development` / `.env.production`（含 `.env.example`）；本机私有覆写写入被忽略的 `.env.local`；`dev` 分支开发、`main` 只读发布，未获明确指令不提交/推送，暂存显式指定路径，遵循 Conventional Commits（`bash scripts/commit.sh`）。
 
 ---

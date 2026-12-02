@@ -18,6 +18,50 @@ import {
   mapTree,
 } from '@vben/utils';
 
+const namedKeepAliveWrapperCache = new WeakMap<
+  object,
+  Map<string, Component | DefineComponent>
+>();
+
+/**
+ * 为启用 `keepAlive` 的动态路由解析稳定的命名组件引用：
+ * 当原始组件名称与路由名称一致时直接复用原组件；否则按 `(target, routeName)` 缓存薄包装组件，
+ * 避免每次重建动态路由生成新组件引用导致 Vue `<KeepAlive>` 激活阶段 `deactivate` 崩溃。
+ */
+function resolveNamedKeepAliveComponent(
+  target: Component | DefineComponent,
+  routeName: string,
+): Component | DefineComponent {
+  const targetMeta = target as { __name?: unknown; name?: unknown };
+  const targetName = targetMeta.name ?? targetMeta.__name;
+  if (targetName === routeName) {
+    return target;
+  }
+  if (
+    (typeof target !== 'object' || target === null) &&
+    typeof target !== 'function'
+  ) {
+    return target;
+  }
+  let wrappersByName = namedKeepAliveWrapperCache.get(target);
+  if (!wrappersByName) {
+    wrappersByName = new Map();
+    namedKeepAliveWrapperCache.set(target, wrappersByName);
+  }
+  const cached = wrappersByName.get(routeName);
+  if (cached) {
+    return cached;
+  }
+  const wrapped = defineComponent({
+    name: routeName,
+    setup(props, { attrs, slots }) {
+      return () => h(target, { ...props, ...attrs }, slots);
+    },
+  });
+  wrappersByName.set(routeName, wrapped);
+  return wrapped;
+}
+
 async function generateAccessible(
   mode: AccessModeType,
   options: GenerateMenuAndRoutesOptions,
@@ -129,12 +173,10 @@ async function generateRoutes(
       route.component = async () => {
         const component = await originalComponent();
         if (!component.default) return component;
-        return defineComponent({
-          name: route.name as string,
-          setup(props, { attrs, slots }) {
-            return () => h(component.default, { ...props, ...attrs }, slots);
-          },
-        });
+        return resolveNamedKeepAliveComponent(
+          component.default,
+          route.name as string,
+        );
       };
     }
 

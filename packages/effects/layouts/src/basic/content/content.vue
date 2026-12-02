@@ -7,7 +7,11 @@ import { RouterView } from 'vue-router';
 import { usePreferences } from '@vben/preferences';
 import { getTabKey, storeToRefs, useTabbarStore } from '@vben/stores';
 
-import { transformComponent, useLayoutHook } from '../../hooks';
+import {
+  getKeepAliveComponentKey,
+  transformComponent,
+  useLayoutHook,
+} from '../../hooks';
 import { IFrameRouterView } from '../../iframe';
 import { RouteCachedPage, RouteCachedView } from '../../route-cached';
 
@@ -55,7 +59,7 @@ const showComponent = (route: RouteLocationNormalizedLoadedGeneric) => {
             :is="transformComponent(Component, route)"
             v-if="showComponent(route)"
             v-show="!route.meta.iframeSrc"
-            :key="getTabKey(route)"
+            :key="getKeepAliveComponentKey(Component, route, getTabKey(route))"
           />
         </KeepAlive>
         <component
@@ -74,7 +78,7 @@ const showComponent = (route: RouteLocationNormalizedLoadedGeneric) => {
             :is="transformComponent(Component, route)"
             v-if="showComponent(route)"
             v-show="!route.meta.iframeSrc"
-            :key="getTabKey(route)"
+            :key="getKeepAliveComponentKey(Component, route, getTabKey(route))"
           />
         </KeepAlive>
         <component

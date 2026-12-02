@@ -27,6 +27,7 @@ export default defineConfig({
     'skills-lock.json',
     'docs/agents/**',
     '.githooks/**',
+    'scripts/customize/**',
     '.cliff.toml',
     'LICENSE',
     'NOTICE',

@@ -2,20 +2,21 @@
 import { computed, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
-import { AuthenticationLoginExpiredModal } from '@vben/common-ui';
 import { useWatermark } from '@vben/hooks';
+import { LockKeyhole } from '@vben/icons';
 import { BasicLayout, LockScreen, UserDropdown } from '@vben/layouts';
 import { preferences, usePreferences } from '@vben/preferences';
-import { useAccessStore, useUserStore } from '@vben/stores';
+import { useUserStore } from '@vben/stores';
 
+import { TenantObserveBanner, TenantSwitcher } from '#/components';
 import { $t } from '#/locales';
-import { useAuthStore } from '#/store';
-import LoginForm from '#/views/_core/authentication/login.vue';
+import { useAuthStore, useTenantStore } from '#/store';
+import { formatAvatarInitial, normalizeAvatarSrc } from '#/utils';
 
 const router = useRouter();
 const userStore = useUserStore();
 const authStore = useAuthStore();
-const accessStore = useAccessStore();
+const tenantStore = useTenantStore();
 const { destroyWatermark, updateWatermark } = useWatermark();
 const { isDark } = usePreferences();
 
@@ -27,23 +28,37 @@ const menus = computed(() => [
     icon: 'lucide:user',
     text: $t('page.auth.profile'),
   },
+  {
+    handler: () => {
+      void router.push({ name: 'Profile', query: { tab: 'password' } });
+    },
+    icon: LockKeyhole,
+    text: $t('page.auth.changePassword'),
+  },
 ]);
 
 const avatar = computed(() => {
-  return userStore.userInfo?.avatar ?? preferences.app.defaultAvatar;
+  return normalizeAvatarSrc(userStore.userInfo?.avatar);
+});
+
+const avatarText = computed(() => {
+  return formatAvatarInitial(
+    authStore.profile?.nickname ?? userStore.userInfo?.realName,
+    authStore.profile?.username ?? userStore.userInfo?.username,
+  );
 });
 
 async function handleLogout() {
-  await authStore.logout(false);
+  await authStore.logout({ remote: true, router });
 }
 
 watch(
   () => ({
-    enable: preferences.app.watermark,
     content: preferences.app.watermarkContent,
+    enable: preferences.app.watermark,
     isDark: isDark.value,
   }),
-  async ({ enable, content, isDark: isDarkValue }) => {
+  async ({ content, enable, isDark: isDarkValue }) => {
     if (enable) {
       const watermarkColor = isDarkValue
         ? 'rgba(255, 255, 255, 0.12)'
@@ -80,13 +95,21 @@ watch(
 <template>
   <BasicLayout
     :avatar
+    logo-text="Ateng Solid"
     :text="userStore.userInfo?.realName"
     @clear-preferences-and-logout="handleLogout"
     @logout="handleLogout"
   >
+    <template #header-right-1>
+      <TenantSwitcher />
+    </template>
+    <template v-if="tenantStore.isObservingTenant" #content-before>
+      <TenantObserveBanner />
+    </template>
     <template #user-dropdown>
       <UserDropdown
         :avatar
+        :avatar-text="avatarText"
         :menus
         :text="userStore.userInfo?.realName"
         :description="userStore.userInfo?.username || ''"
@@ -94,16 +117,13 @@ watch(
         @logout="handleLogout"
       />
     </template>
-    <template #extra>
-      <AuthenticationLoginExpiredModal
-        v-model:open="accessStore.loginExpired"
-        :avatar
-      >
-        <LoginForm />
-      </AuthenticationLoginExpiredModal>
-    </template>
     <template #lock-screen>
-      <LockScreen :avatar @to-login="handleLogout" />
+      <LockScreen
+        :avatar
+        :avatar-text="avatarText"
+        :text="userStore.userInfo?.realName"
+        @to-login="handleLogout"
+      />
     </template>
   </BasicLayout>
 </template>

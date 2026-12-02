@@ -7,27 +7,63 @@ import { $t } from '#/locales';
 
 const BasicLayout = () => import('#/layouts/basic.vue');
 const AuthPageLayout = () => import('#/layouts/auth.vue');
-/** 全局404页面 */
+const FallbackLayout = () => import('#/layouts/fallback-layout.vue');
+
+/** 全局 404 页面 */
 const fallbackNotFoundRoute: RouteRecordRaw = {
-  component: () => import('#/views/_core/fallback/not-found.vue'),
+  children: [
+    {
+      component: () => import('#/views/_core/fallback/not-found.vue'),
+      meta: {
+        hideInBreadcrumb: true,
+        hideInMenu: true,
+        hideInTab: true,
+        title: '404',
+      },
+      name: 'FallbackNotFound',
+      path: '',
+    },
+  ],
+  component: FallbackLayout,
   meta: {
     hideInBreadcrumb: true,
     hideInMenu: true,
     hideInTab: true,
     title: '404',
   },
-  name: 'FallbackNotFound',
+  name: 'FallbackNotFoundLayout',
   path: '/:path(.*)*',
 };
 
-/** 基本路由，这些路由是必须存在的 */
+/** 核心静态路由（工作台、个人中心、403 无权页与登录页） */
 const coreRoutes: RouteRecordRaw[] = [
-  /**
-   * 根路由
-   * 使用基础布局，作为所有页面的父级容器，子级就不必配置BasicLayout。
-   * 此路由必须存在，且不应修改
-   */
   {
+    children: [
+      {
+        component: () => import('#/views/dashboard/index.vue'),
+        meta: {
+          affixTab: true,
+          icon: 'lucide:layout-dashboard',
+          keepAlive: true,
+          order: -1,
+          title: $t('page.dashboard.workspace'),
+        },
+        name: 'Dashboard',
+        path: '/dashboard',
+      },
+      {
+        component: () => import('#/views/_core/profile/index.vue'),
+        meta: {
+          fullPathKey: false,
+          hideInMenu: true,
+          icon: 'lucide:user',
+          keepAlive: true,
+          title: $t('page.auth.profile'),
+        },
+        name: 'Profile',
+        path: '/profile',
+      },
+    ],
     component: BasicLayout,
     meta: {
       hideInBreadcrumb: true,
@@ -36,9 +72,46 @@ const coreRoutes: RouteRecordRaw[] = [
     name: 'Root',
     path: '/',
     redirect: preferences.app.defaultHomePath,
-    children: [],
   },
   {
+    children: [
+      {
+        component: () => import('#/views/_core/fallback/forbidden.vue'),
+        meta: {
+          hideInBreadcrumb: true,
+          hideInMenu: true,
+          hideInTab: true,
+          title: '403',
+        },
+        name: 'Forbidden',
+        path: '',
+      },
+    ],
+    component: FallbackLayout,
+    meta: {
+      hideInBreadcrumb: true,
+      hideInMenu: true,
+      hideInTab: true,
+      title: '403',
+    },
+    name: 'ForbiddenLayout',
+    path: '/403',
+  },
+  {
+    children: [
+      {
+        component: () => import('#/views/_core/authentication/login.vue'),
+        meta: {
+          hideInBreadcrumb: true,
+          hideInMenu: true,
+          hideInTab: true,
+          ignoreAccess: true,
+          title: $t('page.auth.login'),
+        },
+        name: 'Login',
+        path: 'login',
+      },
+    ],
     component: AuthPageLayout,
     meta: {
       hideInTab: true,
@@ -47,50 +120,18 @@ const coreRoutes: RouteRecordRaw[] = [
     name: 'Authentication',
     path: '/auth',
     redirect: LOGIN_PATH,
-    children: [
-      {
-        name: 'Login',
-        path: 'login',
-        component: () => import('#/views/_core/authentication/login.vue'),
-        meta: {
-          title: $t('page.auth.login'),
-        },
-      },
-      {
-        name: 'CodeLogin',
-        path: 'code-login',
-        component: () => import('#/views/_core/authentication/code-login.vue'),
-        meta: {
-          title: $t('page.auth.codeLogin'),
-        },
-      },
-      {
-        name: 'QrCodeLogin',
-        path: 'qrcode-login',
-        component: () =>
-          import('#/views/_core/authentication/qrcode-login.vue'),
-        meta: {
-          title: $t('page.auth.qrcodeLogin'),
-        },
-      },
-      {
-        name: 'ForgetPassword',
-        path: 'forget-password',
-        component: () =>
-          import('#/views/_core/authentication/forget-password.vue'),
-        meta: {
-          title: $t('page.auth.forgetPassword'),
-        },
-      },
-      {
-        name: 'Register',
-        path: 'register',
-        component: () => import('#/views/_core/authentication/register.vue'),
-        meta: {
-          title: $t('page.auth.register'),
-        },
-      },
-    ],
+  },
+  {
+    meta: {
+      hideInBreadcrumb: true,
+      hideInMenu: true,
+      hideInTab: true,
+      ignoreAccess: true,
+      title: $t('page.auth.login'),
+    },
+    name: 'LoginAlias',
+    path: '/login',
+    redirect: LOGIN_PATH,
   },
 ];
 

@@ -21,6 +21,8 @@ import {
 
 import dayjs from 'dayjs';
 
+const STANDARD_I18N_KEY_PATTERN = /^[a-z][a-zA-Z0-9_-]*(\.[a-zA-Z0-9_-]+)+$/;
+
 const { adapter: ui, locale: antdLocale } = createUiLocale<Locale>();
 
 const localeConfig = defineLocaleConfig({
@@ -57,7 +59,8 @@ async function setupI18n(app: App, options: LocaleSetupOptions = {}) {
     ...localeConfig,
     defaultLocale: preferencesManager.getInitialPreferences().app.locale,
     initialLocale: preferences.app.locale,
-    missingWarn: !import.meta.env.PROD,
+    // 仅对标准点分命名空间 key（如 page.*、common.*）启用缺失警告，抑制动态中文菜单原生标题刷屏
+    missingWarn: import.meta.env.PROD ? false : STANDARD_I18N_KEY_PATTERN,
     ...options,
     onLocaleChanged(locale) {
       if (preferences.app.locale !== locale) {

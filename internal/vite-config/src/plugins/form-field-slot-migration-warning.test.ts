@@ -4,6 +4,7 @@ import {
   FORM_FIELD_SLOT_MIGRATION_WARNING,
   viteFormFieldSlotMigrationWarningPlugin,
 } from './form-field-slot-migration-warning';
+import { loadApplicationPlugins } from './index';
 
 describe('form field slot migration warning plugin', () => {
   it('warns in serve mode and injects the same browser message', async () => {
@@ -46,5 +47,20 @@ describe('form field slot migration warning plugin', () => {
     expect(FORM_FIELD_SLOT_MIGRATION_WARNING).toContain(
       '`v-bind="slotProps.componentProps"`',
     );
+  });
+
+  it('does not mount migration warning plugin in loadApplicationPlugins by default', async () => {
+    const defaultPlugins = await loadApplicationPlugins({ isBuild: false });
+    const hasPlugin = (plugins: unknown[]): boolean =>
+      plugins.some(
+        (plugin) =>
+          plugin !== null &&
+          typeof plugin === 'object' &&
+          'name' in plugin &&
+          (plugin as { name?: string }).name ===
+            'vite:form-field-slot-migration-warning',
+      );
+
+    expect(hasPlugin(defaultPlugins)).toBe(false);
   });
 });

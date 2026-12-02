@@ -3,64 +3,98 @@ import { createApp, watchEffect } from 'vue';
 import { registerAccessDirective } from '@vben/access';
 import { registerLoadingDirective } from '@vben/common-ui/es/loading';
 import { preferences } from '@vben/preferences';
-import { initStores } from '@vben/stores';
+import { initStores, useAccessStore } from '@vben/stores';
 import '@vben/styles';
 import '@vben/styles/antdv-next';
 
 import { useTitle } from '@vueuse/core';
+import { message } from 'antdv-next';
 
+import { isServerErrorCode, registerRequestHandlers } from '#/api';
 import { $t, setupI18n } from '#/locales';
+import { reloadAccessRoutes } from '#/router/access';
+import {
+  registerAuthNavigation,
+  registerTenantRouteController,
+  useAuthStore,
+  useTenantStore,
+} from '#/store';
+import { registerSolidIcons } from '#/utils';
 
 import { initComponentAdapter } from './adapter/component';
 import { initSetupVbenForm } from './adapter/form';
+import { initVbenVxeTable } from './adapter/vxe-table';
 import App from './app.vue';
-import { router } from './router';
+import { resetDynamicRoutes, resetRoutes, router } from './router';
 
 async function bootstrap(namespace: string) {
-  // 初始化组件适配器
+  // 1. 注册离线图标集、初始化组件适配器与 VBen 表单/表格底座
+  registerSolidIcons();
   await initComponentAdapter();
-
-  // 初始化表单组件
   await initSetupVbenForm();
-
-  // // 设置弹窗的默认配置
-  // setDefaultModalProps({
-  //   fullscreenButton: false,
-  // });
-  // // 设置抽屉的默认配置
-  // setDefaultDrawerProps({
-  //   zIndex: 1020,
-  // });
+  initVbenVxeTable();
 
   const app = createApp(App);
 
-  // 注册v-loading指令
   registerLoadingDirective(app, {
-    loading: 'loading', // 在这里可以自定义指令名称，也可以明确提供false表示不注册这个指令
+    loading: 'loading',
     spinning: 'spinning',
   });
 
-  // 国际化 i18n 配置
   await setupI18n(app);
-
-  // 配置 pinia-tore
   await initStores(app, { namespace });
-
-  // 安装权限指令
   registerAccessDirective(app);
 
-  // 初始化 tippy
   const { initTippy } = await import('@vben/common-ui/es/tippy');
   initTippy(app);
 
-  // 配置路由及路由守卫
   app.use(router);
 
-  // 配置Motion插件
+  // 2. 注入导航控制、跨租户路由重置器并挂载 /admin 请求客户端 4 段运行时处理器
+  registerAuthNavigation(router, resetRoutes);
+  registerTenantRouteController({
+    reloadAccessRoutes,
+    resetDynamicRoutes,
+  });
+  const accessStore = useAccessStore();
+  const authStore = useAuthStore();
+  const tenantStore = useTenantStore();
+
+  registerRequestHandlers({
+    getAccessToken: () => accessStore.accessToken,
+    getActiveTenantId: () => tenantStore.activeTenantId,
+    getLocale: () => preferences.app.locale,
+    onErrorMessage: (msg, error) => {
+      const traceId = error.traceId?.trim();
+      if (isServerErrorCode(error.code) && traceId) {
+        message.error({
+          content: `${msg}（TraceId: ${traceId}）`,
+          duration: 5,
+        });
+        return;
+      }
+      message.error(msg);
+    },
+    onInvalidTenantSwitch: async (msg) => {
+      if (tenantStore.isGuardInitializing) {
+        return;
+      }
+      message.warning(msg);
+      await tenantStore.handleHttpInvalidTenantSwitch(router);
+    },
+    onUnauthorized: async (_reason, msg) => {
+      message.warning(msg);
+      await authStore.logout({
+        redirect: router.currentRoute.value.fullPath,
+        remote: false,
+        router,
+      });
+    },
+  });
+
   const { MotionPlugin } = await import('@vben/plugins/motion');
   app.use(MotionPlugin);
 
-  // 动态更新标题
   watchEffect(() => {
     if (preferences.app.dynamicTitle) {
       const routeTitle = router.currentRoute.value.meta?.title;

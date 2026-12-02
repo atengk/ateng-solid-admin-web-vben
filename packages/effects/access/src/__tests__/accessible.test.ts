@@ -1,5 +1,7 @@
 import type { RouteRecordRaw } from '@vben/types';
 
+import { defineComponent, h } from 'vue';
+
 import { describe, expect, it } from 'vitest';
 
 import { generateAccessible } from '../accessible';
@@ -236,5 +238,52 @@ describe('generateAccessible - redirect normalization', () => {
 
     const result = await generate(routes);
     expect(findByName(result, 'Custom')?.redirect).toBe('/custom/keep');
+  });
+});
+
+describe('generateAccessible - keepAlive component identity stability', () => {
+  it('preserves identical component reference across rebuilds and assigns distinct wrapper names when a page SFC is reused', async () => {
+    const SharedPostPage = defineComponent({
+      name: 'SysPost',
+      setup: () => () => h('div', 'post'),
+    });
+    const loadSharedPost = async () => ({ default: SharedPostPage });
+
+    const createRoutes = () =>
+      [
+        {
+          component: loadSharedPost,
+          meta: { keepAlive: true, title: '岗位管理' },
+          name: 'SysPost',
+          path: '/system/post',
+        },
+        {
+          component: loadSharedPost,
+          meta: { keepAlive: true, title: 'QA子菜单' },
+          name: 'QaSubMenu',
+          path: '/qa-menu/sub',
+        },
+      ] as unknown as RouteRecordRaw[];
+
+    const first = await generate(createRoutes());
+    const second = await generate(createRoutes());
+
+    const resolveComp = async (routesList: RouteRecordRaw[], name: string) => {
+      const target = findByName(routesList, name);
+      const loader = target?.component as (() => Promise<any>) | undefined;
+      const loaded = await loader?.();
+      return loaded?.default ?? loaded;
+    };
+
+    const firstPost = await resolveComp(first, 'SysPost');
+    const secondPost = await resolveComp(second, 'SysPost');
+    const firstQa = await resolveComp(first, 'QaSubMenu');
+    const secondQa = await resolveComp(second, 'QaSubMenu');
+
+    expect(firstPost).toBe(SharedPostPage);
+    expect(secondPost).toBe(firstPost);
+    expect(firstQa.name).toBe('QaSubMenu');
+    expect(secondQa).toBe(firstQa);
+    expect(firstQa).not.toBe(firstPost);
   });
 });

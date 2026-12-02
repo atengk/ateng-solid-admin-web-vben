@@ -18,6 +18,7 @@ interface Props extends AvatarFallbackProps, AvatarImageProps, AvatarRootProps {
   class?: ClassType;
   dot?: boolean;
   dotClass?: ClassType;
+  fallbackText?: string;
   fit?: 'contain' | 'cover' | 'fill' | 'none' | 'scale-down';
   size?: number;
 }
@@ -43,6 +44,9 @@ const imageStyle = computed<CSSProperties>(() => {
 });
 
 const text = computed(() => {
+  if (props.fallbackText?.trim()) {
+    return props.fallbackText.trim();
+  }
   return props.alt.slice(-2).toUpperCase();
 });
 
@@ -64,7 +68,9 @@ const rootStyle = computed(() => {
   >
     <Avatar :class="props.class" class="size-full">
       <AvatarImage :alt="alt" :src="src" :style="imageStyle" />
-      <AvatarFallback>{{ text }}</AvatarFallback>
+      <AvatarFallback>
+        <slot>{{ text }}</slot>
+      </AvatarFallback>
     </Avatar>
     <span
       v-if="dot"

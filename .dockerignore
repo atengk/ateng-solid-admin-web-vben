@@ -1,7 +1,43 @@
-node_modules
+# ==============================================================================
+# Docker 构建上下文忽略清单 (ateng-solid-admin-web-vben)
+# ==============================================================================
+
 .git
+.github
+.githooks
 .gitignore
+.dockerignore
+.editorconfig
+.gitattributes
+.cliff.toml
+
+.DS_Store
+Thumbs.db
+.idea
+.vscode
+
+.agents
+.agent
+.claude
+.codex
+docs
 *.md
+deploy/compose
+
+node_modules
+**/node_modules
 dist
+**/dist
 .turbo
+**/.turbo
 dist.zip
+coverage
+.eslintcache
+.stylelintcache
+
+*.log
+logs
+.env.local
+**/.env.local
+**/.env.*.local
+**/.env.development

@@ -1,27 +1,41 @@
-# ateng-solid-admin-web-vben
+# ateng-solid-admin-web-vben AI 索引 (`llms.txt`)
 
-> `ateng-solid` 全端框架的 VBen 生态版 PC 企业级管理后台前端工程（Vue Vben Admin v5 + `antdv-next` + `VxeTable`），与自研管理端长期平等并存，零引入 `@atengk/*`，直接对齐后端 `/admin/**` 契约并透明兼容单体与微服务网关双态后端。
+> Vue Vben Admin v5 + `antdv-next` + `vxe-table` 生态版 PC 管理后台（独立 Polyrepo 子仓，默认端口 `28001`），基于纯 VBen 原生体系 1:1 完整接入 `ateng-solid-server` `/admin/**` 认证、多租户、RBAC 与 12 项系统管理模块。
 
-## AI 编程助手必读约定 (Instructions for AI Agents)
+## 治理与版本真源
 
-- **版本基线真源**：Node.js、pnpm、Vue、`antdv-next`、`vxe-table` 及内部 `@vben/*` 依赖版本号以根目录 [package.json](./package.json)、[pnpm-workspace.yaml](./pnpm-workspace.yaml) 与 [apps/web-solid/package.json](./apps/web-solid/package.json) 为准，严禁在此硬编码或擅自引入 `@atengk/*`、经典 `ant-design-vue`、OpenAPI 生成器及外部 Mock 库。
-- **核心架构红线**：
-  - 所有雪花主外键 ID 与 `tenantId` 在 TypeScript 中统一声明为 `string`，严禁使用 `number`；`sys_user.gender` 声明为 `'0' | '1' | '2'`；
-  - 本仓已依据根仓架构决策显式豁免 `ateng-ui` 试金石与 `yalc` 门禁，严禁向本仓引入 `@atengk/{core,vue,element-plus}`；
-  - 业务表单、列表、树表与弹窗优先复用 VBen 原生能力（`useVbenForm`、`useVbenVxeGrid`、`useVbenModal`/`Drawer`、`@vben/preferences`、`@vben/locales`），不重造第二套外壳；
-  - 认证头使用裸 `satoken-admin`（禁 `Bearer `），响应成功码为 `200`，关闭 `enableRefreshToken`，强制兼容 `*:*:*` 通配符与 `super_admin` 角色（绝不把 `'admin'` 当超管），遇 `100002` 自动回退平台租户 `'0'` 而不登出；
-  - 实例品牌（名称、主标、主色）静态归属当前实例，切租户绝不换标；状态与表单保持“内存真明文”，Vitest + `happy-dom` 坚持离线单测（仅在传输层拦截，零外部 Mock 库）。
-- **交付与 1:1 文档沉淀**：编码前核对 [VBen 与 antdv-next 实施守则](./docs/agents/vben-and-antdv-next.md) 与 [跨端通信与数据契约](./docs/agents/contracts.md)；完成功能并通过 `pnpm typecheck && pnpm lint && pnpm test && pnpm build` 四合一门禁后，按 [文档 1:1 保真与模块规范](./docs/agents/documentation-specification.md) 逆向更新 [README.md](./README.md)、Specs、[CONTEXT.md](./CONTEXT.md) 与本索引。
+- **工作区总控**: [根工作区 README](https://github.com/atengk/ateng-solid/blob/main/README.md) · [上下文地图](https://github.com/atengk/ateng-solid/blob/main/CONTEXT-MAP.md) · [跨端契约真源](./docs/agents/contracts.md)
+- **子仓规范**: [子仓 AGENTS](./AGENTS.md) · [VBen 与 antdv-next 栈规范](./docs/agents/vben-and-antdv-next.md) · [编码规范](./docs/agents/coding-standards.md) · [文档 1:1 规范](./docs/agents/documentation-specification.md)
+- **基线版本真源**: 本文件不硬编码任何依赖版本号；工作区依赖与 catalog 版本见 [根 package.json](./package.json) 与 [pnpm-workspace.yaml](./pnpm-workspace.yaml)，主应用依赖见 [apps/web-solid/package.json](./apps/web-solid/package.json)。
+- **开源许可与上游归属**: [LICENSE](./LICENSE)（Apache-2.0） · [NOTICE](./NOTICE)（保留 `Vue Vben Admin` MIT 归属声明）
 
-## 核心规范与架构文档
+## 核心文档与架构规格 (README / CONTEXT / Specs / ADR)
 
-- [前端项目门面 README.md](./README.md): 技术栈基线、上游基线说明、目录结构与本地自检入口
-- [前端工程规范 AGENTS.md](./AGENTS.md): 纯 VBen 依赖边界、`/admin/**` 适配硬约束、本地联调与按需触发导航
-- [前端领域词汇表 CONTEXT.md](./CONTEXT.md): 认证、多租户观察态、权限路由、双向图标与实例品牌术语表
-- [前端架构决策看板](./docs/adr/README.md): 子仓内部重大实现决策记录
-- [VBen 与 antdv-next 实施守则](./docs/agents/vben-and-antdv-next.md): 精简 Monorepo 边界、偏好单源、VBen 原生表单/表格及双向图标兼容准则
-- [跨端通信与数据契约](./docs/agents/contracts.md): 响应解包、分页 `current`/`size`/`records`/`total`、Blob 双态嗅探与 Fesod 导入协议
-- [编码规范、架构拆解与注释准则](./docs/agents/coding-standards.md): 复用提取阶梯、复杂模块拆解线、查找表与文档/逻辑注释规范
-- [底层零补丁与跨仓联调门禁 SOP](./docs/agents/foundation-first-gate.md): 根仓同步规约（注：本仓按 `ADR-0010` 显式豁免 `ateng-ui` 试金石门禁）
-- [文档 1:1 保真与模块规范](./docs/agents/documentation-specification.md): 应用五维文档结构与 10 项自检清单
-- [前端规格索引](./docs/specs/README.md): 本仓实施规格与契约映射入口
+- [项目门面 README](./README.md): 双管理端选型、容器部署与本地快速启动、启动装配与四段拦截链、五维全景速查矩阵（37 单测锚点）与错误码附录
+- [容器构建与编排](./deploy/docker/Dockerfile) | [Nginx 模板](./deploy/docker/default.conf.template) | [Compose 编排](./deploy/compose/compose.yaml): `API_UPSTREAM` 动态反代与 GHCR/ACR 双仓镜像交付入口
+- [核心业务词汇表 CONTEXT](./CONTEXT.md): 纯域术语表与设计约束（管理端会话、观察态、零菜单隔离、双向图标兼容、纯 VBen 栈边界等）
+- [设计规格索引](./docs/specs/README.md): VBen 子仓架构规格与页面契约总入口
+- [VBen 架构与适配层规范](./docs/specs/vben-architecture-and-adapters-spec.md): 目录边界、`/admin` 同源代理、四段拦截链、适配器、13 个共享组件与单测基线
+- [VBen 路由、视图、权限与 Store 契约](./docs/specs/views-and-routes-spec.md): 核心静态路由、12 项业务路由、全量权限标识、三层 Store 与 `100002` 自愈时序
+- [前端 ADR 看板](./docs/adr/README.md): 子仓级架构决策记录
+
+## 主应用源码导航 (`apps/web-solid/src/`)
+
+- **应用入口与偏好**: [bootstrap.ts](./apps/web-solid/src/bootstrap.ts) · [preferences.ts](./apps/web-solid/src/preferences.ts) · [vite.config.ts](./apps/web-solid/vite.config.ts) · [vitest.config.ts](./vitest.config.ts)
+- **API 契约与请求客户端**: [api/index.ts](./apps/web-solid/src/api/index.ts) · [request.ts](./apps/web-solid/src/api/request.ts) · [error.ts](./apps/web-solid/src/api/error.ts) · [query.ts](./apps/web-solid/src/api/query.ts) · [download.ts](./apps/web-solid/src/api/download.ts)
+- **VBen 适配器层**: [adapter/component/index.ts](./apps/web-solid/src/adapter/component/index.ts) · [adapter/form.ts](./apps/web-solid/src/adapter/form.ts) · [adapter/vxe-table.ts](./apps/web-solid/src/adapter/vxe-table.ts)
+- **共享业务组件**: [components/index.ts](./apps/web-solid/src/components/index.ts) · [components/types.ts](./apps/web-solid/src/components/types.ts) · [tree-select-title.ts](./apps/web-solid/src/components/tree-select-title.ts)
+- **状态、路由与布局**: [store/index.ts](./apps/web-solid/src/store/index.ts) · [router/access.ts](./apps/web-solid/src/router/access.ts) · [router/guard.ts](./apps/web-solid/src/router/guard.ts) · [layouts/basic.vue](./apps/web-solid/src/layouts/basic.vue) · [layouts/auth.vue](./apps/web-solid/src/layouts/auth.vue) · [layouts/fallback-layout.vue](./apps/web-solid/src/layouts/fallback-layout.vue)
+- **共享工具库**: [utils/index.ts](./apps/web-solid/src/utils/index.ts)（`avatar`、`dict`、`use-dict`、`icon`、`offline-icon-subsets`、`mask`、`password`、`tree`）
+- **核心与业务视图**: [dashboard](./apps/web-solid/src/views/dashboard/index.vue)（[dashboard-helper](./apps/web-solid/src/views/dashboard/dashboard-helper.ts)） · [_core](./apps/web-solid/src/views/_core/README.md) · `apps/web-solid/src/views/system/{user,role,menu,dept,post,dict,config,tenant,tenant-package,oper-log,login-log,online}/`
+
+## 常用质量门禁与全栈命令
+
+```bash
+# 推送前全量四合一门禁（在 ateng-solid-admin-web-vben 根目录执行）
+pnpm run typecheck && pnpm run lint && pnpm exec vitest run --maxWorkers=4 && pnpm run build
+
+# 在聚合工作区根（ateng-solid）并行或单端运行（端口 28001）
+bash scripts/solid.sh start admin-web-vben
+bash scripts/solid.sh --mode cloud start --web vben
+```
