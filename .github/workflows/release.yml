@@ -171,7 +171,7 @@ jobs:
           done > checksums.txt || true
 
       - name: 归档制品附件
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: release-dist
           path: release-assets/*
@@ -315,7 +315,7 @@ jobs:
           PYEOF
 
       - name: 上传镜像元数据制品
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: docker-meta-admin-web-vben
           path: ${{ runner.temp }}/docker-meta/ateng-solid-admin-web-vben.json
