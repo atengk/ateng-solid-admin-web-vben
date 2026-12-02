@@ -11,5 +11,5 @@
 
 - [跨端契约规范（单一真源同步副本）](../agents/contracts.md)
 - [VBen 与 antdv-next 栈规范](../agents/vben-and-antdv-next.md)
-- [VBen 生态版架构蓝图（根工作区）](https://github.com/atengk/ateng-solid/blob/dev/docs/specs/admin-web-vben-blueprint.md)
-- [VBen 生态版详细实施规格（根工作区）](https://github.com/atengk/ateng-solid/blob/dev/docs/specs/admin-web-vben-spec.md)
+- [VBen 生态版架构蓝图（根工作区）](https://github.com/atengk/ateng-solid/blob/main/docs/specs/admin-web-vben-blueprint.md)
+- [VBen 生态版详细实施规格（根工作区）](https://github.com/atengk/ateng-solid/blob/main/docs/specs/admin-web-vben-spec.md)
