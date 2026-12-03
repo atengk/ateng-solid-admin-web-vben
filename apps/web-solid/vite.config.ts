@@ -40,6 +40,8 @@ export default defineConfig(async (config) => {
   return {
     application: {
       archiver: false,
+      // 禁用上游硬编码仅扫描 src/locales/langs/**/*.json 的预编译插件，确保扩展模块 locales/*.json 与核心语言包同源即时生效
+      i18n: false,
       nitroMock: false,
       printInfoMap: {
         'ateng-solid Repo':
@@ -47,6 +49,11 @@ export default defineConfig(async (config) => {
       },
     },
     vite: {
+      define: {
+        __INTLIFY_PROD_DEVTOOLS__: false,
+        __VUE_I18N_FULL_INSTALL__: true,
+        __VUE_I18N_LEGACY_API__: false,
+      },
       preview: {
         host: true,
         port,

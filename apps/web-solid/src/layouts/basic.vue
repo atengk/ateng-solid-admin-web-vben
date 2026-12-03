@@ -9,6 +9,7 @@ import { preferences, usePreferences } from '@vben/preferences';
 import { useUserStore } from '@vben/stores';
 
 import { TenantObserveBanner, TenantSwitcher } from '#/components';
+import { SolidSlotOutlet, useResolvedExtensionSlots } from '#/extensions';
 import { $t } from '#/locales';
 import { useAuthStore, useTenantStore } from '#/store';
 import { formatAvatarInitial, normalizeAvatarSrc } from '#/utils';
@@ -17,6 +18,8 @@ const router = useRouter();
 const userStore = useUserStore();
 const authStore = useAuthStore();
 const tenantStore = useTenantStore();
+const { resolvedSlots: headerRightSlots } =
+  useResolvedExtensionSlots('header-right');
 const { destroyWatermark, updateWatermark } = useWatermark();
 const { isDark } = usePreferences();
 
@@ -102,6 +105,12 @@ watch(
   >
     <template #header-right-1>
       <TenantSwitcher />
+    </template>
+    <template v-if="headerRightSlots.length > 0" #header-right-500>
+      <SolidSlotOutlet
+        target="header-right"
+        :slot-props="{ activeTenantId: tenantStore.activeTenantId }"
+      />
     </template>
     <template v-if="tenantStore.isObservingTenant" #content-before>
       <TenantObserveBanner />

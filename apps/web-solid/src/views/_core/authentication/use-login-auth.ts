@@ -19,6 +19,7 @@ import {
   DEFAULT_TENANT_CODE,
   extractLoginLockDetail,
   getCaptcha,
+  getLoginConfigApi,
   isAdminApiError,
   resolveContextualErrorMessage,
 } from '#/api';
@@ -121,6 +122,7 @@ export function useLoginAuth(options: UseLoginAuthOptions = {}) {
   const router = useRouter();
   const authStore = useAuthStore();
 
+  const loginConfigLoaded = ref<boolean>(false);
   const captchaReady = ref<boolean>(false);
   const captchaLoading = ref<boolean>(false);
   const captchaConfigError = ref<string>('');
@@ -270,33 +272,80 @@ export function useLoginAuth(options: UseLoginAuthOptions = {}) {
     }
   });
 
-  async function loadCaptcha(): Promise<void> {
+  function syncTenantCodeFallback(): void {
+    if (captcha.tenantEnabled && !tenantCodeTouched.value && !form.tenantCode) {
+      form.tenantCode = remembered?.tenantCode ?? DEFAULT_TENANT_CODE;
+    }
+  }
+
+  function applyBootstrapFailure(): void {
+    loginConfigLoaded.value = false;
+    captchaReady.value = false;
+    authStore.setLoginConfig(null);
+    captchaConfigError.value = '获取登录安全配置失败，请检查服务连接后重试';
+  }
+
+  function applyCaptchaRefreshFailure(): void {
+    captchaReady.value = false;
+    captchaConfigError.value = '获取登录安全配置失败，请检查服务连接后重试';
+  }
+
+  async function fetchCaptchaChallenge(): Promise<void> {
+    const res = await getCaptcha();
+    captcha.enabled = res.enabled;
+    captcha.tenantEnabled = res.tenantEnabled;
+    captcha.captchaKey = res.captchaKey ?? '';
+    captcha.imageBase64 = res.imageBase64 ?? '';
+    captcha.expireSeconds = res.expireSeconds ?? 120;
+    captchaReady.value = true;
+    form.captchaCode = '';
+    authStore.setTenantEnabled(captcha.tenantEnabled);
+    syncTenantCodeFallback();
+  }
+
+  async function loadLoginBootstrap(): Promise<void> {
     if (captchaLoading.value) {
       return;
     }
     captchaLoading.value = true;
     captchaConfigError.value = '';
     try {
-      const res = await getCaptcha();
-      captcha.enabled = res.enabled;
-      captcha.tenantEnabled = res.tenantEnabled;
-      captcha.captchaKey = res.captchaKey ?? '';
-      captcha.imageBase64 = res.imageBase64 ?? '';
-      captcha.expireSeconds = res.expireSeconds ?? 120;
-      captchaReady.value = true;
-      form.captchaCode = '';
-      authStore.setTenantEnabled(captcha.tenantEnabled);
+      const config = await getLoginConfigApi();
+      authStore.setLoginConfig(config);
+      loginConfigLoaded.value = true;
+      captcha.tenantEnabled = config.tenantEnabled;
+      captcha.enabled = config.captchaEnabled;
 
-      if (
-        captcha.tenantEnabled &&
-        !tenantCodeTouched.value &&
-        !form.tenantCode
-      ) {
-        form.tenantCode = remembered?.tenantCode ?? DEFAULT_TENANT_CODE;
+      if (config.captchaEnabled) {
+        await fetchCaptchaChallenge();
+      } else {
+        captcha.captchaKey = '';
+        captcha.imageBase64 = '';
+        form.captchaCode = '';
+        captchaReady.value = true;
+        syncTenantCodeFallback();
       }
     } catch {
-      captchaReady.value = false;
-      captchaConfigError.value = '获取登录安全配置失败，请检查服务连接后重试';
+      applyBootstrapFailure();
+    } finally {
+      captchaLoading.value = false;
+    }
+  }
+
+  async function loadCaptcha(): Promise<void> {
+    if (!loginConfigLoaded.value) {
+      await loadLoginBootstrap();
+      return;
+    }
+    if (captchaLoading.value) {
+      return;
+    }
+    captchaLoading.value = true;
+    captchaConfigError.value = '';
+    try {
+      await fetchCaptchaChallenge();
+    } catch {
+      applyCaptchaRefreshFailure();
     } finally {
       captchaLoading.value = false;
     }
@@ -364,7 +413,11 @@ export function useLoginAuth(options: UseLoginAuthOptions = {}) {
         );
       }
 
-      if (captcha.enabled) {
+      if (!authStore.loginConfig) {
+        loginConfigLoaded.value = false;
+        form.captchaCode = '';
+        await loadLoginBootstrap();
+      } else if (captcha.enabled) {
         form.captchaCode = '';
         await loadCaptcha();
       }
@@ -374,7 +427,7 @@ export function useLoginAuth(options: UseLoginAuthOptions = {}) {
   }
 
   onMounted(() => {
-    void loadCaptcha();
+    void loadLoginBootstrap();
   });
 
   onBeforeUnmount(() => {
@@ -392,6 +445,7 @@ export function useLoginAuth(options: UseLoginAuthOptions = {}) {
     handleSubmit,
     isLocked,
     loadCaptcha,
+    loadLoginBootstrap,
     rememberAccount,
     submitButtonText,
     submitDisabled,

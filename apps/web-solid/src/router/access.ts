@@ -14,9 +14,14 @@ import { preferences } from '@vben/preferences';
 import { useAccessStore, useTabbarStore, useUserStore } from '@vben/stores';
 
 import { awaitAllSettledRequests, getAuthRoutesApi } from '#/api';
+import { solidSlotRegistry } from '#/extensions/registry';
+import {
+  getRuntimePageMap,
+  normalizeViewComponentPath,
+} from '#/extensions/view-resolver';
 import { BasicLayout, IFrameView } from '#/layouts';
 import { $t } from '#/locales';
-import { accessRoutes } from '#/router/routes';
+import { accessRoutes, coreRouteNames } from '#/router/routes';
 import { useAuthStore } from '#/store';
 import { resolveVbenMenuIcon } from '#/utils';
 
@@ -34,14 +39,84 @@ export const COMING_SOON_COMPONENT = '/_core/fallback/coming-soon';
 
 const HTTP_URL_PATTERN = /^https?:\/\//i;
 const forbiddenComponent = () => import('#/views/_core/fallback/forbidden.vue');
+const RESERVED_CORE_ROUTE_NAMES = new Set<unknown>([
+  ...coreRouteNames,
+  'FallbackNotFound',
+  'FallbackNotFoundLayout',
+]);
 
 function normalizeComponentPath(rawPath: string): string {
-  const withoutRelativePrefix = rawPath.trim().replace(/^(\.\.?\/)+/, '');
-  const withLeadingSlash = withoutRelativePrefix.startsWith('/')
-    ? withoutRelativePrefix
-    : `/${withoutRelativePrefix}`;
-  const normalized = withLeadingSlash.replace(/^\/views(?=\/)/, '');
-  return normalized.endsWith('.vue') ? normalized : `${normalized}.vue`;
+  return normalizeViewComponentPath(rawPath);
+}
+
+function removeExtensionProtectedRoutes(routerInstance: Router): void {
+  for (const record of routerInstance.getRoutes()) {
+    if (
+      record.name &&
+      record.meta?.extensionId &&
+      !record.meta?.extensionPublic &&
+      routerInstance.hasRoute(record.name)
+    ) {
+      routerInstance.removeRoute(record.name);
+    }
+  }
+}
+
+function collectNonExtensionRouteNames(routerInstance: Router): Set<unknown> {
+  const names = new Set<unknown>(RESERVED_CORE_ROUTE_NAMES);
+  for (const record of routerInstance.getRoutes()) {
+    if (record.name && !record.meta?.extensionId) {
+      names.add(record.name);
+    }
+  }
+  return names;
+}
+
+function hasProtectedNameCollision(
+  route: { children?: unknown[]; name?: unknown },
+  forbiddenNames: ReadonlySet<unknown>,
+): boolean {
+  if (!route.name || forbiddenNames.has(route.name)) {
+    return true;
+  }
+  if (!Array.isArray(route.children)) {
+    return false;
+  }
+  return route.children.some((child) =>
+    hasProtectedNameCollision(
+      child as { children?: unknown[]; name?: unknown },
+      forbiddenNames,
+    ),
+  );
+}
+
+function mountExtensionProtectedRoutes(
+  routerInstance: Router,
+  enabledExtensions: readonly string[],
+): void {
+  const protectedRoutes =
+    solidSlotRegistry.getProtectedRoutes(enabledExtensions);
+  const nonExtensionRouteNames = collectNonExtensionRouteNames(routerInstance);
+  for (const route of protectedRoutes) {
+    if (hasProtectedNameCollision(route, nonExtensionRouteNames)) {
+      const extId =
+        typeof route.meta?.extensionId === 'string'
+          ? route.meta.extensionId
+          : 'unknown';
+      console.warn(
+        `[extension:${extId}] skipped protected route "${String(route.name ?? '')}" colliding with core route`,
+      );
+      continue;
+    }
+    if (route.name && routerInstance.hasRoute(route.name)) {
+      routerInstance.removeRoute(route.name);
+    }
+    if (!route.meta?.noBasicLayout && routerInstance.hasRoute('Root')) {
+      routerInstance.addRoute('Root', route);
+    } else {
+      routerInstance.addRoute(route);
+    }
+  }
 }
 
 function buildKnownPageKeys(pageMap: ComponentRecordType): Set<string> {
@@ -274,7 +349,7 @@ export async function generateAccess(
   options: GenerateMenuAndRoutesOptions & { preloadedMenus?: RouteMenuVO[] },
 ) {
   const authStore = useAuthStore();
-  const pageMap: ComponentRecordType = import.meta.glob('../views/**/*.vue');
+  const pageMap: ComponentRecordType = getRuntimePageMap();
   const layoutMap: ComponentRecordType = {
     BasicLayout,
     IFrameView,
@@ -361,6 +436,7 @@ export async function generateAccess(
     });
   }
 
+  removeExtensionProtectedRoutes(options.router);
   const rawMenus = options.preloadedMenus ?? (await getAuthRoutesApi());
   const accessible = hasAccessibleBusinessMenus(rawMenus);
   authStore.setHasAccessibleMenus(accessible);
@@ -382,6 +458,8 @@ export async function generateAccess(
     layoutMap,
     pageMap,
   });
+
+  mountExtensionProtectedRoutes(options.router, authStore.enabledExtensions);
 
   const dashboardMenu: MenuRecordRaw = {
     icon: 'lucide:layout-dashboard',

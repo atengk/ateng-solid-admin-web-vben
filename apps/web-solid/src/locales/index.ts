@@ -21,9 +21,16 @@ import {
 
 import dayjs from 'dayjs';
 
+import { createAppMessageLoader } from './extension-locales';
+
 const STANDARD_I18N_KEY_PATTERN = /^[a-z][a-zA-Z0-9_-]*(\.[a-zA-Z0-9_-]+)+$/;
 
 const { adapter: ui, locale: antdLocale } = createUiLocale<Locale>();
+
+const coreLocaleModules = import.meta.glob('./langs/**/*.json');
+const extensionLocaleModules = import.meta.glob(
+  '../modules/ext-*/locales/**/*.json',
+);
 
 const localeConfig = defineLocaleConfig({
   adapters: {
@@ -49,7 +56,10 @@ const localeConfig = defineLocaleConfig({
       },
     },
   },
-  loadMessages: createMessageLoader(import.meta.glob('./langs/**/*.json')),
+  loadMessages: createAppMessageLoader(
+    createMessageLoader(coreLocaleModules),
+    extensionLocaleModules,
+  ),
 });
 
 export type AppLocale = keyof typeof localeConfig.languages;

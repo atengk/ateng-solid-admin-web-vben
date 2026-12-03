@@ -16,6 +16,20 @@ export interface CaptchaVO {
   expireSeconds: number;
 }
 
+/** 登录前公开扩展能力描述符（GET /admin/auth/login-config） */
+export interface LoginExtensionVO {
+  id: string;
+  metadata: Record<string, unknown>;
+}
+
+/** 登录页前置能力配置响应（GET /admin/auth/login-config） */
+export interface LoginConfigVO {
+  tenantEnabled: boolean;
+  captchaEnabled: boolean;
+  enabledGrantTypes: string[];
+  loginExtensions: LoginExtensionVO[];
+}
+
 /** 管理端登录请求载荷 */
 export interface AdminLoginRequest {
   tenantCode?: string;
@@ -45,6 +59,7 @@ export interface AdminProfileVO {
   avatar?: null | string;
   roles: string[];
   permissions: string[];
+  enabledExtensions?: string[];
   tenantEnabled?: boolean;
   passwordNeedsChange: boolean;
   loginIp?: null | string;

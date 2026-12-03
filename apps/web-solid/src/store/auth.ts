@@ -1,9 +1,10 @@
 import type { Router } from 'vue-router';
 
-import type { AdminLoginRequest, AdminProfileVO } from '#/api';
+import type { AdminLoginRequest, AdminProfileVO, LoginConfigVO } from '#/api';
 
 import { computed, ref } from 'vue';
 
+import { useAccess } from '@vben/access';
 import { LOGIN_PATH } from '@vben/constants';
 import { preferences } from '@vben/preferences';
 import { useAccessStore, useTabbarStore, useUserStore } from '@vben/stores';
@@ -75,11 +76,16 @@ export const useAuthStore = defineStore('auth', () => {
   const userStore = useUserStore();
   const tabbarStore = useTabbarStore();
   const sessionStore = useAuthSessionStore();
+  const { hasAccessByCodes, hasAccessByRoles } = useAccess();
 
   const {
+    enabledExtensions,
+    enabledGrantTypes,
     hasAccessibleMenus,
     isAuthenticated,
     isInitialized,
+    loginConfig,
+    loginExtensions,
     profile,
     tenantEnabled,
     tenantEnabledKnown,
@@ -95,6 +101,49 @@ export const useAuthStore = defineStore('auth', () => {
 
   function setTenantEnabled(enabled: boolean): void {
     sessionStore.setTenantEnabled(enabled);
+  }
+
+  function setLoginConfig(config: LoginConfigVO | null): void {
+    sessionStore.setLoginConfig(config);
+  }
+
+  function hasExtension(extensionId: string): boolean {
+    return sessionStore.hasExtension(extensionId);
+  }
+
+  function hasLoginExtension(extensionId: string): boolean {
+    return sessionStore.hasLoginExtension(extensionId);
+  }
+
+  function normalizeMatchList(input: string | string[]): string[] {
+    const items = Array.isArray(input) ? input : [input];
+    return items.map((item) => item.trim()).filter(Boolean);
+  }
+
+  function hasRole(
+    role: string | string[],
+    mode: 'all' | 'any' | 'every' | 'some' = 'any',
+  ): boolean {
+    const targets = normalizeMatchList(role);
+    if (targets.length === 0) {
+      return false;
+    }
+    const normalizedMode =
+      mode === 'all' || mode === 'every' ? 'every' : 'some';
+    return hasAccessByRoles(targets, normalizedMode);
+  }
+
+  function hasPermission(
+    code: string | string[],
+    mode: 'all' | 'any' | 'every' | 'some' = 'any',
+  ): boolean {
+    const targets = normalizeMatchList(code);
+    if (targets.length === 0) {
+      return false;
+    }
+    const normalizedMode =
+      mode === 'all' || mode === 'every' ? 'every' : 'some';
+    return hasAccessByCodes(targets, normalizedMode);
   }
 
   function setHasAccessibleMenus(accessible: boolean): void {
@@ -224,11 +273,19 @@ export const useAuthStore = defineStore('auth', () => {
   return {
     $reset,
     clearLocalSession,
+    enabledExtensions,
+    enabledGrantTypes,
     fetchUserInfo,
     hasAccessibleMenus,
+    hasExtension,
+    hasLoginExtension,
+    hasPermission,
+    hasRole,
     isAuthenticated,
     isInitialized,
     login,
+    loginConfig,
+    loginExtensions,
     loginLoading,
     logout,
     passwordNeedsChange,
@@ -236,6 +293,7 @@ export const useAuthStore = defineStore('auth', () => {
     profile,
     roles,
     setHasAccessibleMenus,
+    setLoginConfig,
     setTenantEnabled,
     tenantEnabled,
     tenantEnabledKnown,

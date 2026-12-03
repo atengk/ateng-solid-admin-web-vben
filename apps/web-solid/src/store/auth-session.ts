@@ -1,4 +1,4 @@
-import type { AdminProfileVO } from '#/api';
+import type { AdminProfileVO, LoginConfigVO, LoginExtensionVO } from '#/api';
 
 import { computed, ref } from 'vue';
 
@@ -7,7 +7,12 @@ import { useAccessStore, useUserStore } from '@vben/stores';
 
 import { defineStore } from 'pinia';
 
-import { DEFAULT_TENANT_ID, getAuthInfoApi } from '#/api';
+import {
+  DEFAULT_TENANT_ID,
+  getAuthInfoApi,
+  normalizeExtensionId,
+  normalizeExtensionIds,
+} from '#/api';
 
 /**
  * 管理端基础认证会话状态仓库（作为 `auth` 与 `tenant` 共享的底层单向依赖底座，避免 Store 循环依赖）。
@@ -50,6 +55,7 @@ export const useAuthSessionStore = defineStore('solid-auth-session', () => {
 
   const storedTenantState = readStoredTenantEnabledState();
   const profile = ref<AdminProfileVO | null>(null);
+  const loginConfig = ref<LoginConfigVO | null>(null);
   const tenantEnabled = ref<boolean>(storedTenantState.value);
   const tenantEnabledKnown = ref<boolean>(storedTenantState.known);
   const isInitialized = ref<boolean>(false);
@@ -58,11 +64,40 @@ export const useAuthSessionStore = defineStore('solid-auth-session', () => {
   const isAuthenticated = computed<boolean>(() =>
     Boolean(accessStore.accessToken),
   );
+  const enabledExtensions = computed<string[]>(() =>
+    normalizeExtensionIds(profile.value?.enabledExtensions),
+  );
+  const enabledGrantTypes = computed<string[]>(
+    () => loginConfig.value?.enabledGrantTypes ?? ['password'],
+  );
+  const loginExtensions = computed<LoginExtensionVO[]>(
+    () => loginConfig.value?.loginExtensions ?? [],
+  );
 
   function setTenantEnabled(enabled: boolean): void {
     tenantEnabled.value = enabled;
     tenantEnabledKnown.value = true;
     writeStoredTenantEnabled(enabled);
+  }
+
+  function setLoginConfig(config: LoginConfigVO | null): void {
+    loginConfig.value = config;
+    if (config) {
+      setTenantEnabled(config.tenantEnabled);
+    }
+  }
+
+  function hasExtension(extensionId: string): boolean {
+    const normalized = normalizeExtensionId(extensionId);
+    return normalized ? enabledExtensions.value.includes(normalized) : false;
+  }
+
+  function hasLoginExtension(extensionId: string): boolean {
+    const normalized = normalizeExtensionId(extensionId);
+    if (!normalized) {
+      return false;
+    }
+    return loginExtensions.value.some((item) => item.id === normalized);
   }
 
   function setHasAccessibleMenus(accessible: boolean): void {
@@ -82,6 +117,7 @@ export const useAuthSessionStore = defineStore('solid-auth-session', () => {
     const info = await getAuthInfoApi();
     const roleList = info.roles ?? [];
     const permissionList = info.permissions ?? [];
+    const extensionList = normalizeExtensionIds(info.enabledExtensions);
 
     if (typeof info.tenantEnabled === 'boolean') {
       setTenantEnabled(info.tenantEnabled);
@@ -91,6 +127,7 @@ export const useAuthSessionStore = defineStore('solid-auth-session', () => {
 
     profile.value = {
       ...info,
+      enabledExtensions: extensionList,
       permissions: permissionList,
       roles: roleList,
     };
@@ -142,19 +179,27 @@ export const useAuthSessionStore = defineStore('solid-auth-session', () => {
 
   function resetSessionState(): void {
     profile.value = null;
+    loginConfig.value = null;
     isInitialized.value = false;
     hasAccessibleMenus.value = true;
   }
 
   return {
+    enabledExtensions,
+    enabledGrantTypes,
     hasAccessibleMenus,
+    hasExtension,
+    hasLoginExtension,
     inferTenantEnabledFromId,
     isAuthenticated,
     isInitialized,
+    loginConfig,
+    loginExtensions,
     profile,
     refreshProfile,
     resetSessionState,
     setHasAccessibleMenus,
+    setLoginConfig,
     setTenantEnabled,
     tenantEnabled,
     tenantEnabledKnown,

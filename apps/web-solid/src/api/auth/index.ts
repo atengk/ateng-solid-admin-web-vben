@@ -6,6 +6,8 @@ import type {
   AdminProfileVO,
   AvatarUploadVO,
   CaptchaVO,
+  LoginConfigVO,
+  LoginExtensionVO,
   OnlineSessionQuery,
   OnlineSessionVO,
   PersonalProfileVO,
@@ -34,6 +36,113 @@ function normalizeRouteMenus(nodes?: null | RouteMenuVO[]): RouteMenuVO[] {
     ...node,
     children: normalizeRouteMenus(node.children),
   }));
+}
+
+const UNSAFE_EXTENSION_KEYS = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+]);
+
+/**
+ * 归一化扩展标识（去除首尾空白、统一转小写并拒绝原型链保留键）。
+ *
+ * @param rawId 原始扩展标识
+ * @returns 归一化后的扩展标识；无效时返回空字符串
+ */
+export function normalizeExtensionId(rawId: unknown): string {
+  if (typeof rawId !== 'string') {
+    return '';
+  }
+  const normalized = rawId.trim().toLowerCase();
+  if (!normalized || UNSAFE_EXTENSION_KEYS.has(normalized)) {
+    return '';
+  }
+  return normalized;
+}
+
+/**
+ * 归一化扩展标识列表（去空、转小写、保序去重），绝不返回 null/undefined。
+ *
+ * @param rawList 原始扩展标识集合
+ * @returns 归一化扩展标识数组
+ */
+export function normalizeExtensionIds(
+  rawList?: null | readonly unknown[],
+): string[] {
+  if (!Array.isArray(rawList)) {
+    return [];
+  }
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const item of rawList) {
+    const id = normalizeExtensionId(item);
+    if (id && !seen.has(id)) {
+      seen.add(id);
+      result.push(id);
+    }
+  }
+  return result;
+}
+
+/**
+ * 归一化登录前公开扩展列表（过滤非法条目与非对象元数据，按小写 ID 去重保序）。
+ *
+ * @param rawList 后端 `loginExtensions` 原始列表
+ * @returns 归一化登录前扩展能力集合
+ */
+export function normalizeLoginExtensions(
+  rawList?: null | readonly unknown[],
+): LoginExtensionVO[] {
+  if (!Array.isArray(rawList)) {
+    return [];
+  }
+  const seen = new Set<string>();
+  const result: LoginExtensionVO[] = [];
+  for (const item of rawList) {
+    if (!item || typeof item !== 'object') {
+      continue;
+    }
+    const candidate = item as { id?: unknown; metadata?: unknown };
+    const id = normalizeExtensionId(candidate.id);
+    if (!id || seen.has(id)) {
+      continue;
+    }
+    seen.add(id);
+    const metadata =
+      candidate.metadata &&
+      typeof candidate.metadata === 'object' &&
+      !Array.isArray(candidate.metadata)
+        ? { ...(candidate.metadata as Record<string, unknown>) }
+        : {};
+    result.push({ id, metadata });
+  }
+  return result;
+}
+
+/**
+ * 拉取登录前极简能力配置（匿名访问：多租户开关、验证码开关、授权模式与登录扩展元数据）。
+ */
+export async function getLoginConfigApi(): Promise<LoginConfigVO> {
+  const config = await requestClient.get<LoginConfigVO>(
+    '/admin/auth/login-config',
+    {
+      silentError: true,
+      skipAuthHeader: true,
+    } as AdminRequestConfig,
+  );
+  const rawGrantTypes = Array.isArray(config?.enabledGrantTypes)
+    ? config.enabledGrantTypes
+        .map((item) => (typeof item === 'string' ? item.trim() : ''))
+        .filter(Boolean)
+    : [];
+  return {
+    captchaEnabled: config?.captchaEnabled ?? false,
+    enabledGrantTypes:
+      rawGrantTypes.length > 0 ? [...new Set(rawGrantTypes)] : ['password'],
+    loginExtensions: normalizeLoginExtensions(config?.loginExtensions),
+    tenantEnabled: config?.tenantEnabled ?? false,
+  };
 }
 
 /**
@@ -72,6 +181,7 @@ export async function getAuthInfoApi(): Promise<AdminProfileVO> {
   const profile = await requestClient.get<AdminProfileVO>('/admin/auth/info');
   return {
     ...profile,
+    enabledExtensions: normalizeExtensionIds(profile.enabledExtensions),
     permissions: profile.permissions ?? [],
     roles: profile.roles ?? [],
   };

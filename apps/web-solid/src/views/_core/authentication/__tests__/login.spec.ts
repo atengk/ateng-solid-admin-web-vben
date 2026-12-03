@@ -1,4 +1,4 @@
-import type { AdminProfileVO, CaptchaVO } from '#/api';
+import type { AdminProfileVO, CaptchaVO, LoginConfigVO } from '#/api';
 
 import { createApp, defineComponent, h, nextTick } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
@@ -20,6 +20,7 @@ import { LOGIN_REMEMBER_STORAGE_KEY, useLoginAuth } from '../use-login-auth';
 const apiMocks = vi.hoisted(() => ({
   getAuthInfoApi: vi.fn<() => Promise<AdminProfileVO>>(),
   getCaptcha: vi.fn<() => Promise<CaptchaVO>>(),
+  getLoginConfigApi: vi.fn<() => Promise<LoginConfigVO>>(),
   loginApi: vi.fn(),
   logoutApi: vi.fn(),
 }));
@@ -30,6 +31,7 @@ vi.mock('#/api', async () => {
     ...actual,
     getAuthInfoApi: apiMocks.getAuthInfoApi,
     getCaptcha: apiMocks.getCaptcha,
+    getLoginConfigApi: apiMocks.getLoginConfigApi,
     loginApi: apiMocks.loginApi,
     logoutApi: apiMocks.logoutApi,
   };
@@ -165,6 +167,12 @@ describe('redirect safety & authentication login flow', () => {
   });
 
   it('loads captcha, submits login when tenantEnabled=false using 000000, persists only username/tenantCode, and redirects safely', async () => {
+    apiMocks.getLoginConfigApi.mockResolvedValue({
+      captchaEnabled: true,
+      enabledGrantTypes: ['password'],
+      loginExtensions: [],
+      tenantEnabled: false,
+    });
     apiMocks.getCaptcha.mockResolvedValue({
       captchaKey: 'ck-1',
       enabled: true,
@@ -219,6 +227,12 @@ describe('redirect safety & authentication login flow', () => {
   it('refreshes captcha on failure, focuses tenant on 101005, and manages 101004 ACCOUNT vs IP lock countdowns', async () => {
     vi.useFakeTimers();
 
+    apiMocks.getLoginConfigApi.mockResolvedValue({
+      captchaEnabled: true,
+      enabledGrantTypes: ['password'],
+      loginExtensions: [],
+      tenantEnabled: true,
+    });
     apiMocks.getCaptcha
       .mockResolvedValueOnce({
         captchaKey: 'ck-init',
@@ -298,16 +312,23 @@ describe('redirect safety & authentication login flow', () => {
   });
 
   it('toggles tenant field, remember checkbox label, and mode indicator based on tenantEnabled', async () => {
-    apiMocks.getCaptcha.mockResolvedValueOnce({
-      captchaKey: 'ck-single',
-      enabled: false,
-      expireSeconds: 120,
-      imageBase64: '',
-      tenantEnabled: false,
-    });
+    apiMocks.getLoginConfigApi
+      .mockResolvedValueOnce({
+        captchaEnabled: false,
+        enabledGrantTypes: ['password'],
+        loginExtensions: [],
+        tenantEnabled: false,
+      })
+      .mockResolvedValueOnce({
+        captchaEnabled: false,
+        enabledGrantTypes: ['password'],
+        loginExtensions: [],
+        tenantEnabled: true,
+      });
 
     const singleCtx = await mountLoginView();
     try {
+      expect(apiMocks.getCaptcha).not.toHaveBeenCalled();
       expect(
         singleCtx.container.querySelector('[data-testid="login-tenant-input"]'),
       ).toBeNull();
@@ -324,16 +345,9 @@ describe('redirect safety & authentication login flow', () => {
       singleCtx.cleanup();
     }
 
-    apiMocks.getCaptcha.mockResolvedValueOnce({
-      captchaKey: 'ck-multi',
-      enabled: false,
-      expireSeconds: 120,
-      imageBase64: '',
-      tenantEnabled: true,
-    });
-
     const multiCtx = await mountLoginView();
     try {
+      expect(apiMocks.getCaptcha).not.toHaveBeenCalled();
       expect(
         multiCtx.container.querySelector('[data-testid="login-tenant-input"]'),
       ).not.toBeNull();

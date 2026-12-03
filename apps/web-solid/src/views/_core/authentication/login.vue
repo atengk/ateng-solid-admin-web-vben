@@ -13,11 +13,13 @@ import {
   InputPassword,
 } from 'antdv-next';
 
+import { SolidSlotOutlet } from '#/extensions';
+
 import { useLoginAuth } from './use-login-auth';
 
 /**
  * 管理端登录表单视图：
- * 对接 `/admin/auth/captcha` 条件多租户开关、图形验证码、记住账号与 `101004` 防爆破锁定倒计时。
+ * 对接 `/admin/auth/login-config`、条件 `/admin/auth/captcha` 多租户开关、图形验证码、记住账号、登录扩展插槽与 `101004` 防爆破锁定倒计时。
  *
  * @author Ateng
  * @since 2026-11-29
@@ -197,5 +199,10 @@ function handleTenantInput(): void {
         {{ submitButtonText }}
       </Button>
     </Form>
+
+    <SolidSlotOutlet
+      target="login-extra"
+      :slot-props="{ tenantCode: form.tenantCode }"
+    />
   </div>
 </template>

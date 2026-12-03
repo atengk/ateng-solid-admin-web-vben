@@ -48,6 +48,8 @@ vi.mock('#/api', async () => {
 function createFakePageMap(): ComponentRecordType {
   const stub = async () => ({ default: { render: () => h('div') } });
   return {
+    '../modules/ext-demo/views/item/index.vue': stub,
+    '../modules/ext-file/views/index.vue': stub,
     '../views/_core/fallback/coming-soon.vue': stub,
     '../views/system/oper-log/index.vue': stub,
     '../views/system/tenant/index.vue': stub,
@@ -245,6 +247,59 @@ describe('route transformation, bidirectional menu icons & full route cleanup', 
     expect(paths.has('/system/user')).toBe(true);
     expect(paths.has('/system/role')).toBe(true);
     expect(paths.has('/system/tenant')).toBe(false);
+
+    // 验证扩展视图短路径 ext/<id>/<page>/index、两段式 ext/<id>/index 映射与未安装扩展降级占位
+    const extMenus: RouteMenuVO[] = [
+      {
+        children: [],
+        component: 'ext/demo/item/index',
+        icon: 'Grid',
+        id: '5001',
+        keepAlive: true,
+        menuType: 'C',
+        name: 'ExtDemoItem',
+        parentId: '0',
+        path: '/ext/demo/item',
+        sort: 1,
+        title: '已安装扩展页',
+        visible: 0,
+      },
+      {
+        children: [],
+        component: 'ext/file/index',
+        icon: 'Folder',
+        id: '5003',
+        keepAlive: false,
+        menuType: 'C',
+        name: 'ExtFileIndex',
+        parentId: '0',
+        path: '/ext/file/index',
+        sort: 2,
+        title: '两段式扩展页',
+        visible: 0,
+      },
+      {
+        children: [],
+        component: 'ext/missing/item/index',
+        icon: 'Warning',
+        id: '5002',
+        keepAlive: false,
+        menuType: 'C',
+        name: 'ExtMissingItem',
+        parentId: '0',
+        path: '/ext/missing/item',
+        sort: 3,
+        title: '未安装扩展页',
+        visible: 0,
+      },
+    ];
+    const extConverted = convertRouteMenusToVbenRoutes(
+      extMenus,
+      createFakePageMap(),
+    );
+    expect(extConverted[0]?.component).toBe('/ext/demo/item/index');
+    expect(extConverted[1]?.component).toBe('/ext/file/index');
+    expect(extConverted[2]?.component).toBe(COMING_SOON_COMPONENT);
   });
 
   it('completely unmounts previous dynamic routes from router and Root.children on resetDynamicRoutes', async () => {
