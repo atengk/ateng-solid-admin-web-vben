@@ -123,6 +123,7 @@ export interface FileUploadPartVO {
 
 const DIRECT_FORBIDDEN_HEADER_NAMES = new Set([
   AUTH_TOKEN_HEADER.toLowerCase(),
+  'authorization',
   'connection',
   'content-length',
   'host',
