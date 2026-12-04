@@ -1,0 +1,92 @@
+{
+  "title": "文件管理",
+  "actions": {
+    "upload": "上传文件",
+    "batchDelete": "批量删除",
+    "detail": "详情",
+    "preview": "预览",
+    "copyUrl": "复制链接",
+    "download": "下载",
+    "delete": "删除",
+    "close": "关闭"
+  },
+  "search": {
+    "originalName": "文件名称",
+    "originalNamePlaceholder": "请输入文件名称",
+    "accessLevel": "访问级别",
+    "accessLevelPlaceholder": "全部级别",
+    "fileCategory": "文件分类",
+    "fileCategoryPlaceholder": "全部分类",
+    "uploadUserName": "上传人",
+    "uploadUserNamePlaceholder": "请输入上传人账号",
+    "bizType": "业务类型",
+    "bizTypePlaceholder": "请输入业务类型",
+    "uploadTime": "上传时间"
+  },
+  "columns": {
+    "originalName": "文件名称",
+    "fileCategory": "分类",
+    "accessLevel": "访问级别",
+    "fileExt": "格式",
+    "fileSize": "大小",
+    "storageType": "存储驱动",
+    "contentType": "MIME 类型",
+    "bizType": "业务类型",
+    "bizId": "业务主键",
+    "objectKey": "对象键",
+    "etag": "ETag",
+    "uploadUserName": "上传人",
+    "remark": "备注",
+    "createTime": "上传时间",
+    "actions": "操作"
+  },
+  "detailDrawer": {
+    "title": "文件档案详情",
+    "id": "文件 ID",
+    "originalName": "原始文件名",
+    "fileCategory": "文件分类",
+    "accessLevel": "访问级别",
+    "fileExt": "扩展名",
+    "fileSize": "文件大小",
+    "storageType": "存储驱动",
+    "contentType": "MIME 类型",
+    "uploadUserName": "上传人",
+    "createTime": "上传时间",
+    "bizType": "业务类型",
+    "bizId": "业务主键",
+    "objectKey": "对象存储键",
+    "etag": "ETag 校验标签",
+    "remark": "备注说明"
+  },
+  "uploadModal": {
+    "title": "上传文件与附件",
+    "accessLevel": "访问级别",
+    "accessPrivate": "私有（仅短效预签名访问）",
+    "accessPublic": "公开（支持公开直链分发）",
+    "bizType": "业务类型",
+    "bizTypePlaceholder": "可选（如 contract / notice）",
+    "remark": "备注说明",
+    "remarkPlaceholder": "可选附件用途说明（入库后不可变更）",
+    "dropText": "点击或拖拽文件到此区域上传（支持多选）",
+    "dropHint": "最多同时上传 2 个文件（单文件最多 3 并发分片）；严禁上传脚本与可执行文件",
+    "tenantAborted": "工作租户上下文已变更，原先进行中的上传会话已自动中止，避免跨租户误归档。",
+    "clearFinished": "清理已完成/失败项",
+    "cancel": "取消",
+    "retry": "重试",
+    "remove": "移除"
+  },
+  "previewModal": {
+    "title": "文件预览",
+    "unsupported": "当前文件类型或体积不支持在线原生预览，请下载后本地查看",
+    "openWindow": "新窗口打开",
+    "downloadOriginal": "下载原文件",
+    "publicDirectLabel": "永久公开直链"
+  },
+  "messages": {
+    "unsupportedPreviewTip": "该文件类型暂不支持在线原生预览",
+    "batchDeleteLimit": "单次批量删除最多支持 {max} 个文件，当前已勾选 {count} 个，请缩减后再试",
+    "copyPublicDirect": "已复制公开直链（永久有效）",
+    "copyPresignedWithExpire": "已复制临时访问链接（有效截止至 {expireAt}）",
+    "copyPresignedFallback": "已复制临时访问链接"
+  }
+}
