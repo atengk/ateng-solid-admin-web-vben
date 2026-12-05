@@ -104,9 +104,9 @@ export interface FileUploadPartUrlVO {
 export interface FileUploadInitVO {
   expireAt: string;
   objectKey: string;
-  partSize: number;
+  partSize: number | string;
   partUrls?: FileUploadPartUrlVO[];
-  totalParts: number;
+  totalParts: number | string;
   uploadHeaders?: Record<string, string>;
   uploadMode: ExtFileUploadMode;
   uploadToken: string;

@@ -19,6 +19,7 @@ import { clearDictCache, registerSolidIcons } from '#/utils';
 
 import {
   formatCopyAccessUrlMessage,
+  formatFileSize,
   isFilePreviewSupported,
   MAX_BATCH_DELETE_COUNT,
   normalizeFileSearchQuery,
@@ -312,5 +313,14 @@ describe('ext-file helpers & view', () => {
     expect(confirmSpy).not.toHaveBeenCalled();
     expect(fileApiMocks.deleteExtFilesApi).not.toHaveBeenCalled();
     unmount();
+  });
+
+  it('formatFileSize 兼容后端 Jackson 字符串化 Long 字节数与非法边界值', () => {
+    expect(formatFileSize(1024)).toBe('1.00 KB');
+    expect(formatFileSize('11162')).toBe('10.9 KB');
+    expect(formatFileSize('0')).toBe('0 B');
+    expect(formatFileSize('')).toBe('--');
+    expect(formatFileSize('-1')).toBe('--');
+    expect(formatFileSize(null)).toBe('--');
   });
 });

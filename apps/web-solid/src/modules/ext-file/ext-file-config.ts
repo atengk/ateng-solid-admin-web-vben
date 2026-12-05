@@ -189,12 +189,13 @@ export function createExtFileColumns(): VxeGridPropTypes.Columns<ExtFileVO> {
       width: 168,
     },
     {
+      align: 'center',
       field: 'actions',
       fixed: 'right',
       showOverflow: false,
       slots: { default: 'actions' },
       title: $t('extFile.columns.actions'),
-      width: 228,
+      width: 288,
     },
   ];
 }

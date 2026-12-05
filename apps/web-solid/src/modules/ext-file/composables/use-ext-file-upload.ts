@@ -218,7 +218,10 @@ export function useExtFileUpload(deps: ExtFileUploadDependencies = {}) {
     signal: AbortSignal,
   ): Promise<void> {
     const partLoadedMap = new Map<number, number>();
-    const partSize = Math.max(1, initResult.partSize || task.fileSize || 1);
+    const partSize = Math.max(
+      1,
+      Number(initResult.partSize) || task.fileSize || 1,
+    );
 
     if (initResult.uploadMode === 'PRESIGNED_SINGLE') {
       const uploadUrl = initResult.uploadUrl?.trim();
@@ -262,7 +265,7 @@ export function useExtFileUpload(deps: ExtFileUploadDependencies = {}) {
     }
 
     // SERVER_PROXY：逐片切分并通过受控 requestClient 发送二进制流
-    const totalParts = Math.max(1, initResult.totalParts || 1);
+    const totalParts = Math.max(1, Number(initResult.totalParts) || 1);
     const partNumbers = Array.from({ length: totalParts }, (_, idx) => idx + 1);
     await runWithConcurrency(
       partNumbers,
@@ -328,7 +331,7 @@ export function useExtFileUpload(deps: ExtFileUploadDependencies = {}) {
 
       task.uploadToken = initResult.uploadToken;
       task.uploadMode = initResult.uploadMode;
-      task.totalParts = Math.max(1, initResult.totalParts || 1);
+      task.totalParts = Math.max(1, Number(initResult.totalParts) || 1);
 
       if (resolveTenantId() !== startedTenantId) {
         task.status = 'canceled';

@@ -35,6 +35,13 @@ export default defineConfig(async (config) => {
       timeout: 120_000,
       ws: false,
     },
+    '/storage/local/download': {
+      changeOrigin: shouldChangeProxyOrigin(proxyTarget),
+      proxyTimeout: 60_000,
+      target: proxyTarget,
+      timeout: 60_000,
+      ws: false,
+    },
   };
 
   return {

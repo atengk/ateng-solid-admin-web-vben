@@ -156,17 +156,36 @@ export function isFilePreviewSupported(
 }
 
 /**
+ * 解析文件字节大小（兼容 Jackson Long 序列化为字符串的场景）。
+ */
+export function parseFileSize(bytes?: null | number | string): null | number {
+  if (typeof bytes === 'number') {
+    return Number.isFinite(bytes) && bytes >= 0 ? bytes : null;
+  }
+  if (typeof bytes === 'string') {
+    const trimmed = bytes.trim();
+    if (!trimmed) {
+      return null;
+    }
+    const parsed = Number(trimmed);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+  }
+  return null;
+}
+
+/**
  * 格式化文件字节体积。
  */
-export function formatFileSize(bytes?: null | number): string {
-  if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes < 0) {
+export function formatFileSize(bytes?: null | number | string): string {
+  const normalized = parseFileSize(bytes);
+  if (normalized === null) {
     return '--';
   }
-  if (bytes < 1024) {
-    return `${bytes} B`;
+  if (normalized < 1024) {
+    return `${normalized} B`;
   }
   const units = ['KB', 'MB', 'GB', 'TB'];
-  let value = bytes / 1024;
+  let value = normalized / 1024;
   let unitIndex = 0;
   while (value >= 1024 && unitIndex < units.length - 1) {
     value /= 1024;

@@ -264,7 +264,9 @@ async function handleUploaded(): Promise<void> {
         </template>
 
         <template #actions="{ row }">
-          <div class="flex items-center justify-center gap-1">
+          <div
+            class="inline-flex items-center justify-center gap-1 whitespace-nowrap"
+          >
             <Button
               data-testid="ext-file-row-detail"
               size="small"

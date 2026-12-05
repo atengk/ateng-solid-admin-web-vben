@@ -275,4 +275,41 @@ describe('useExtFileUpload', () => {
 
     unmount();
   });
+
+  it('当后端 Jackson 将 Long 型 partSize/totalParts 序列化为字符串时仍正确切分多分片大小', async () => {
+    const partSizes: number[] = [];
+
+    const { state, unmount } = mountUploadComposable({
+      confirmUpload: async (token) => createSampleFileVO(token, 'mp-str.bin'),
+      getActiveTenantId: () => '1',
+      initUpload: async () => ({
+        expireAt: '2026-12-04 12:00:00',
+        objectKey: 'tenant-1/mp-str.bin',
+        partSize: '5',
+        partUrls: [
+          { partNumber: 1, uploadUrl: 'https://oss.example.com/p1' },
+          { partNumber: 2, uploadUrl: 'https://oss.example.com/p2' },
+          { partNumber: 3, uploadUrl: 'https://oss.example.com/p3' },
+        ],
+        totalParts: '3',
+        uploadMode: 'PRESIGNED_MULTIPART',
+        uploadToken: 'tok-str-mp',
+      }),
+      putPresigned: async (_url, payload) => {
+        partSizes.push(payload.size);
+      },
+    });
+
+    state.enqueueFiles([
+      new File([new Uint8Array(12)], 'mp-str.bin', {
+        type: 'application/octet-stream',
+      }),
+    ]);
+
+    await vi.waitFor(() => {
+      expect(state.tasks[0]?.status).toBe('success');
+    });
+    expect(partSizes.toSorted((a, b) => a - b)).toEqual([2, 5, 5]);
+    unmount();
+  });
 });
