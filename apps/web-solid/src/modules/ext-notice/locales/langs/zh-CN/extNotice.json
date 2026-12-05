@@ -1,0 +1,109 @@
+{
+  "title": "通知公告",
+  "inboxTitle": "我的通知",
+  "bell": {
+    "title": "站内通知",
+    "unreadTag": "未读 {count}",
+    "empty": "暂无最近通知",
+    "openInbox": "进入个人收件箱",
+    "viewAll": "查看全部通知",
+    "footerHint": "仅展示最近 8 条可见通知",
+    "markAllRead": "全部已读",
+    "markAllReadSuccess": "已将全部可见通知标记为已读"
+  },
+  "actions": {
+    "create": "新增通知",
+    "batchDelete": "批量删除",
+    "detail": "详情",
+    "edit": "编辑",
+    "publish": "发布",
+    "cancelSchedule": "退回草稿",
+    "revoke": "撤回",
+    "receipts": "回执",
+    "copy": "复制新建",
+    "delete": "删除",
+    "more": "更多",
+    "close": "关闭",
+    "view": "查看",
+    "markRead": "标为已读",
+    "hide": "移除",
+    "markAllRead": "全部已读",
+    "goBizUrl": "前往关联页面"
+  },
+  "search": {
+    "title": "通知标题",
+    "titlePlaceholder": "请输入通知标题",
+    "noticeType": "通知体裁",
+    "noticeTypePlaceholder": "全部体裁",
+    "level": "重要程度",
+    "levelPlaceholder": "全部级别",
+    "status": "发布状态",
+    "statusPlaceholder": "全部状态",
+    "targetType": "投递范围",
+    "targetTypePlaceholder": "全部范围",
+    "createTime": "创建时间",
+    "isRead": "阅读状态",
+    "isReadPlaceholder": "全部状态"
+  },
+  "columns": {
+    "id": "通知 ID",
+    "title": "通知标题",
+    "noticeType": "体裁",
+    "level": "级别",
+    "status": "状态",
+    "targetType": "投递范围",
+    "readCount": "已读统计",
+    "publishUserName": "发布人",
+    "publishTime": "发布时间",
+    "createTime": "创建时间",
+    "isRead": "阅读状态",
+    "actions": "操作",
+    "nickname": "姓名",
+    "username": "账号",
+    "deptName": "所属部门",
+    "readTime": "首次已读时间",
+    "isHidden": "收件箱状态"
+  },
+  "detailDrawer": {
+    "title": "通知详情",
+    "id": "通知 ID",
+    "noticeTitle": "通知标题",
+    "noticeType": "通知体裁",
+    "level": "重要程度",
+    "status": "发布状态",
+    "targetType": "投递范围",
+    "readCount": "已读统计",
+    "publishUserName": "发布人",
+    "publishTime": "发布时间",
+    "revokeTime": "撤回时间",
+    "bizUrl": "站内跳转路径",
+    "createTime": "创建时间",
+    "updateTime": "更新时间",
+    "targetsTitle": "定向接收目标",
+    "contentTitle": "通知正文（纯文本）",
+    "viewReceipts": "查看阅读回执明细"
+  },
+  "formDrawer": {
+    "createTitle": "新增通知",
+    "editTitle": "编辑通知",
+    "copyTitle": "复制新建通知",
+    "saveDraft": "保存草稿",
+    "publishNow": "立即发布",
+    "schedulePublish": "提交定时"
+  },
+  "publishModal": {
+    "title": "发布通知",
+    "immediate": "立即发布",
+    "schedule": "定时发布",
+    "confirmImmediate": "确认立即发布",
+    "confirmSchedule": "确认定时发布"
+  },
+  "receiptsModal": {
+    "title": "阅读回执明细",
+    "allHint": "全员零扇出公告仅在员工阅读或隐藏时惰性落库回执，此处分页展示已读人员记录。"
+  },
+  "messages": {
+    "batchDeleteLimit": "单次批量删除最多支持 {max} 条通知，当前已勾选 {count} 条，请缩减后再试",
+    "batchDeleteStatusForbidden": "仅草稿或已撤回状态的通知允许删除，请先取消勾选待发布或已发布记录"
+  }
+}
