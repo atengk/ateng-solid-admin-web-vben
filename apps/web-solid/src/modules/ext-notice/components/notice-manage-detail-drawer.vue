@@ -16,7 +16,6 @@ import {
 } from 'antdv-next';
 
 import { resolveContextualErrorMessage } from '#/api';
-import { DictTag } from '#/components';
 import { $t } from '#/locales';
 import { preloadDicts } from '#/utils';
 
@@ -24,6 +23,10 @@ import { getExtNoticeDetailApi } from '../api/notice';
 import {
   canViewReceiptsNotice,
   formatNoticeReadSummary,
+  resolveNoticeLevelMeta,
+  resolveNoticeStatusMeta,
+  resolveNoticeTargetTypeMeta,
+  resolveNoticeTypeMeta,
 } from '../notice-helper';
 
 /**
@@ -167,16 +170,24 @@ function handleViewReceipts(): void {
             <span class="font-medium">{{ detail.title }}</span>
           </DescriptionsItem>
           <DescriptionsItem :label="$t('extNotice.detailDrawer.noticeType')">
-            <DictTag code="noticeType" :value="detail.noticeType" />
+            <Tag :color="resolveNoticeTypeMeta(detail.noticeType).color">
+              {{ resolveNoticeTypeMeta(detail.noticeType).label }}
+            </Tag>
           </DescriptionsItem>
           <DescriptionsItem :label="$t('extNotice.detailDrawer.level')">
-            <DictTag code="noticeLevel" :value="detail.level" />
+            <Tag :color="resolveNoticeLevelMeta(detail.level).color">
+              {{ resolveNoticeLevelMeta(detail.level).label }}
+            </Tag>
           </DescriptionsItem>
           <DescriptionsItem :label="$t('extNotice.detailDrawer.status')">
-            <DictTag code="noticeStatus" :value="detail.status" />
+            <Tag :color="resolveNoticeStatusMeta(detail.status).color">
+              {{ resolveNoticeStatusMeta(detail.status).label }}
+            </Tag>
           </DescriptionsItem>
           <DescriptionsItem :label="$t('extNotice.detailDrawer.targetType')">
-            <DictTag code="noticeTargetType" :value="detail.targetType" />
+            <Tag :color="resolveNoticeTargetTypeMeta(detail.targetType).color">
+              {{ resolveNoticeTargetTypeMeta(detail.targetType).label }}
+            </Tag>
           </DescriptionsItem>
           <DescriptionsItem :label="$t('extNotice.detailDrawer.readCount')">
             <span class="tabular-nums">

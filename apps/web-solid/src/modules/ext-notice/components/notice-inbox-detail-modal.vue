@@ -145,7 +145,7 @@ async function handleNavigateBizUrl(): Promise<void> {
           <div class="flex flex-wrap items-center gap-2">
             <Tag :color="typeMeta.color">{{ typeMeta.label }}</Tag>
             <Tag :color="levelMeta.color">{{ levelMeta.label }}</Tag>
-            <Tag>{{ targetMeta.label }}</Tag>
+            <Tag :color="targetMeta.color">{{ targetMeta.label }}</Tag>
           </div>
           <h3
             class="text-foreground m-0 text-base font-semibold"

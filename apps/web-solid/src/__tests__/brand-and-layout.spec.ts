@@ -16,6 +16,8 @@ import enPage from '#/locales/langs/en-US/page.json';
 import zhAuth from '#/locales/langs/zh-CN/authentication.json';
 import zhPage from '#/locales/langs/zh-CN/page.json';
 
+import { version as packageVersion } from '../../package.json';
+
 const capturedProps = vi.hoisted(() => ({
   authLayout: null as null | Record<string, unknown>,
   basicLayout: null as null | Record<string, unknown>,
@@ -171,11 +173,14 @@ describe('brand lockup, transparent favicon, auth slogan, and user dropdown menu
       expect(
         container.querySelector('[data-testid="login-slogan-illustration"]'),
       ).not.toBeNull();
+      const expectedVersion = packageVersion.startsWith('v')
+        ? packageVersion
+        : `v${packageVersion}`;
       expect(
         container
           .querySelector('[data-testid="auth-footer-version"]')
           ?.textContent?.trim(),
-      ).toBe('v0.1.0');
+      ).toBe(expectedVersion);
     } finally {
       app.unmount();
       container.remove();

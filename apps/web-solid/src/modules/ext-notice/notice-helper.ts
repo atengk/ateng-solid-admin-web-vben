@@ -39,9 +39,15 @@ export const NOTICE_REALTIME_FORBIDDEN_CODE = 111_009;
 export const MAX_BIZ_URL_LENGTH = 255;
 
 export type NoticeBadgeColor =
+  | 'blue'
+  | 'cyan'
   | 'default'
   | 'error'
+  | 'geekblue'
+  | 'orange'
   | 'processing'
+  | 'purple'
+  | 'red'
   | 'success'
   | 'warning';
 
@@ -51,14 +57,14 @@ export interface NoticeEnumMeta {
 }
 
 const NOTICE_TYPE_META: Record<NoticeType, NoticeEnumMeta> = {
-  ANNOUNCEMENT: { color: 'processing', label: '公告' },
-  MESSAGE: { color: 'default', label: '站内信' },
+  ANNOUNCEMENT: { color: 'blue', label: '公告' },
+  MESSAGE: { color: 'cyan', label: '站内信' },
 };
 
 const NOTICE_LEVEL_META: Record<NoticeLevel, NoticeEnumMeta> = {
-  IMPORTANT: { color: 'warning', label: '重要' },
+  IMPORTANT: { color: 'orange', label: '重要' },
   NORMAL: { color: 'default', label: '普通' },
-  URGENT: { color: 'error', label: '紧急' },
+  URGENT: { color: 'red', label: '紧急' },
 };
 
 const NOTICE_STATUS_META: Record<NoticeStatus, NoticeEnumMeta> = {
@@ -69,9 +75,9 @@ const NOTICE_STATUS_META: Record<NoticeStatus, NoticeEnumMeta> = {
 };
 
 const NOTICE_TARGET_TYPE_META: Record<NoticeTargetType, NoticeEnumMeta> = {
-  ALL: { color: 'processing', label: '全员' },
-  DEPT: { color: 'default', label: '指定部门' },
-  ROLE: { color: 'default', label: '指定角色' },
+  ALL: { color: 'geekblue', label: '全员' },
+  DEPT: { color: 'cyan', label: '指定部门' },
+  ROLE: { color: 'purple', label: '指定角色' },
   USER: { color: 'default', label: '指定人员' },
 };
 

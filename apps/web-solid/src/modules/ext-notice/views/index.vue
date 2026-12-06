@@ -9,7 +9,7 @@ import { useAccess } from '@vben/access';
 import { Page, useVbenDrawer, useVbenModal } from '@vben/common-ui';
 import { IconifyIcon } from '@vben/icons';
 
-import { Button, message, Modal } from 'antdv-next';
+import { Button, message, Modal, Tag } from 'antdv-next';
 
 import {
   buildPageQuery,
@@ -43,6 +43,10 @@ import {
   formatNoticeReadSummary,
   MAX_BATCH_DELETE_COUNT,
   normalizeNoticeSearchQuery,
+  resolveNoticeLevelMeta,
+  resolveNoticeStatusMeta,
+  resolveNoticeTargetTypeMeta,
+  resolveNoticeTypeMeta,
 } from '../notice-helper';
 
 /**
@@ -319,6 +323,30 @@ async function handleMutated(): Promise<void> {
               {{ row.title }}
             </span>
           </Button>
+        </template>
+
+        <template #noticeType="{ row }">
+          <Tag :color="resolveNoticeTypeMeta(row.noticeType).color">
+            {{ resolveNoticeTypeMeta(row.noticeType).label }}
+          </Tag>
+        </template>
+
+        <template #level="{ row }">
+          <Tag :color="resolveNoticeLevelMeta(row.level).color">
+            {{ resolveNoticeLevelMeta(row.level).label }}
+          </Tag>
+        </template>
+
+        <template #status="{ row }">
+          <Tag :color="resolveNoticeStatusMeta(row.status).color">
+            {{ resolveNoticeStatusMeta(row.status).label }}
+          </Tag>
+        </template>
+
+        <template #targetType="{ row }">
+          <Tag :color="resolveNoticeTargetTypeMeta(row.targetType).color">
+            {{ resolveNoticeTargetTypeMeta(row.targetType).label }}
+          </Tag>
         </template>
 
         <template #readCount="{ row }">

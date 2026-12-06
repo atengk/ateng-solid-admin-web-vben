@@ -28,6 +28,13 @@ export default defineConfig(async (config) => {
   const proxyTarget = env.VITE_PROXY_TARGET || DEFAULT_PROXY_TARGET;
 
   const adminProxy = {
+    '/admin/ext/notice/stream': {
+      changeOrigin: shouldChangeProxyOrigin(proxyTarget),
+      proxyTimeout: 1_800_000,
+      target: proxyTarget,
+      timeout: 1_800_000,
+      ws: false,
+    },
     '/admin': {
       changeOrigin: shouldChangeProxyOrigin(proxyTarget),
       proxyTimeout: 120_000,

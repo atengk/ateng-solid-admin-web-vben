@@ -155,10 +155,12 @@ jobs:
           node-version: '22'
           cache: 'pnpm'
 
-      - name: 打包 apps/web-solid dist 并生成 SHA-256
+      - name: 同步版本号、打包 apps/web-solid dist 并生成 SHA-256
         run: |
           mkdir -p release-assets
           pnpm install --frozen-lockfile
+          npm version "${{ steps.meta.outputs.raw_version }}" --no-git-tag-version --allow-same-version
+          npm --prefix apps/web-solid version "${{ steps.meta.outputs.raw_version }}" --no-git-tag-version --allow-same-version
           pnpm run build
           if [ -d apps/web-solid/dist ]; then
             tar -czf "release-assets/ateng-solid-admin-web-vben-${{ steps.meta.outputs.tag_name }}.tar.gz" -C apps/web-solid/dist .

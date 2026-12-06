@@ -26,7 +26,12 @@ custom_bump_version() {
   # mvn versions:set -DnewVersion="$RAW_VERSION" -DgenerateBackupPoms=false
 
   # --- [选项 2] Node.js (npm / pnpm) ---
-  # npm version "$RAW_VERSION" --no-git-tag-version
+  npm version "$RAW_VERSION" --no-git-tag-version --allow-same-version
+  for app_pkg in apps/*/package.json; do
+    if [ -f "$app_pkg" ]; then
+      npm --prefix "$(dirname "$app_pkg")" version "$RAW_VERSION" --no-git-tag-version --allow-same-version
+    fi
+  done
 
   # --- [选项 3] Rust (Cargo) ---
   # cargo set-version "$RAW_VERSION"

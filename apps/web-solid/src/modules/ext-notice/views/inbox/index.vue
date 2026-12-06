@@ -25,7 +25,12 @@ import {
   createNoticeInboxColumns,
   createNoticeInboxSearchSchema,
 } from '../../ext-notice-config';
-import { normalizeInboxSearchQuery } from '../../notice-helper';
+import {
+  normalizeInboxSearchQuery,
+  resolveNoticeLevelMeta,
+  resolveNoticeTargetTypeMeta,
+  resolveNoticeTypeMeta,
+} from '../../notice-helper';
 
 /**
  * 终端用户个人收件箱 VBen 主视图（受保护静态路由 `/ext/notice/inbox`）：
@@ -190,6 +195,24 @@ function handleHideNotice(row: NoticeInboxVO): void {
               </span>
             </span>
           </Button>
+        </template>
+
+        <template #noticeType="{ row }">
+          <Tag :color="resolveNoticeTypeMeta(row.noticeType).color">
+            {{ resolveNoticeTypeMeta(row.noticeType).label }}
+          </Tag>
+        </template>
+
+        <template #level="{ row }">
+          <Tag :color="resolveNoticeLevelMeta(row.level).color">
+            {{ resolveNoticeLevelMeta(row.level).label }}
+          </Tag>
+        </template>
+
+        <template #targetType="{ row }">
+          <Tag :color="resolveNoticeTargetTypeMeta(row.targetType).color">
+            {{ resolveNoticeTargetTypeMeta(row.targetType).label }}
+          </Tag>
         </template>
 
         <template #isRead="{ row }">

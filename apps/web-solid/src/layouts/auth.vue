@@ -7,15 +7,21 @@ import { preferences } from '@vben/preferences';
 import { LoginSloganIllustration } from '#/components';
 import { $t } from '#/locales';
 
+import { version as packageVersion } from '../../package.json';
+
 const logo = computed(() => preferences.logo.source);
 const logoDark = computed(() => preferences.logo.sourceDark);
 const copyright = computed(() => preferences.copyright);
 
 const rawEnvVersion: unknown = import.meta.env.VITE_APP_VERSION;
+const fallbackVersion =
+  typeof packageVersion === 'string' && packageVersion.trim()
+    ? packageVersion.trim()
+    : '1.1.0';
 const rawVersion =
   typeof rawEnvVersion === 'string' && rawEnvVersion.trim()
     ? rawEnvVersion.trim()
-    : '0.1.0';
+    : fallbackVersion;
 const appVersion = rawVersion.startsWith('v') ? rawVersion : `v${rawVersion}`;
 </script>
 
