@@ -1,0 +1,17 @@
+{
+  "page": {
+    "title": "API 文档",
+    "followSession": "跟随当前登录态",
+    "followSessionOn": "开启后自动注入当前 Bearer 令牌与激活租户",
+    "followSessionOff": "已关闭自动注入，请使用下方 Swagger UI 原生 Authorize 手动配置凭据",
+    "tenantLabel": "当前工作租户",
+    "tokenReady": "令牌已就绪",
+    "tokenMissing": "未检测到令牌",
+    "refresh": "刷新文档",
+    "openNewTab": "新窗口打开",
+    "iframeUnavailable": "无法访问内嵌 Swagger UI 窗口（可能与代理或跨域策略有关），可尝试点击右侧“新窗口打开”直接查看。"
+  },
+  "slot": {
+    "tooltip": "API 文档 (Swagger UI)"
+  }
+}

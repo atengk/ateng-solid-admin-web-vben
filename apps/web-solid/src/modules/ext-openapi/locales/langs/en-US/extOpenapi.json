@@ -1,0 +1,17 @@
+{
+  "page": {
+    "title": "API Docs",
+    "followSession": "Follow Session",
+    "followSessionOn": "Auto-inject current Bearer token and active tenant for /admin requests",
+    "followSessionOff": "Auto-injection disabled; configure credentials via Swagger UI Authorize",
+    "tenantLabel": "Active Tenant",
+    "tokenReady": "Token Ready",
+    "tokenMissing": "Token Missing",
+    "refresh": "Refresh",
+    "openNewTab": "Open in New Tab",
+    "iframeUnavailable": "Unable to attach session bridge to Swagger UI iframe. Use Open in New Tab as fallback."
+  },
+  "slot": {
+    "tooltip": "API Docs (Swagger UI)"
+  }
+}

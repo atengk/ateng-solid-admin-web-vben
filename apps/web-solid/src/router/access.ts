@@ -518,6 +518,7 @@ const STATIC_SYNC_PATHS = new Set<string>([
 ]);
 
 function syncTabbarAfterAccessRefresh(routerInstance: Router): void {
+  const authStore = useAuthStore();
   const tabbarStore = useTabbarStore();
   const nextTabs = [];
   for (const tab of tabbarStore.tabs) {
@@ -526,7 +527,16 @@ function syncTabbarAfterAccessRefresh(routerInstance: Router): void {
       continue;
     }
     const fresh = routerInstance.resolve(tab.fullPath ?? tab.path);
-    if (fresh.name === 'FallbackNotFound' || fresh.name === 'Forbidden') {
+    const requiredRoles = fresh.meta?.roles;
+    const roleDenied =
+      Array.isArray(requiredRoles) &&
+      requiredRoles.length > 0 &&
+      !authStore.hasRole([...requiredRoles], 'any');
+    if (
+      fresh.name === 'FallbackNotFound' ||
+      fresh.name === 'Forbidden' ||
+      roleDenied
+    ) {
       continue;
     }
     nextTabs.push({
@@ -575,7 +585,16 @@ export async function refreshAccessAndRoutes(routerInstance: Router) {
 
   if (!STATIC_SYNC_PATHS.has(currentPath)) {
     const resolved = routerInstance.resolve(currentPath);
-    if (resolved.name === 'FallbackNotFound' || resolved.name === 'Forbidden') {
+    const requiredRoles = resolved.meta?.roles;
+    const roleDenied =
+      Array.isArray(requiredRoles) &&
+      requiredRoles.length > 0 &&
+      !authStore.hasRole([...requiredRoles], 'any');
+    if (
+      resolved.name === 'FallbackNotFound' ||
+      resolved.name === 'Forbidden' ||
+      roleDenied
+    ) {
       await routerInstance.replace(preferences.app.defaultHomePath);
     }
   }

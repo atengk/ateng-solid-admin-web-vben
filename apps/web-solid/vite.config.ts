@@ -49,6 +49,50 @@ export default defineConfig(async (config) => {
       timeout: 60_000,
       ws: false,
     },
+    // === EXT:OPENAPI_PROXY:START ===
+    '/swagger-ui': {
+      changeOrigin: shouldChangeProxyOrigin(proxyTarget),
+      proxyTimeout: 30_000,
+      target: proxyTarget,
+      timeout: 30_000,
+      ws: false,
+    },
+    '/v3/api-docs': {
+      changeOrigin: shouldChangeProxyOrigin(proxyTarget),
+      proxyTimeout: 30_000,
+      target: proxyTarget,
+      timeout: 30_000,
+      ws: false,
+    },
+    '/docs': {
+      changeOrigin: shouldChangeProxyOrigin(proxyTarget),
+      proxyTimeout: 30_000,
+      target: proxyTarget,
+      timeout: 30_000,
+      ws: false,
+    },
+    '/doc': {
+      changeOrigin: shouldChangeProxyOrigin(proxyTarget),
+      proxyTimeout: 30_000,
+      target: proxyTarget,
+      timeout: 30_000,
+      ws: false,
+    },
+    '/webjars': {
+      changeOrigin: shouldChangeProxyOrigin(proxyTarget),
+      proxyTimeout: 30_000,
+      target: proxyTarget,
+      timeout: 30_000,
+      ws: false,
+    },
+    '/swagger-resources': {
+      changeOrigin: shouldChangeProxyOrigin(proxyTarget),
+      proxyTimeout: 30_000,
+      target: proxyTarget,
+      timeout: 30_000,
+      ws: false,
+    },
+    // === EXT:OPENAPI_PROXY:END ===
   };
 
   return {

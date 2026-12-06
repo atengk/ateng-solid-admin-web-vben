@@ -141,14 +141,23 @@ export const useTenantStore = defineStore('solid-tenant', () => {
   }
 
   function pruneUnreachableTabs(router: Router): void {
+    const activeRoles = new Set(useUserStore().userRoles);
     tabbarStore.tabs = tabbarStore.tabs.filter((tab) => {
       if (STATIC_ACCESSIBLE_PATHS.has(tab.path)) {
         return true;
       }
       const resolved = router.resolve(tab.path);
-      return (
-        resolved.name !== 'FallbackNotFound' && resolved.name !== 'Forbidden'
-      );
+      if (
+        resolved.name === 'FallbackNotFound' ||
+        resolved.name === 'Forbidden'
+      ) {
+        return false;
+      }
+      const requiredRoles = resolved.meta?.roles;
+      if (Array.isArray(requiredRoles) && requiredRoles.length > 0) {
+        return requiredRoles.some((role) => activeRoles.has(role));
+      }
+      return true;
     });
   }
 
@@ -172,9 +181,10 @@ export const useTenantStore = defineStore('solid-tenant', () => {
     // 2. 清空全部动态字典与选项缓存
     clearDictCache();
 
-    // 3. 清理全部非 affixTab 页签与 KeepAlive 缓存页签
-    tabbarStore.tabs = tabbarStore.tabs.filter((tab) =>
-      Boolean(tab.meta?.affixTab),
+    // 3. 清理全部非 affixTab 页签与 KeepAlive 缓存页签（OpenAPI 文档页签跨租户切换保留，交由 pruneUnreachableTabs 校准）
+    tabbarStore.tabs = tabbarStore.tabs.filter(
+      (tab) =>
+        Boolean(tab.meta?.affixTab) || tab.meta?.extensionId === 'openapi',
     );
     tabbarStore.cachedRoutes.clear();
     await tabbarStore.updateCacheTabs();
@@ -229,9 +239,16 @@ export const useTenantStore = defineStore('solid-tenant', () => {
     }
     if (!STATIC_ACCESSIBLE_PATHS.has(currentPath)) {
       const resolved = router.resolve(currentPath);
+      const userRoles = useUserStore().userRoles;
+      const requiredRoles = resolved.meta?.roles;
+      const roleDenied =
+        Array.isArray(requiredRoles) &&
+        requiredRoles.length > 0 &&
+        !requiredRoles.some((role) => userRoles.includes(role));
       if (
         resolved.name === 'FallbackNotFound' ||
-        resolved.name === 'Forbidden'
+        resolved.name === 'Forbidden' ||
+        roleDenied
       ) {
         await router.replace(preferences.app.defaultHomePath);
         return;
@@ -242,7 +259,10 @@ export const useTenantStore = defineStore('solid-tenant', () => {
     const freshLocation = router.resolve(currentRoute.fullPath);
     tabbarStore.addTab(freshLocation as never);
     await tabbarStore.updateCacheTabs();
-    if (!STATIC_ACCESSIBLE_PATHS.has(currentPath)) {
+    if (
+      !STATIC_ACCESSIBLE_PATHS.has(currentPath) &&
+      freshLocation.meta?.extensionId !== 'openapi'
+    ) {
       await tabbarStore.refresh(router);
     }
   }

@@ -18,6 +18,29 @@ import { generateAccess } from './access';
 const FORBIDDEN_PATH = '/403';
 const LOGIN_ALIAS_PATH = '/login';
 
+function hasRouteRoleAccess(
+  meta:
+    | undefined
+    | { authority?: readonly string[]; roles?: readonly string[] },
+  authStore: ReturnType<typeof useAuthStore>,
+): boolean {
+  if (
+    Array.isArray(meta?.roles) &&
+    meta.roles.length > 0 &&
+    !authStore.hasRole([...meta.roles], 'any')
+  ) {
+    return false;
+  }
+  if (
+    Array.isArray(meta?.authority) &&
+    meta.authority.length > 0 &&
+    !authStore.hasRole([...meta.authority], 'any')
+  ) {
+    return false;
+  }
+  return true;
+}
+
 function resolvePostInitPath(options: {
   fromRedirectQuery: unknown;
   homePath?: string;
@@ -91,9 +114,12 @@ function setupAccessGuard(router: Router) {
       };
     }
 
-    // 3. 已完成初始化时，零菜单账号始终锁死在 /403（对 /403 本身直接放行杜绝死循环）
+    // 3. 已完成初始化时，零菜单账号始终锁死在 /403，受角色限制的扩展路由校验未放行同样跳转 /403（对 /403 本身直接放行杜绝死循环）
     if (accessStore.isAccessChecked) {
-      if (!authStore.hasAccessibleMenus) {
+      if (
+        !authStore.hasAccessibleMenus ||
+        (to.path !== FORBIDDEN_PATH && !hasRouteRoleAccess(to.meta, authStore))
+      ) {
         return to.path === FORBIDDEN_PATH
           ? true
           : { path: FORBIDDEN_PATH, replace: true };
@@ -151,8 +177,16 @@ function setupAccessGuard(router: Router) {
         toPath: to.path,
       });
 
+      const resolvedTarget = router.resolve(targetFullPath);
+      if (
+        resolvedTarget.path !== FORBIDDEN_PATH &&
+        !hasRouteRoleAccess(resolvedTarget.meta, authStore)
+      ) {
+        return { path: FORBIDDEN_PATH, replace: true };
+      }
+
       return {
-        ...router.resolve(targetFullPath),
+        ...resolvedTarget,
         replace: true,
       };
     } catch {

@@ -171,3 +171,10 @@ export interface ResolvedExtensionSlot {
    */
   isAvailable?: (context: SolidSlotContext) => boolean;
 }
+
+declare module 'vue-router' {
+  interface RouteMeta {
+    /** 允许访问该路由的角色编码列表（缺省不限制；命中任一即可放行） */
+    roles?: readonly string[];
+  }
+}
