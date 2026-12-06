@@ -14,6 +14,8 @@ export interface OpenApiIframeAuthContext {
 }
 
 export interface SameOriginFetchWindow {
+  Headers?: typeof Headers;
+  Request?: typeof Request;
   __solidOpenApiFetchWrapped?: boolean;
   fetch?: typeof fetch;
   location?: {
@@ -65,10 +67,34 @@ export function resolveSameOriginAdminUrl(
   return null;
 }
 
+function forwardAdminFetch(
+  rawFetch: typeof fetch,
+  targetWindow: SameOriginFetchWindow,
+  input: RequestInfo | URL,
+  init: RequestInit | undefined,
+  headers?: Headers,
+): Promise<Response> {
+  const isRequestObject =
+    typeof input === 'object' &&
+    input !== null &&
+    !(input instanceof URL) &&
+    'url' in input;
+  const nextInit: RequestInit = headers
+    ? { ...init, headers, credentials: 'omit' }
+    : { ...init, credentials: 'omit' };
+  const RequestCtor =
+    targetWindow.Request ||
+    (typeof Request === 'undefined' ? undefined : Request);
+  if (isRequestObject && RequestCtor) {
+    return rawFetch(new RequestCtor(input, nextInit));
+  }
+  return rawFetch(input, nextInit);
+}
+
 /**
  * 为同源内嵌 Swagger UI 的 `contentWindow.fetch` 安装请求头注入包装器。
- * - 开启"跟随当前登录态"且请求同源 `/admin/**` 时，动态注入最新 `Authorization: Bearer <token>` 与 `X-Tenant-Id`；
- * - 关闭开关时完全退避，由 Swagger UI 原生 `Authorize` 配置接管。
+ * - 开启"跟随当前登录态"且请求同源 `/admin/**` 时，动态注入最新裸 `satoken-admin` 与 `X-Tenant-Id`；
+ * - 关闭开关时彻底退避（剥离同源隐式 Cookie），由 Swagger UI 原生 `Authorize` 配置接管。
  *
  * @param targetWindow 同源 iframe 的 contentWindow
  * @param context 动态登录态与租户读取上下文
@@ -94,17 +120,27 @@ export function installSameOriginFetchInterceptor(
   const wrappedFetch: typeof fetch = async (input, init) => {
     const currentOrigin = targetWindow.location?.origin || baseOrigin;
     const adminUrl = resolveSameOriginAdminUrl(input, currentOrigin);
-    if (!adminUrl || !context.followCurrentSession()) {
+    if (!adminUrl) {
       return rawFetch(input, init);
     }
 
-    const headers = new Headers(
-      typeof Request !== 'undefined' && input instanceof Request
+    if (!context.followCurrentSession()) {
+      return forwardAdminFetch(rawFetch, targetWindow, input, init);
+    }
+
+    const isRequestObject =
+      typeof input === 'object' &&
+      input !== null &&
+      !(input instanceof URL) &&
+      'url' in input;
+    const HeadersCtor = targetWindow.Headers || Headers;
+    const headers = new HeadersCtor(
+      isRequestObject && 'headers' in input && input.headers
         ? input.headers
         : undefined,
     );
     if (init?.headers) {
-      const overrideHeaders = new Headers(init.headers);
+      const overrideHeaders = new HeadersCtor(init.headers);
       overrideHeaders.forEach((value, key) => {
         headers.set(key, value);
       });
@@ -112,20 +148,13 @@ export function installSameOriginFetchInterceptor(
 
     const token = context.getAccessToken()?.trim();
     if (token) {
-      headers.set('Authorization', `Bearer ${token}`);
+      headers.set('satoken-admin', token);
     }
 
     const tenantId = context.getActiveTenantId()?.trim() || DEFAULT_TENANT_ID;
     headers.set('X-Tenant-Id', tenantId);
 
-    if (typeof Request !== 'undefined' && input instanceof Request) {
-      return rawFetch(new Request(input, { ...init, headers }));
-    }
-
-    return rawFetch(input, {
-      ...init,
-      headers,
-    });
+    return forwardAdminFetch(rawFetch, targetWindow, input, init, headers);
   };
   targetWindow.fetch = wrappedFetch;
 

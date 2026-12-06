@@ -448,7 +448,7 @@ describe('ext-openapi module, super_admin guard, cross-tenant tab retention & pr
     cleanup();
   });
 
-  it('dynamically injects Bearer & X-Tenant-Id for same-origin /admin/** requests and backs off when disabled', async () => {
+  it('dynamically injects satoken-admin & X-Tenant-Id for same-origin /admin/** requests and backs off when disabled', async () => {
     expect(
       resolveSameOriginAdminUrl(
         '/admin/system/user/page',
@@ -468,7 +468,11 @@ describe('ext-openapi module, super_admin guard, cross-tenant tab retention & pr
     let follow = true;
     let currentToken = 'token-v1';
     let currentTenant = '0';
-    const capturedCalls: Array<{ headers: Headers; url: string }> = [];
+    const capturedCalls: Array<{
+      credentials?: RequestCredentials;
+      headers: Headers;
+      url: string;
+    }> = [];
 
     const fakeWindow = {
       fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -480,6 +484,8 @@ describe('ext-openapi module, super_admin guard, cross-tenant tab retention & pr
             headers.set(key, val),
           );
         }
+        const credentials =
+          input instanceof Request ? input.credentials : init?.credentials;
         let url: string;
         if (typeof input === 'string') {
           url = input;
@@ -488,7 +494,7 @@ describe('ext-openapi module, super_admin guard, cross-tenant tab retention & pr
         } else {
           url = input.url;
         }
-        capturedCalls.push({ headers, url });
+        capturedCalls.push({ credentials, headers, url });
         return new Response('ok', { status: 200 });
       }) as typeof fetch,
       location: { origin: 'https://admin.local' },
@@ -510,12 +516,12 @@ describe('ext-openapi module, super_admin guard, cross-tenant tab retention & pr
       }),
     ).toBe(true);
 
-    // 1. 跟随当前登录态命中 /admin/**：注入 Bearer + X-Tenant-Id
+    // 1. 跟随当前登录态命中 /admin/**：注入裸 satoken-admin + X-Tenant-Id 并剥离隐式 Cookie
     await fakeWindow.fetch('/admin/system/user/page');
-    expect(capturedCalls[0]?.headers.get('Authorization')).toBe(
-      'Bearer token-v1',
-    );
+    expect(capturedCalls[0]?.headers.get('satoken-admin')).toBe('token-v1');
+    expect(capturedCalls[0]?.headers.get('Authorization')).toBeNull();
     expect(capturedCalls[0]?.headers.get('X-Tenant-Id')).toBe('0');
+    expect(capturedCalls[0]?.credentials).toBe('omit');
 
     // 2. 切租户或轮换令牌后无需重刷 iframe，再次调试自动携带最新值
     currentToken = 'token-v2';
@@ -523,26 +529,26 @@ describe('ext-openapi module, super_admin guard, cross-tenant tab retention & pr
     await fakeWindow.fetch(
       new URL('https://admin.local/admin/system/role/list'),
     );
-    expect(capturedCalls[1]?.headers.get('Authorization')).toBe(
-      'Bearer token-v2',
-    );
+    expect(capturedCalls[1]?.headers.get('satoken-admin')).toBe('token-v2');
     expect(capturedCalls[1]?.headers.get('X-Tenant-Id')).toBe('1008');
+    expect(capturedCalls[1]?.credentials).toBe('omit');
 
     // 3. 外链与 /v3/api-docs 绝不注入凭据
     await fakeWindow.fetch('https://external.example.com/admin/hack');
-    expect(capturedCalls[2]?.headers.get('Authorization')).toBeNull();
+    expect(capturedCalls[2]?.headers.get('satoken-admin')).toBeNull();
     await fakeWindow.fetch('/v3/api-docs');
-    expect(capturedCalls[3]?.headers.get('Authorization')).toBeNull();
+    expect(capturedCalls[3]?.headers.get('satoken-admin')).toBeNull();
 
-    // 4. 关闭"跟随当前登录态"开关后，完整退避到 Swagger UI 原生 Authorize
+    // 4. 关闭"跟随当前登录态"开关后，完整退避到 Swagger UI 原生 Authorize（且禁止偷带 Cookie）
     follow = false;
     await fakeWindow.fetch('/admin/system/menu/list', {
-      headers: { Authorization: 'Bearer manual-authorize-token' },
+      headers: { 'satoken-admin': 'manual-authorize-token' },
     });
-    expect(capturedCalls[4]?.headers.get('Authorization')).toBe(
-      'Bearer manual-authorize-token',
+    expect(capturedCalls[4]?.headers.get('satoken-admin')).toBe(
+      'manual-authorize-token',
     );
     expect(capturedCalls[4]?.headers.get('X-Tenant-Id')).toBeNull();
+    expect(capturedCalls[4]?.credentials).toBe('omit');
   });
 
   it('renders same-origin Swagger UI iframe toolbar with follow-session switch enabled by default', async () => {
