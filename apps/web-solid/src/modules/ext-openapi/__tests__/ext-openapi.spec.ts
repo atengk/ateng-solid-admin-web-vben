@@ -28,6 +28,7 @@ import {
   ACTIVE_TENANT_STORAGE_KEY,
   registerAuthNavigation,
   registerTenantRouteController,
+  useAuthSessionStore,
   useAuthStore,
   useTenantStore,
 } from '#/store';
@@ -195,6 +196,7 @@ async function setupHarness(namespace: string) {
   const container = document.createElement('div');
   document.body.append(container);
   app.mount(container);
+  await router.isReady();
 
   return {
     cleanup: () => {
@@ -264,6 +266,7 @@ describe('ext-openapi module, super_admin guard, cross-tenant tab retention & pr
     const tenantStore = useTenantStore();
     accessStore.setAccessToken('tok-slot-test');
     await authStore.fetchUserInfo();
+    accessStore.setIsAccessChecked(true);
     tenantStore.initForUser(
       createProfile({ tenantId: '1001', tenantName: '观察租户' }),
     );
@@ -550,8 +553,10 @@ describe('ext-openapi module, super_admin guard, cross-tenant tab retention & pr
     await setupI18n(app);
 
     const accessStore = useAccessStore();
+    const authSessionStore = useAuthSessionStore();
     const tenantStore = useTenantStore();
     accessStore.setAccessToken('tok-ui-test');
+    authSessionStore.setTenantEnabled(true);
     tenantStore.initForUser(
       createProfile({ tenantId: '1002', tenantName: '观察租户' }),
     );
@@ -587,7 +592,7 @@ describe('ext-openapi module, super_admin guard, cross-tenant tab retention & pr
   it('isolates OpenAPI proxy rules inside EXT:OPENAPI_PROXY fence in vite.config.ts and keeps Nginx prod template free of doc proxies', () => {
     const appRoot = resolve(
       dirname(fileURLToPath(import.meta.url)),
-      '../../../../..',
+      '../../../../../..',
     );
     const viteConfigText = readFileSync(
       resolve(appRoot, 'apps/web-solid/vite.config.ts'),
