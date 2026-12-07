@@ -400,11 +400,16 @@ describe('vben login-tab slot & ext-auth-otp module (#172)', () => {
       await setInputValue(ctx.container, 'login-tenant-input', '10008');
       await clickTestId(ctx.container, 'login-tab-sms');
 
-      await vi.waitFor(() => {
-        expect(
-          ctx.container.querySelector('[data-testid="login-otp-target-input"]'),
-        ).not.toBeNull();
-      });
+      await vi.waitFor(
+        () => {
+          expect(
+            ctx.container.querySelector(
+              '[data-testid="login-otp-target-input"]',
+            ),
+          ).not.toBeNull();
+        },
+        { timeout: 5000 },
+      );
       vi.useFakeTimers();
       await flushUi();
       expect(
@@ -426,7 +431,7 @@ describe('vben login-tab slot & ext-auth-otp module (#172)', () => {
       await clickTestId(ctx.container, 'login-otp-send-btn');
       expect(apiMocks.sendOtpCodeApi).not.toHaveBeenCalled();
 
-      // 发码成功：开启 60s 倒计时并刷新图形验证码
+      // 发码成功：冷却期间保留图形码输入与已验证禁用态不立即刷新，倒计时归零后自动清空刷新
       apiMocks.sendOtpCodeApi.mockResolvedValueOnce({
         expireSeconds: 300,
         maskedTarget: '138****8000',
@@ -444,24 +449,49 @@ describe('vben login-tab slot & ext-auth-otp module (#172)', () => {
         target: '13800138000',
         tenantCode: '10008',
       });
-      expect(apiMocks.getCaptcha).toHaveBeenCalledTimes(2);
+      expect(apiMocks.getCaptcha).toHaveBeenCalledTimes(1);
+      const otpCaptchaEl = findInputElement(
+        ctx.container,
+        'login-otp-captcha-input',
+      );
+      expect(otpCaptchaEl.value).toBe('wxyz');
+      expect(otpCaptchaEl.disabled).toBe(true);
+      expect(
+        ctx.container.querySelector(
+          '[data-testid="login-otp-captcha-verified-hint"]',
+        ),
+      ).not.toBeNull();
       expect(
         ctx.container.querySelector('[data-testid="login-otp-sent-notice"]')
           ?.textContent,
-      ).toContain('138****8000');
+      ).toContain(
+        '若该手机号已绑定可用账号，验证码已发送至 138****8000，请注意查收',
+      );
       const sendBtn = ctx.container.querySelector(
         '[data-testid="login-otp-send-btn"]',
       ) as HTMLButtonElement;
       expect(sendBtn.textContent?.trim()).toBe('60s 后重发');
       expect(sendBtn.disabled).toBe(true);
 
-      // 推进 60 秒后恢复可用
+      // 推进 60 秒后恢复可用并自动清空且刷新图形验证码
       await vi.advanceTimersByTimeAsync(60_000);
       await flushUi();
+      expect(apiMocks.getCaptcha).toHaveBeenCalledTimes(2);
+      const refreshedCaptchaEl = findInputElement(
+        ctx.container,
+        'login-otp-captcha-input',
+      );
+      expect(refreshedCaptchaEl.value).toBe('');
+      expect(refreshedCaptchaEl.disabled).toBe(false);
+      expect(
+        ctx.container.querySelector(
+          '[data-testid="login-otp-captcha-verified-hint"]',
+        ),
+      ).toBeNull();
       expect(sendBtn.textContent?.trim()).toBe('获取验证码');
       expect(sendBtn.disabled).toBe(false);
 
-      // 遇 112005 同步续接服务端冷却秒数并刷新图形码
+      // 遇 112005 同步续接服务端冷却秒数并立即清空刷新图形码
       apiMocks.sendOtpCodeApi.mockRejectedValueOnce(
         new AdminApiError({
           code: 112_005,
@@ -480,6 +510,12 @@ describe('vben login-tab slot & ext-auth-otp module (#172)', () => {
           ?.textContent,
       ).toContain('37 秒后重试');
       expect(apiMocks.getCaptcha).toHaveBeenCalledTimes(3);
+      const afterErrorCaptchaEl = findInputElement(
+        ctx.container,
+        'login-otp-captcha-input',
+      );
+      expect(afterErrorCaptchaEl.value).toBe('');
+      expect(afterErrorCaptchaEl.disabled).toBe(false);
     } finally {
       ctx.cleanup();
     }
@@ -525,11 +561,16 @@ describe('vben login-tab slot & ext-auth-otp module (#172)', () => {
       });
 
       await clickTestId(ctx.container, 'login-tab-sms');
-      await vi.waitFor(() => {
-        expect(
-          ctx.container.querySelector('[data-testid="login-otp-target-input"]'),
-        ).not.toBeNull();
-      });
+      await vi.waitFor(
+        () => {
+          expect(
+            ctx.container.querySelector(
+              '[data-testid="login-otp-target-input"]',
+            ),
+          ).not.toBeNull();
+        },
+        { timeout: 5000 },
+      );
       vi.useFakeTimers();
       await flushUi();
       expect(
@@ -658,5 +699,125 @@ describe('vben login-tab slot & ext-auth-otp module (#172)', () => {
     }
 
     expect(violations).toEqual([]);
+  });
+
+  it('refreshes consumed captcha when switching back to password tab during cooldown and skips extra captcha on OTP login', async () => {
+    let capSeq = 0;
+    apiMocks.getLoginConfigApi.mockResolvedValue({
+      captchaEnabled: true,
+      enabledGrantTypes: ['password', 'email'],
+      loginExtensions: [
+        {
+          id: 'auth-otp',
+          metadata: {
+            codeLength: 6,
+            emailEnabled: true,
+            resendCooldownSeconds: 60,
+            smsEnabled: false,
+          },
+        },
+      ],
+      tenantEnabled: false,
+    });
+    apiMocks.getCaptcha.mockImplementation(async () => {
+      capSeq += 1;
+      return {
+        captchaKey: `vben-switch-cap-${capSeq}`,
+        enabled: true,
+        expireSeconds: 120,
+        imageBase64: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=',
+        tenantEnabled: false,
+      };
+    });
+    apiMocks.sendOtpCodeApi.mockResolvedValue({
+      expireSeconds: 300,
+      maskedTarget: 'o***@example.com',
+      resendCooldownSeconds: 60,
+    });
+    apiMocks.loginApi.mockResolvedValue({
+      expireIn: 7200,
+      tenantId: '0',
+      tenantName: '平台默认租户',
+      tokenName: 'satoken-admin',
+      tokenValue: 'tok-vben-cooldown',
+    });
+    apiMocks.getAuthInfoApi.mockResolvedValue(createSampleProfile());
+
+    const ctx = await mountVbenLoginView();
+    try {
+      await vi.waitFor(() => {
+        expect(
+          ctx.container.querySelector('[data-testid="login-tab-email"]'),
+        ).not.toBeNull();
+      });
+
+      // 1. 邮箱页签发码成功进入冷却期，然后切回密码登录页签：宿主补刷新一次图形验证码
+      await clickTestId(ctx.container, 'login-tab-email');
+      await vi.waitFor(
+        () => {
+          expect(
+            ctx.container.querySelector(
+              '[data-testid="login-otp-captcha-input"]',
+            ),
+          ).not.toBeNull();
+        },
+        { timeout: 5000 },
+      );
+      await setInputValue(
+        ctx.container,
+        'login-otp-target-input',
+        'ops@example.com',
+      );
+      await setInputValue(ctx.container, 'login-otp-captcha-input', 'abcd');
+      await clickTestId(ctx.container, 'login-otp-send-btn');
+      await vi.waitFor(() => {
+        expect(apiMocks.sendOtpCodeApi).toHaveBeenCalledTimes(1);
+      });
+      await flushUi();
+      expect(apiMocks.getCaptcha).toHaveBeenCalledTimes(1);
+
+      await clickTestId(ctx.container, 'login-tab-password');
+      await vi.waitFor(() => {
+        expect(apiMocks.getCaptcha).toHaveBeenCalledTimes(2);
+      });
+      await flushUi();
+
+      // 2. 再次切回邮箱页签发码并直接在冷却期内登录成功，不触发多余 getCaptcha
+      await clickTestId(ctx.container, 'login-tab-email');
+      await vi.waitFor(
+        () => {
+          expect(
+            ctx.container.querySelector(
+              '[data-testid="login-otp-captcha-input"]',
+            ),
+          ).not.toBeNull();
+        },
+        { timeout: 5000 },
+      );
+      await setInputValue(
+        ctx.container,
+        'login-otp-target-input',
+        'ops@example.com',
+      );
+      await setInputValue(ctx.container, 'login-otp-captcha-input', 'efgh');
+      await clickTestId(ctx.container, 'login-otp-send-btn');
+      await vi.waitFor(() => {
+        expect(apiMocks.sendOtpCodeApi).toHaveBeenCalledTimes(2);
+      });
+      await flushUi();
+      expect(apiMocks.getCaptcha).toHaveBeenCalledTimes(2);
+
+      await setInputValue(ctx.container, 'login-otp-code-input', '123456');
+      await clickTestId(ctx.container, 'login-otp-submit-btn');
+      await vi.waitFor(() => {
+        expect(apiMocks.loginApi).toHaveBeenCalledTimes(1);
+        expect(ctx.router.currentRoute.value.path).toBe('/dashboard');
+      });
+      await flushUi();
+
+      expect(apiMocks.getCaptcha).toHaveBeenCalledTimes(2);
+    } finally {
+      ctx.cleanup();
+    }
   });
 });

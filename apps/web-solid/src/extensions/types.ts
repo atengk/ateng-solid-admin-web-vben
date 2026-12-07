@@ -224,6 +224,10 @@ export interface SolidLoginTabSlotProps {
    */
   isLocked: boolean;
   /**
+   * 标记当前共享图形验证码已被扩展前置流程消费，切离页签时由宿主补刷新
+   */
+  markCaptchaConsumed?: () => void;
+  /**
    * 触发宿主租户输入框聚焦反馈
    */
   onTenantUnavailable: () => void;

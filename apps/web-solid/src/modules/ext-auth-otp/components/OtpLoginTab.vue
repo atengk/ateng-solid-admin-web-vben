@@ -40,6 +40,8 @@ const props = defineProps<{
   isIpLocked?: boolean;
   /** 宿主是否处于锁定倒计时状态 */
   isLocked?: boolean;
+  /** 标记当前共享图形验证码已被消费，切换页签时由宿主补刷新 */
+  markCaptchaConsumed?: () => void;
   /** 租户不可用或未就绪时触发宿主聚焦租户框 */
   onTenantUnavailable?: () => void;
   /** 刷新宿主图形验证码 */
@@ -71,6 +73,7 @@ const formRef = ref<FormInstance>();
 const sending = ref<boolean>(false);
 const cooldownSeconds = ref<number>(0);
 const sentNotice = ref<string>('');
+const captchaVerified = ref<boolean>(false);
 let cooldownTimer: ReturnType<typeof setInterval> | undefined;
 
 const form = reactive({
@@ -149,9 +152,11 @@ const formRules = computed<Record<string, Rule[]>>(() => ({
   captchaCode: props.captchaEnabled
     ? [
         {
-          required: true,
           trigger: 'blur',
           validator: async (_rule, value: string) => {
+            if (captchaVerified.value) {
+              return;
+            }
             if (!(value ?? '').trim()) {
               throw new Error('请输入图形验证码');
             }
@@ -215,6 +220,9 @@ function startCooldown(seconds: number): void {
     if (cooldownSeconds.value <= 1) {
       clearCooldownTimer();
       cooldownSeconds.value = 0;
+      if (captchaVerified.value) {
+        void refreshCaptchaAfterSendAttempt().catch(() => {});
+      }
       return;
     }
     cooldownSeconds.value -= 1;
@@ -224,6 +232,7 @@ function startCooldown(seconds: number): void {
 watch(
   () => props.captchaKey,
   () => {
+    captchaVerified.value = false;
     form.captchaCode = '';
   },
 );
@@ -259,6 +268,7 @@ async function refreshCaptchaAfterSendAttempt(): Promise<void> {
   if (!props.captchaEnabled) {
     return;
   }
+  captchaVerified.value = false;
   form.captchaCode = '';
   await props.refreshCaptcha?.();
 }
@@ -307,12 +317,17 @@ async function handleSendCode(): Promise<void> {
         ? (props.tenantCode ?? '').trim()
         : undefined,
     });
+    if (props.captchaEnabled) {
+      captchaVerified.value = true;
+      props.markCaptchaConsumed?.();
+      formRef.value?.clearValidate(['captchaCode']);
+    }
     startCooldown(res.resendCooldownSeconds ?? defaultCooldownSeconds.value);
     const masked = res.maskedTarget?.trim();
+    const channelLabel = isSmsChannel.value ? '手机号' : '邮箱';
     sentNotice.value = masked
-      ? `验证码已发送至 ${masked}，请注意查收`
-      : '验证码已发送，请注意查收';
-    await refreshCaptchaAfterSendAttempt();
+      ? `若该${channelLabel}已绑定可用账号，验证码已发送至 ${masked}，请注意查收`
+      : `若该${channelLabel}已绑定可用账号，验证码已发送，请注意查收`;
   } catch (error) {
     const retryAfter = extractRetryAfterSeconds(error);
     if (retryAfter === undefined) {
@@ -347,6 +362,9 @@ async function handleSubmit(): Promise<void> {
 }
 
 function handleManualCaptchaRefresh(): void {
+  if (captchaVerified.value) {
+    return;
+  }
   void props.refreshCaptcha?.();
 }
 
@@ -390,7 +408,12 @@ onBeforeUnmount(() => {
       />
     </FormItem>
 
-    <FormItem v-if="captchaEnabled" label="图形验证码" name="captchaCode">
+    <FormItem
+      v-if="captchaEnabled"
+      :required="false"
+      label="图形验证码"
+      name="captchaCode"
+    >
       <div class="flex items-stretch gap-2.5">
         <Input
           v-model:value="form.captchaCode"
@@ -398,15 +421,21 @@ onBeforeUnmount(() => {
           autocomplete="off"
           class="min-w-0 flex-1"
           data-testid="login-otp-captcha-input"
+          :disabled="captchaVerified"
           :maxlength="8"
-          placeholder="请输入验证码"
+          placeholder="请输入图形验证码"
           size="large"
           @keydown.enter="handleCaptchaEnter"
         />
         <button
-          class="flex h-10 w-30 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-md border border-border bg-muted/40 transition hover:border-primary"
+          :disabled="captchaVerified"
+          :title="
+            captchaVerified
+              ? '图形验证码已验证，倒计时结束后自动刷新'
+              : '点击刷新验证码'
+          "
+          class="flex h-10 w-30 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-md border border-border bg-muted/40 transition hover:border-primary disabled:cursor-not-allowed disabled:opacity-65"
           data-testid="login-otp-captcha-refresh-btn"
-          title="点击刷新验证码"
           type="button"
           @click="handleManualCaptchaRefresh"
         >
@@ -419,6 +448,13 @@ onBeforeUnmount(() => {
           <span v-else class="text-xs text-muted-foreground">点击刷新</span>
         </button>
       </div>
+      <p
+        v-if="captchaVerified"
+        class="mb-0 mt-1 text-xs leading-snug text-green-600 dark:text-green-400"
+        data-testid="login-otp-captcha-verified-hint"
+      >
+        已验证，登录无需重填；倒计时结束后自动刷新
+      </p>
     </FormItem>
 
     <FormItem label="动态验证码" name="code">
@@ -431,7 +467,7 @@ onBeforeUnmount(() => {
           data-testid="login-otp-code-input"
           inputmode="numeric"
           :maxlength="codeMaxLength"
-          placeholder="请输入验证码"
+          placeholder="请输入动态验证码"
           size="large"
           @keydown.enter="handleEnterSubmit"
         />
