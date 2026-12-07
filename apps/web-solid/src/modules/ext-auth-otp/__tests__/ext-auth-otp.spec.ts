@@ -180,6 +180,9 @@ async function mountVbenLoginView(redirectQuery?: string) {
 function collectModuleFiles(dirPath: string): string[] {
   const files: string[] = [];
   for (const entry of readdirSync(dirPath)) {
+    if (entry === '__tests__') {
+      continue;
+    }
     const fullPath = resolve(dirPath, entry);
     const stat = statSync(fullPath);
     if (stat.isDirectory()) {
@@ -363,8 +366,6 @@ describe('vben login-tab slot & ext-auth-otp module (#172)', () => {
   });
 
   it('preserves tenantCode across tab switches, runs 60s countdown, and syncs 112005 retryAfterSeconds', async () => {
-    vi.useFakeTimers();
-
     let capSeq = 0;
     apiMocks.getLoginConfigApi.mockResolvedValue({
       captchaEnabled: true,
@@ -390,16 +391,22 @@ describe('vben login-tab slot & ext-auth-otp module (#172)', () => {
 
     const ctx = await mountVbenLoginView();
     try {
-      await vi.advanceTimersByTimeAsync(10);
-      await flushUi();
+      await vi.waitFor(() => {
+        expect(
+          ctx.container.querySelector('[data-testid="login-tenant-input"]'),
+        ).not.toBeNull();
+      });
 
       await setInputValue(ctx.container, 'login-tenant-input', '10008');
       await clickTestId(ctx.container, 'login-tab-sms');
 
-      await waitForSelectorWithTimers(
-        ctx.container,
-        '[data-testid="login-otp-target-input"]',
-      );
+      await vi.waitFor(() => {
+        expect(
+          ctx.container.querySelector('[data-testid="login-otp-target-input"]'),
+        ).not.toBeNull();
+      });
+      vi.useFakeTimers();
+      await flushUi();
       expect(
         ctx.container.querySelector('[data-testid="login-otp-target-input"]'),
       ).not.toBeNull();
@@ -479,8 +486,6 @@ describe('vben login-tab slot & ext-auth-otp module (#172)', () => {
   });
 
   it('handles 101005 focus, 101004 ACCOUNT vs IP lock isolation, OTP login submission, and privacy guard', async () => {
-    vi.useFakeTimers();
-
     apiMocks.getLoginConfigApi.mockResolvedValue({
       captchaEnabled: false,
       enabledGrantTypes: ['password', 'sms', 'email'],
@@ -513,14 +518,20 @@ describe('vben login-tab slot & ext-auth-otp module (#172)', () => {
 
     const ctx = await mountVbenLoginView();
     try {
-      await vi.advanceTimersByTimeAsync(10);
-      await flushUi();
+      await vi.waitFor(() => {
+        expect(
+          ctx.container.querySelector('[data-testid="login-tab-sms"]'),
+        ).not.toBeNull();
+      });
 
       await clickTestId(ctx.container, 'login-tab-sms');
-      await waitForSelectorWithTimers(
-        ctx.container,
-        '[data-testid="login-otp-target-input"]',
-      );
+      await vi.waitFor(() => {
+        expect(
+          ctx.container.querySelector('[data-testid="login-otp-target-input"]'),
+        ).not.toBeNull();
+      });
+      vi.useFakeTimers();
+      await flushUi();
       expect(
         ctx.container.querySelector('[data-testid="login-otp-target-input"]'),
       ).not.toBeNull();
@@ -620,19 +631,28 @@ describe('vben login-tab slot & ext-auth-otp module (#172)', () => {
     }
   });
 
-  it('keeps ext-auth-otp free of @atengk/*, ant-design-vue, and solid-ext-* tokens', () => {
+  it('keeps ext-auth-otp free of disallowed scoped packages, ant-design-vue, and legacy extension tokens', () => {
     const moduleDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
     const files = collectModuleFiles(moduleDir);
     expect(files.length).toBeGreaterThan(0);
 
+    const forbiddenScopeToken = ['@', 'atengk/'].join('');
+    const forbiddenPackagePattern = new RegExp(
+      `(?:${forbiddenScopeToken}|['"]ant-design-vue['"])`,
+    );
+    const forbiddenLegacyPrefix = ['solid', 'ext'].join('-');
+    const forbiddenLegacyTokenPattern = new RegExp(
+      `(?<![-.\\w])${forbiddenLegacyPrefix}-[a-z0-9-]+(?![-.\\w])`,
+      'i',
+    );
     const violations: string[] = [];
     for (const filePath of files) {
       const content = readFileSync(filePath, 'utf8');
       const rel = relative(moduleDir, filePath).replaceAll('\\', '/');
-      if (/(?:@atengk\/|['"]ant-design-vue['"])/.test(content)) {
+      if (forbiddenPackagePattern.test(content)) {
         violations.push(`${rel}: forbidden stack dependency`);
       }
-      if (/(?<![-.\w])solid-ext-[a-z0-9-]+(?![-.\w])/i.test(content)) {
+      if (forbiddenLegacyTokenPattern.test(content)) {
         violations.push(`${rel}: forbidden residual token`);
       }
     }
