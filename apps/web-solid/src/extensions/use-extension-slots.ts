@@ -111,9 +111,12 @@ export function useExtensionSlotContext(
 export function useResolvedExtensionSlots(
   target: MaybeRefOrGetter<SolidSlotTarget>,
 ) {
-  const slotContext = useExtensionSlotContext(() =>
-    toValue(target) === 'login-extra' ? 'login' : 'authenticated',
-  );
+  const slotContext = useExtensionSlotContext(() => {
+    const resolvedTarget = toValue(target);
+    return resolvedTarget === 'login-tab' || resolvedTarget === 'login-extra'
+      ? 'login'
+      : 'authenticated';
+  });
 
   const resolvedSlots = computed<ResolvedExtensionSlot[]>(() =>
     solidSlotRegistry.resolveSlots(toValue(target), slotContext.value),

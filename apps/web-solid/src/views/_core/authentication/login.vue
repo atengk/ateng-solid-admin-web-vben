@@ -1,7 +1,9 @@
 <script lang="ts" setup>
 import type { FormInstance, InputRef } from 'antdv-next';
 
-import { computed, nextTick, ref } from 'vue';
+import type { ResolvedExtensionSlot } from '#/extensions';
+
+import { computed, nextTick, ref, watch } from 'vue';
 
 import {
   Alert,
@@ -13,44 +15,57 @@ import {
   InputPassword,
 } from 'antdv-next';
 
-import { SolidSlotOutlet } from '#/extensions';
+import { SolidSlotOutlet, useResolvedExtensionSlots } from '#/extensions';
 
 import { useLoginAuth } from './use-login-auth';
 
 /**
  * 管理端登录表单视图：
- * 对接 `/admin/auth/login-config`、条件 `/admin/auth/captcha` 多租户开关、图形验证码、记住账号、登录扩展插槽与 `101004` 防爆破锁定倒计时。
+ * 对接 `/admin/auth/login-config`、条件 `/admin/auth/captcha` 多租户开关、图形验证码、
+ * 记住账号、`login-tab` 平级页签扩展宿主、`login-extra` 插槽与 `101004` 防爆破锁定倒计时。
  *
  * @author Ateng
  * @since 2026-11-29
  */
 defineOptions({ name: 'Login' });
 
+const MAX_EXTENSION_LOGIN_TABS = 2;
+
 const formRef = ref<FormInstance>();
+const tenantFormRef = ref<FormInstance>();
 const tenantInputRef = ref<InputRef>();
+
+function onTenantUnavailable(): void {
+  void nextTick(() => {
+    tenantInputRef.value?.focus();
+  });
+}
 
 const {
   activeErrorText,
   captcha,
   captchaConfigError,
   captchaLoading,
+  captchaReady,
+  clearError,
   form,
   formRules,
   handleSubmit,
+  isIpLocked,
   isLocked,
   loadCaptcha,
   rememberAccount,
+  reportError,
   submitButtonText,
   submitDisabled,
+  submitGrantLogin,
   submitting,
   tenantCodeTouched,
+  tenantFormRules,
   tenantModeResolved,
+  validateTenantCode,
 } = useLoginAuth({
-  onTenantUnavailable: () => {
-    void nextTick(() => {
-      tenantInputRef.value?.focus();
-    });
-  },
+  onTenantUnavailable,
   validateForm: async () => {
     if (!formRef.value) {
       return true;
@@ -58,11 +73,54 @@ const {
     await formRef.value.validate();
     return true;
   },
+  validateTenantForm: async () => {
+    if (!tenantFormRef.value) {
+      return true;
+    }
+    await tenantFormRef.value.validate();
+    return true;
+  },
 });
+
+const {
+  getSlotComponent: getLoginTabSlotComponent,
+  resolvedSlots: rawLoginTabSlots,
+  slotContext: loginTabContext,
+} = useResolvedExtensionSlots('login-tab');
+
+const loginTabSlots = computed<ResolvedExtensionSlot[]>(() =>
+  rawLoginTabSlots.value
+    .filter((slot) => slot.key !== 'password')
+    .slice(0, MAX_EXTENSION_LOGIN_TABS),
+);
+
+const activeTabKey = ref<string>('password');
+
+const activeExtensionTab = computed<ResolvedExtensionSlot | undefined>(() =>
+  loginTabSlots.value.find((slot) => slot.key === activeTabKey.value),
+);
+
+watch(
+  () => loginTabSlots.value.map((slot) => slot.key).join('|'),
+  () => {
+    if (activeTabKey.value !== 'password' && !activeExtensionTab.value) {
+      activeTabKey.value = 'password';
+      clearError();
+    }
+  },
+);
 
 const isMultiTenantMode = computed<boolean>(
   () => tenantModeResolved.value && captcha.tenantEnabled,
 );
+
+function selectLoginTab(nextKey: string): void {
+  if (activeTabKey.value === nextKey) {
+    return;
+  }
+  activeTabKey.value = nextKey;
+  clearError();
+}
 
 function handleTenantInput(): void {
   tenantCodeTouched.value = true;
@@ -104,25 +162,75 @@ function handleTenantInput(): void {
       class="mb-4"
     />
 
+    <div
+      v-if="loginTabSlots.length > 0"
+      aria-label="登录方式"
+      class="mb-5 flex items-center gap-1 rounded-md border border-border bg-muted p-1"
+      data-testid="login-tabs"
+      role="tablist"
+    >
+      <button
+        :aria-selected="activeTabKey === 'password'"
+        class="min-w-0 flex-1 cursor-pointer truncate rounded-sm border-none px-3 py-1.5 text-sm font-medium transition-colors"
+        :class="
+          activeTabKey === 'password'
+            ? 'bg-background text-foreground shadow-xs'
+            : 'bg-transparent text-muted-foreground hover:text-foreground'
+        "
+        data-testid="login-tab-password"
+        role="tab"
+        type="button"
+        @click="selectLoginTab('password')"
+      >
+        密码登录
+      </button>
+      <button
+        v-for="tab in loginTabSlots"
+        :key="`${tab.moduleId}:${tab.key}`"
+        :aria-selected="activeTabKey === tab.key"
+        class="min-w-0 flex-1 cursor-pointer truncate rounded-sm border-none px-3 py-1.5 text-sm font-medium transition-colors"
+        :class="
+          activeTabKey === tab.key
+            ? 'bg-background text-foreground shadow-xs'
+            : 'bg-transparent text-muted-foreground hover:text-foreground'
+        "
+        :data-testid="`login-tab-${tab.key}`"
+        role="tab"
+        type="button"
+        @click="selectLoginTab(tab.key)"
+      >
+        {{ tab.label }}
+      </button>
+    </div>
+
     <Form
+      v-if="isMultiTenantMode"
+      ref="tenantFormRef"
+      :model="form"
+      :rules="tenantFormRules"
+      layout="vertical"
+    >
+      <FormItem label="租户编码" name="tenantCode">
+        <Input
+          ref="tenantInputRef"
+          v-model:value="form.tenantCode"
+          allow-clear
+          data-testid="login-tenant-input"
+          placeholder="请输入租户编码（默认 000000）"
+          size="large"
+          @input="handleTenantInput"
+        />
+      </FormItem>
+    </Form>
+
+    <Form
+      v-if="activeTabKey === 'password'"
       ref="formRef"
       :model="form"
       :rules="formRules"
       layout="vertical"
       @finish="handleSubmit"
     >
-      <FormItem v-if="isMultiTenantMode" name="tenantCode" label="租户编码">
-        <Input
-          ref="tenantInputRef"
-          v-model:value="form.tenantCode"
-          data-testid="login-tenant-input"
-          placeholder="请输入租户编码（默认 000000）"
-          size="large"
-          allow-clear
-          @input="handleTenantInput"
-        />
-      </FormItem>
-
       <FormItem name="username" label="登录账号">
         <Input
           v-model:value="form.username"
@@ -200,9 +308,35 @@ function handleTenantInput(): void {
       </Button>
     </Form>
 
+    <component
+      :is="getLoginTabSlotComponent(activeExtensionTab)"
+      v-else-if="activeExtensionTab"
+      :key="`${activeExtensionTab.moduleId}:${activeExtensionTab.key}`"
+      :captcha-enabled="captcha.enabled"
+      :captcha-image-base64="captcha.imageBase64"
+      :captcha-key="captcha.captchaKey"
+      :clear-error="clearError"
+      :config-ready="captchaReady"
+      :context="loginTabContext"
+      :is-ip-locked="isIpLocked"
+      :is-locked="isLocked"
+      :on-tenant-unavailable="onTenantUnavailable"
+      :refresh-captcha="loadCaptcha"
+      :report-error="reportError"
+      :slot-key="activeExtensionTab.key"
+      :submit-grant-login="submitGrantLogin"
+      :submitting="submitting"
+      :tenant-code="form.tenantCode"
+      :tenant-enabled="isMultiTenantMode"
+      :validate-tenant-code="validateTenantCode"
+    />
+
     <SolidSlotOutlet
+      :slot-props="{
+        tenantCode: form.tenantCode,
+        tenantEnabled: isMultiTenantMode,
+      }"
       target="login-extra"
-      :slot-props="{ tenantCode: form.tenantCode }"
     />
   </div>
 </template>

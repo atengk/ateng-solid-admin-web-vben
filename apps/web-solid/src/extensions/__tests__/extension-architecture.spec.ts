@@ -508,12 +508,19 @@ describe('vben pluggable extension architecture, view resolver, slots & guards',
       default: defineComponent({
         props: {
           context: { required: true, type: Object },
+          tenantCode: { default: '', type: String },
+          tenantEnabled: { default: false, type: Boolean },
         },
         setup(props) {
           return () =>
             h(
               'button',
-              { 'data-testid': 'demo-login-btn', type: 'button' },
+              {
+                'data-tenant-code': props.tenantCode,
+                'data-tenant-enabled': String(props.tenantEnabled),
+                'data-testid': 'demo-login-btn',
+                type: 'button',
+              },
               String(
                 props.context.loginExtensionMetadata?.oauth?.label ?? 'OAuth',
               ),
@@ -599,10 +606,11 @@ describe('vben pluggable extension architecture, view resolver, slots & guards',
         ).not.toBeNull();
       });
       expect(loader).toHaveBeenCalledTimes(1);
-      expect(
-        onCtx.container.querySelector('[data-testid="demo-login-btn"]')
-          ?.textContent,
-      ).toBe('第三方快捷登录');
+      const demoLoginBtn = onCtx.container.querySelector<HTMLElement>(
+        '[data-testid="demo-login-btn"]',
+      );
+      expect(demoLoginBtn?.textContent).toBe('第三方快捷登录');
+      expect(demoLoginBtn?.dataset.tenantEnabled).toBe('true');
 
       const authStore = useAuthStore();
       expect(authStore.loginExtensions).toHaveLength(1);
@@ -631,8 +639,10 @@ describe('vben pluggable extension architecture, view resolver, slots & guards',
       });
       expect(useAuthStore().loginConfig).toBeNull();
       expect(loader).toHaveBeenCalledTimes(1);
-      // 响应式切换 target getter 从 login-extra 到 header-right 时，自动转为 authenticated Fail-Closed 门控
-      const dynamicTarget = ref<'header-right' | 'login-extra'>('login-extra');
+      // 响应式切换 target getter（login-extra -> login-tab 均使用 login 前哨上下文，切到 header-right 时自动转为 authenticated Fail-Closed 门控）
+      const dynamicTarget = ref<'header-right' | 'login-extra' | 'login-tab'>(
+        'login-extra',
+      );
       let reactiveSlotCount = 0;
       const modeHostApp = createApp(
         defineComponent({
@@ -655,7 +665,7 @@ describe('vben pluggable extension architecture, view resolver, slots & guards',
       setActivePinia(modePinia);
       useAuthStore().setLoginConfig({
         captchaEnabled: false,
-        enabledGrantTypes: ['password'],
+        enabledGrantTypes: ['password', 'sms'],
         loginExtensions: [{ id: 'oauth', metadata: {} }],
         tenantEnabled: false,
       });
@@ -663,10 +673,14 @@ describe('vben pluggable extension architecture, view resolver, slots & guards',
         id: 'oauth',
         slots: [
           { key: 'l1', loader, target: 'login-extra' },
+          { key: 't1', loader, target: 'login-tab' },
           { key: 'h1', loader, target: 'header-right' },
         ],
       });
       modeHostApp.mount(modeContainer);
+      await nextTick();
+      expect(reactiveSlotCount).toBe(1);
+      dynamicTarget.value = 'login-tab';
       await nextTick();
       expect(reactiveSlotCount).toBe(1);
       dynamicTarget.value = 'header-right';

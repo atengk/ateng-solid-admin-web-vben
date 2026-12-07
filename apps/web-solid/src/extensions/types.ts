@@ -9,9 +9,10 @@ import type { RouteRecordRaw } from 'vue-router';
  */
 
 /**
- * 唯一允许异步挂载扩展组件的三处核心壳位标识。
+ * 唯一允许异步挂载扩展组件的四处核心壳位标识。
  */
 export const SOLID_SLOT_TARGETS = [
+  'login-tab',
   'login-extra',
   'header-right',
   'profile-tab',
@@ -87,7 +88,7 @@ export interface SolidSlotContext {
  */
 export interface SolidExtensionSlot {
   /**
-   * 目标核心壳位（仅允许 login-extra / header-right / profile-tab）
+   * 目标核心壳位（仅允许 login-tab / login-extra / header-right / profile-tab）
    */
   target: SolidSlotTarget;
   /**
@@ -133,7 +134,7 @@ export interface SolidModuleDescriptor {
    */
   protectedRoutes?: RouteRecordRaw[];
   /**
-   * 声明挂载至三处核心壳位的异步插槽列表
+   * 声明挂载至四处核心壳位的异步插槽列表
    */
   slots?: SolidExtensionSlot[];
 }
@@ -170,6 +171,94 @@ export interface ResolvedExtensionSlot {
    * 可选二级可用性判定回调
    */
   isAvailable?: (context: SolidSlotContext) => boolean;
+}
+
+/**
+ * 扩展登录页签向 VBen 宿主认证编排 Hook 提交的非账密授权登录载荷。
+ */
+export interface SolidGrantLoginPayload {
+  /**
+   * 扩展通道专属凭据键值映射
+   */
+  extras: Record<string, string>;
+  /**
+   * 认证授权模式标识
+   */
+  grantType: string;
+}
+
+/**
+ * 登录页宿主向 `login-tab` 壳位组件透传的只读安全状态与受控认证动作。
+ */
+export interface SolidLoginTabSlotProps {
+  /**
+   * 当前图形验证码 Base64 DataURI
+   */
+  captchaImageBase64: string;
+  /**
+   * 当前图形验证码流水键
+   */
+  captchaKey: string;
+  /**
+   * 是否开启图形验证码
+   */
+  captchaEnabled: boolean;
+  /**
+   * 清理宿主错误横幅与账号维度锁定提示（保留 IP 维度锁定）
+   */
+  clearError: () => void;
+  /**
+   * 登录前置安全配置是否已就绪
+   */
+  configReady: boolean;
+  /**
+   * 登录前只读扩展能力上下文
+   */
+  context: SolidSlotContext;
+  /**
+   * 是否处于 IP 维度防爆破锁定状态
+   */
+  isIpLocked: boolean;
+  /**
+   * 是否处于任意维度登录锁定状态
+   */
+  isLocked: boolean;
+  /**
+   * 触发宿主租户输入框聚焦反馈
+   */
+  onTenantUnavailable: () => void;
+  /**
+   * 刷新宿主图形验证码回调
+   */
+  refreshCaptcha: () => Promise<void>;
+  /**
+   * 上报扩展前置交互错误至宿主统一横幅/锁定/租户聚焦处理
+   */
+  reportError: (error: unknown, fallbackMessage?: string) => void;
+  /**
+   * 当前渲染页签的插槽唯一键
+   */
+  slotKey: string;
+  /**
+   * 向宿主统一提交扩展授权登录并收口租户、锁定、权限路由与回滚
+   */
+  submitGrantLogin: (payload: SolidGrantLoginPayload) => Promise<void>;
+  /**
+   * 宿主当前是否正在提交登录认证
+   */
+  submitting: boolean;
+  /**
+   * 宿主顶部公共租户编码输入当前值
+   */
+  tenantCode: string;
+  /**
+   * 是否开启 SaaS 多租户模式
+   */
+  tenantEnabled: boolean;
+  /**
+   * 触发宿主公共租户编码表单校验
+   */
+  validateTenantCode: () => Promise<boolean>;
 }
 
 declare module 'vue-router' {

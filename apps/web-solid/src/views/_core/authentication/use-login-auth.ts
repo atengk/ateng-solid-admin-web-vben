@@ -1,6 +1,7 @@
 import type { Rule } from 'antdv-next';
 
 import type { CaptchaVO, LoginLockDetailVO } from '#/api';
+import type { SolidGrantLoginPayload } from '#/extensions';
 
 import {
   computed,
@@ -35,6 +36,7 @@ import { useAuthStore } from '#/store';
  */
 
 export const LOGIN_REMEMBER_STORAGE_KEY = 'solid-vben-remember-account';
+const TENANT_CODE_PATTERN = /^[A-Za-z0-9_-]{1,32}$/;
 
 interface RememberedAccount {
   remember: boolean;
@@ -47,6 +49,8 @@ export interface UseLoginAuthOptions {
   onTenantUnavailable?: () => void;
   /** 表单校验函数（提交前校验，未传入时跳过客户端规则触发） */
   validateForm?: () => Promise<boolean>;
+  /** 宿主顶部公共租户表单校验函数（跨页签共享校验） */
+  validateTenantForm?: () => Promise<boolean>;
 }
 
 function readRememberedAccount(): null | RememberedAccount {
@@ -159,6 +163,26 @@ export function useLoginAuth(options: UseLoginAuthOptions = {}) {
   });
   let lockIntervalTimer: ReturnType<typeof setInterval> | undefined;
 
+  const tenantFormRules = computed<Record<string, Rule[]>>(() => ({
+    tenantCode: captcha.tenantEnabled
+      ? [
+          {
+            required: true,
+            trigger: 'blur',
+            validator: async (_rule, value: string) => {
+              const trimmed = (value ?? '').trim();
+              if (!trimmed) {
+                throw new Error('请输入租户编码');
+              }
+              if (!TENANT_CODE_PATTERN.test(trimmed)) {
+                throw new Error('租户编码须为 1~32 位字母、数字、_ 或 -');
+              }
+            },
+          },
+        ]
+      : [],
+  }));
+
   const formRules = computed<Record<string, Rule[]>>(() => ({
     captchaCode: captcha.enabled
       ? [
@@ -177,23 +201,6 @@ export function useLoginAuth(options: UseLoginAuthOptions = {}) {
       { message: '请输入登录密码', required: true, trigger: 'blur' },
       { max: 64, message: '密码长度不能超过 64 个字符', trigger: 'blur' },
     ],
-    tenantCode: captcha.tenantEnabled
-      ? [
-          {
-            required: true,
-            trigger: 'blur',
-            validator: async (_rule, value: string) => {
-              const trimmed = (value ?? '').trim();
-              if (!trimmed) {
-                throw new Error('请输入租户编码');
-              }
-              if (!/^[A-Za-z0-9_-]{1,32}$/.test(trimmed)) {
-                throw new Error('租户编码须为 1~32 位字母、数字、_ 或 -');
-              }
-            },
-          },
-        ]
-      : [],
     username: [
       {
         required: true,
@@ -212,6 +219,9 @@ export function useLoginAuth(options: UseLoginAuthOptions = {}) {
   }));
 
   const isLocked = computed<boolean>(() => lockDetail.remainSeconds > 0);
+  const isIpLocked = computed<boolean>(
+    () => lockDetail.type === 'IP' && lockDetail.remainSeconds > 0,
+  );
   const submitDisabled = computed<boolean>(
     () => !captchaReady.value || submitting.value || isLocked.value,
   );
@@ -351,16 +361,65 @@ export function useLoginAuth(options: UseLoginAuthOptions = {}) {
     }
   }
 
+  function applyLoginError(
+    error: unknown,
+    fallbackMessage = '登录认证失败，请核对账号密码后重试',
+  ): void {
+    const lockInfo = extractLoginLockDetail(error);
+    if (lockInfo) {
+      startLockCountdown(lockInfo);
+      return;
+    }
+    if (isAdminApiError(error) && error.code === BIZ_TENANT_UNAVAILABLE) {
+      loginErrorMessage.value = error.msg || '当前所属租户不可用，请联系管理员';
+      options.onTenantUnavailable?.();
+      return;
+    }
+    if (typeof error === 'string') {
+      loginErrorMessage.value = error.trim() || fallbackMessage;
+      return;
+    }
+    loginErrorMessage.value = resolveContextualErrorMessage(
+      error,
+      fallbackMessage,
+    );
+  }
+
+  function reportError(error: unknown, fallbackMessage?: string): void {
+    applyLoginError(error, fallbackMessage ?? '操作失败，请稍后重试');
+  }
+
+  function clearError(): void {
+    loginErrorMessage.value = '';
+    if (lockDetail.type === 'ACCOUNT') {
+      resetLockState();
+    }
+  }
+
+  async function validateTenantCode(): Promise<boolean> {
+    if (!captcha.tenantEnabled) {
+      return true;
+    }
+    if (options.validateTenantForm) {
+      return options.validateTenantForm().catch(() => false);
+    }
+    const trimmed = form.tenantCode.trim();
+    return Boolean(trimmed) && TENANT_CODE_PATTERN.test(trimmed);
+  }
+
   async function handleSubmit(): Promise<void> {
     if (submitDisabled.value) {
       return;
     }
 
-    if (options.validateForm) {
-      const valid = await options.validateForm().catch(() => false);
-      if (!valid) {
-        return;
-      }
+    const [tenantValid, formValid] = await Promise.all([
+      validateTenantCode(),
+      options.validateForm
+        ? options.validateForm().catch(() => false)
+        : Promise.resolve(true),
+    ]);
+    if (!tenantValid || !formValid) {
+      return;
     }
 
     submitting.value = true;
@@ -396,22 +455,7 @@ export function useLoginAuth(options: UseLoginAuthOptions = {}) {
       );
       await router.replace(targetPath);
     } catch (error) {
-      const lockInfo = extractLoginLockDetail(error);
-      if (lockInfo) {
-        startLockCountdown(lockInfo);
-      } else if (
-        isAdminApiError(error) &&
-        error.code === BIZ_TENANT_UNAVAILABLE
-      ) {
-        loginErrorMessage.value =
-          error.msg || '当前所属租户不可用，请联系管理员';
-        options.onTenantUnavailable?.();
-      } else {
-        loginErrorMessage.value = resolveContextualErrorMessage(
-          error,
-          '登录认证失败，请核对账号密码后重试',
-        );
-      }
+      applyLoginError(error, '登录认证失败，请核对账号密码后重试');
 
       if (!authStore.loginConfig) {
         loginConfigLoaded.value = false;
@@ -420,6 +464,49 @@ export function useLoginAuth(options: UseLoginAuthOptions = {}) {
       } else if (captcha.enabled) {
         form.captchaCode = '';
         await loadCaptcha();
+      }
+    } finally {
+      submitting.value = false;
+    }
+  }
+
+  async function submitGrantLogin(
+    payload: SolidGrantLoginPayload,
+  ): Promise<void> {
+    if (!captchaReady.value || submitting.value || isLocked.value) {
+      return;
+    }
+
+    const tenantValid = await validateTenantCode();
+    if (!tenantValid) {
+      return;
+    }
+
+    submitting.value = true;
+    loginErrorMessage.value = '';
+    const effectiveTenantCode = captcha.tenantEnabled
+      ? form.tenantCode.trim()
+      : DEFAULT_TENANT_CODE;
+
+    try {
+      // 隐私底线：扩展授权登录严禁写入 rememberAccount，也不传入账密与图形验证码
+      await authStore.login({
+        extras: { ...payload.extras },
+        grantType: payload.grantType,
+        tenantCode: effectiveTenantCode,
+      });
+
+      const targetPath = resolveSafePostLoginPath(
+        route.query.redirect,
+        preferences.app.defaultHomePath,
+      );
+      await router.replace(targetPath);
+    } catch (error) {
+      applyLoginError(error, '登录认证失败，请核对验证码后重试');
+
+      if (!authStore.loginConfig) {
+        loginConfigLoaded.value = false;
+        await loadLoginBootstrap();
       }
     } finally {
       submitting.value = false;
@@ -440,17 +527,23 @@ export function useLoginAuth(options: UseLoginAuthOptions = {}) {
     captchaConfigError,
     captchaLoading,
     captchaReady,
+    clearError,
     form,
     formRules,
     handleSubmit,
+    isIpLocked,
     isLocked,
     loadCaptcha,
     loadLoginBootstrap,
     rememberAccount,
+    reportError,
     submitButtonText,
     submitDisabled,
+    submitGrantLogin,
     submitting,
     tenantCodeTouched,
+    tenantFormRules,
     tenantModeResolved,
+    validateTenantCode,
   };
 }

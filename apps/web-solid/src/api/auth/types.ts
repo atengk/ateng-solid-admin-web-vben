@@ -33,11 +33,12 @@ export interface LoginConfigVO {
 /** 管理端登录请求载荷 */
 export interface AdminLoginRequest {
   tenantCode?: string;
-  username: string;
-  password: string;
+  username?: string;
+  password?: string;
   captchaKey?: string;
   captchaCode?: string;
   grantType?: string;
+  extras?: Record<string, string>;
 }
 
 /** 管理端登录成功会话摘要 */
