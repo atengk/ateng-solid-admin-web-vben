@@ -139,7 +139,7 @@
     "confirm": "Trigger Now",
     "jobLabel": "Target Job",
     "paramsLabel": "Execution Params (JSON Object)",
-    "paramsPlaceholder": "Enter a valid JSON object, e.g. {\"dryRun\": true}",
+    "paramsPlaceholder": "Enter a valid JSON object, e.g. {'{'}\"dryRun\": true{'}'}",
     "reservedHint": "Security notice: reserved context keys traceId, userId, and tenantId are stripped server-side to prevent context spoofing.",
     "targetTenantLabel": "Target Tenant",
     "targetTenantPlaceholder": "Select target tenant",

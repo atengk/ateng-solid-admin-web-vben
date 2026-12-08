@@ -139,7 +139,7 @@
     "confirm": "立即触发",
     "jobLabel": "目标任务",
     "paramsLabel": "执行参数 (JSON Object)",
-    "paramsPlaceholder": "请输入合法 JSON 对象，例如 {\"dryRun\": true}",
+    "paramsPlaceholder": "请输入合法 JSON 对象，例如 {'{'}\"dryRun\": true{'}'}",
     "reservedHint": "安全提示：参数中的保留上下文键 traceId、userId、tenantId 将在服务端自动剔除，防止伪造调用链路上下文。",
     "targetTenantLabel": "目标执行租户",
     "targetTenantPlaceholder": "请选择要触发执行的目标租户",
