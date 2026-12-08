@@ -43,19 +43,24 @@ function onTenantUnavailable(): void {
 
 const {
   activeErrorText,
+  cancelLoginOverlay,
   captcha,
   captchaConfigError,
   captchaLoading,
   captchaReady,
   clearError,
+  clearLoginOverlay,
   form,
   formRules,
   handleSubmit,
   isIpLocked,
   isLocked,
+  isTenantCodeLocked,
   loadCaptcha,
+  loginOverlay,
   rememberAccount,
   reportError,
+  setLoginOverlay,
   submitButtonText,
   submitDisabled,
   submitGrantLogin,
@@ -195,6 +200,28 @@ function handleTenantInput(): void {
       class="mb-4"
     />
 
+    <Alert
+      v-if="loginOverlay"
+      class="mb-4"
+      data-testid="login-overlay-banner"
+      :description="loginOverlay.description"
+      show-icon
+      :title="loginOverlay.title"
+      type="info"
+      variant="outlined"
+    >
+      <template #action>
+        <Button
+          data-testid="login-overlay-cancel-btn"
+          size="small"
+          type="link"
+          @click="cancelLoginOverlay"
+        >
+          取消绑定
+        </Button>
+      </template>
+    </Alert>
+
     <div
       v-if="loginTabSlots.length > 0"
       aria-label="登录方式"
@@ -247,9 +274,11 @@ function handleTenantInput(): void {
         <Input
           ref="tenantInputRef"
           v-model:value="form.tenantCode"
-          allow-clear
+          :allow-clear="!isTenantCodeLocked"
           data-testid="login-tenant-input"
+          :disabled="isTenantCodeLocked"
           placeholder="请输入租户编码（默认 000000）"
+          :readonly="isTenantCodeLocked"
           size="large"
           @input="handleTenantInput"
         />
@@ -367,8 +396,18 @@ function handleTenantInput(): void {
 
     <SolidSlotOutlet
       :slot-props="{
+        clearError,
+        clearLoginOverlay,
+        configReady: captchaReady,
+        isIpLocked,
+        isLocked,
+        onTenantUnavailable,
+        reportError,
+        setLoginOverlay,
+        submitting,
         tenantCode: form.tenantCode,
         tenantEnabled: isMultiTenantMode,
+        validateTenantCode,
       }"
       target="login-extra"
     />
