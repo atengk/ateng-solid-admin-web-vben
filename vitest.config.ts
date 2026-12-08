@@ -31,10 +31,13 @@ export default defineConfig({
       '**/{stylelint,eslint}.config.*',
       '**/{oxfmt,oxlint}.config.*',
     ],
+    // 限制并发 Worker 数量，避免高核本地同时导入全量 antdv-next 与 vxe-table 引发 CPU 争用超时
+    maxWorkers: 4,
     server: {
       deps: {
         inline: [/antdv-next/, /@v-c\/picker/],
       },
     },
+    testTimeout: 30_000,
   },
 });

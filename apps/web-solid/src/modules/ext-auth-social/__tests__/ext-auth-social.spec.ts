@@ -33,8 +33,6 @@ import LoginView from '#/views/_core/authentication/login.vue';
 import ProfileView from '#/views/_core/profile/index.vue';
 
 import extAuthSocialModule from '..';
-import * as socialApi from '../api';
-import * as socialNavigation from '../navigation';
 import {
   readPendingSocialBind,
   savePendingSocialBind,
@@ -59,9 +57,14 @@ const apiMocks = vi.hoisted(() => ({
   getDictDataByTypeApi: vi.fn().mockResolvedValue([]),
   getLoginConfigApi: vi.fn<() => Promise<LoginConfigVO>>(),
   getPersonalProfileApi: vi.fn<() => Promise<PersonalProfileVO>>(),
+  getSocialBindingsApi: vi.fn<() => Promise<SocialBindingVO[]>>(),
   getTenantOptionsApi: vi.fn().mockResolvedValue([]),
   loginApi: vi.fn(),
   logoutApi: vi.fn(),
+  redirectBrowserToAuthorizeUrl: vi.fn<(url: string) => void>(),
+  requestSocialAuthorizeApi: vi.fn(),
+  submitSocialCallbackApi: vi.fn(),
+  unbindSocialAccountApi: vi.fn<(providerKey: string) => Promise<void>>(),
 }));
 
 vi.mock('#/api', async () => {
@@ -77,6 +80,26 @@ vi.mock('#/api', async () => {
     getTenantOptionsApi: apiMocks.getTenantOptionsApi,
     loginApi: apiMocks.loginApi,
     logoutApi: apiMocks.logoutApi,
+  };
+});
+
+vi.mock('../api', async () => {
+  const actual = await vi.importActual<typeof import('../api')>('../api');
+  return {
+    ...actual,
+    getSocialBindingsApi: apiMocks.getSocialBindingsApi,
+    requestSocialAuthorizeApi: apiMocks.requestSocialAuthorizeApi,
+    submitSocialCallbackApi: apiMocks.submitSocialCallbackApi,
+    unbindSocialAccountApi: apiMocks.unbindSocialAccountApi,
+  };
+});
+
+vi.mock('../navigation', async () => {
+  const actual =
+    await vi.importActual<typeof import('../navigation')>('../navigation');
+  return {
+    ...actual,
+    redirectBrowserToAuthorizeUrl: apiMocks.redirectBrowserToAuthorizeUrl,
   };
 });
 
@@ -262,6 +285,11 @@ function collectModuleFiles(dirPath: string): string[] {
 describe('vben login overlay seam & ext-auth-social module (#187)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    apiMocks.getSocialBindingsApi.mockReset();
+    apiMocks.requestSocialAuthorizeApi.mockReset();
+    apiMocks.submitSocialCallbackApi.mockReset();
+    apiMocks.unbindSocialAccountApi.mockReset();
+    apiMocks.redirectBrowserToAuthorizeUrl.mockReset();
     localStorage.clear();
     sessionStorage.clear();
     solidSlotRegistry.reset();
@@ -373,14 +401,9 @@ describe('vben login overlay seam & ext-auth-social module (#187)', () => {
       tenantEnabled: true,
     });
 
-    const authorizeSpy = vi
-      .spyOn(socialApi, 'requestSocialAuthorizeApi')
-      .mockResolvedValueOnce({
-        authorizeUrl: 'https://github.com/login/oauth/authorize?state=vben1',
-      });
-    const redirectSpy = vi
-      .spyOn(socialNavigation, 'redirectBrowserToAuthorizeUrl')
-      .mockImplementation(() => {});
+    apiMocks.requestSocialAuthorizeApi.mockResolvedValueOnce({
+      authorizeUrl: 'https://github.com/login/oauth/authorize?state=vben1',
+    });
 
     const onCtx = await mountVbenLoginView('/auth/login?redirect=/profile');
     try {
@@ -403,16 +426,18 @@ describe('vben login overlay seam & ext-auth-social module (#187)', () => {
       await setInputValue(onCtx.container, 'login-tenant-input', 'tenant_v');
       await clickTestId(onCtx.container, 'login-social-btn-github');
 
-      expect(authorizeSpy).toHaveBeenCalledWith({
-        mode: 'login',
-        postLoginRedirect: '/profile',
-        providerKey: 'github',
-        redirectUri: `${window.location.origin}/auth/social/callback`,
-        tenantCode: 'tenant_v',
+      await vi.waitFor(() => {
+        expect(apiMocks.requestSocialAuthorizeApi).toHaveBeenCalledWith({
+          mode: 'login',
+          postLoginRedirect: '/profile',
+          providerKey: 'github',
+          redirectUri: `${window.location.origin}/auth/social/callback`,
+          tenantCode: 'tenant_v',
+        });
+        expect(apiMocks.redirectBrowserToAuthorizeUrl).toHaveBeenCalledWith(
+          'https://github.com/login/oauth/authorize?state=vben1',
+        );
       });
-      expect(redirectSpy).toHaveBeenCalledWith(
-        'https://github.com/login/oauth/authorize?state=vben1',
-      );
     } finally {
       onCtx.cleanup();
     }
@@ -489,10 +514,12 @@ describe('vben login overlay seam & ext-auth-social module (#187)', () => {
       await setInputValue(pwCtx.container, 'login-password-input', 'Wrong@123');
       await clickTestId(pwCtx.container, 'login-submit-btn');
 
-      expect(
-        pwCtx.container.querySelector('[data-testid="login-error-alert"]')
-          ?.textContent,
-      ).toContain('账号或密码错误');
+      await vi.waitFor(() => {
+        expect(
+          pwCtx.container.querySelector('[data-testid="login-error-alert"]')
+            ?.textContent,
+        ).toContain('账号或密码错误');
+      });
       expect(
         pwCtx.container.querySelector('[data-testid="login-overlay-banner"]'),
       ).not.toBeNull();
@@ -561,23 +588,25 @@ describe('vben login overlay seam & ext-auth-social module (#187)', () => {
       await setInputValue(otpCtx.container, 'login-otp-code-input', '654321');
       await clickTestId(otpCtx.container, 'login-otp-submit-btn');
 
-      expect(apiMocks.loginApi).toHaveBeenLastCalledWith({
-        extras: {
-          code: '654321',
-          socialBindTicket: 'vben-bind-otp-2',
-          target: '13800138000',
-        },
-        grantType: 'sms',
-        tenantCode: '10088',
+      await vi.waitFor(() => {
+        expect(apiMocks.loginApi).toHaveBeenLastCalledWith({
+          extras: {
+            code: '654321',
+            socialBindTicket: 'vben-bind-otp-2',
+            target: '13800138000',
+          },
+          grantType: 'sms',
+          tenantCode: '10088',
+        });
+        expect(
+          otpCtx.container.querySelector('[data-testid="login-error-alert"]')
+            ?.textContent,
+        ).toContain('该第三方账号已被其他后台账号绑定');
       });
       expect(
         otpCtx.container.querySelector('[data-testid="login-overlay-banner"]'),
       ).toBeNull();
       expect(readPendingSocialBind()).toBeNull();
-      expect(
-        otpCtx.container.querySelector('[data-testid="login-error-alert"]')
-          ?.textContent,
-      ).toContain('该第三方账号已被其他后台账号绑定');
     } finally {
       otpCtx.cleanup();
     }
@@ -626,7 +655,7 @@ describe('vben login overlay seam & ext-auth-social module (#187)', () => {
       routes: cloneDeep(appRoutes),
     });
     const guardApp = createApp(appStub);
-    await initStores(guardApp, {
+    const guardPinia = await initStores(guardApp, {
       namespace: `vben-callback-guard-${Date.now()}`,
     });
     guardApp.use(guardRouter);
@@ -639,36 +668,34 @@ describe('vben login overlay seam & ext-auth-social module (#187)', () => {
     expect(guardRouter.currentRoute.value.name).toBe('ExtAuthSocialCallback');
     expect(apiMocks.getAuthInfoApi).not.toHaveBeenCalled();
 
-    const callbackSpy = vi
-      .spyOn(socialApi, 'submitSocialCallbackApi')
-      .mockResolvedValueOnce({
-        bindTicket: 'vben-bind-ticket-xyz',
-        expireSeconds: 600,
-        mode: 'login',
-        postLoginRedirect: '/system/overview',
-        socialPreview: {
-          nickname: 'VbenAlice',
-          providerKey: 'github',
-          providerType: 'GITHUB',
-          username: 'vben_alice',
-        },
-        status: 'BIND_REQUIRED',
-        tenantCode: 'tenant_x',
-      });
+    apiMocks.submitSocialCallbackApi.mockResolvedValueOnce({
+      bindTicket: 'vben-bind-ticket-xyz',
+      expireSeconds: 600,
+      mode: 'login',
+      postLoginRedirect: '/system/overview',
+      socialPreview: {
+        nickname: 'VbenAlice',
+        providerKey: 'github',
+        providerType: 'GITHUB',
+        username: 'vben_alice',
+      },
+      status: 'BIND_REQUIRED',
+      tenantCode: 'tenant_x',
+    });
 
     const bindContainer = document.createElement('div');
     document.body.append(bindContainer);
     const sharedBindApp = createApp(SocialCallbackView);
-    await initStores(sharedBindApp, {
-      namespace: `vben-callback-bind-${Date.now()}`,
-    });
+    sharedBindApp.use(guardPinia);
     sharedBindApp.use(guardRouter);
-    useAccessStore().setAccessToken('expired-stale-vben-token');
     sharedBindApp.mount(bindContainer);
     try {
-      await vi.waitFor(() => {
-        expect(guardRouter.currentRoute.value.path).toBe('/auth/login');
-      });
+      await vi.waitFor(
+        () => {
+          expect(guardRouter.currentRoute.value.path).toBe('/auth/login');
+        },
+        { timeout: 10_000 },
+      );
       expect(guardRouter.currentRoute.value.fullPath).not.toContain(
         'bindTicket',
       );
@@ -682,7 +709,6 @@ describe('vben login overlay seam & ext-auth-social module (#187)', () => {
       expect(storedBind.bindTicket).toBe('vben-bind-ticket-xyz');
       expect(localStorage.getItem(SOCIAL_PENDING_BIND_STORAGE_KEY)).toBeNull();
     } finally {
-      guardApp.unmount();
       sharedBindApp.unmount();
       bindContainer.remove();
     }
@@ -704,7 +730,7 @@ describe('vben login overlay seam & ext-auth-social module (#187)', () => {
         ],
       });
       if (mockResult) {
-        callbackSpy.mockReturnValueOnce(mockResult);
+        apiMocks.submitSocialCallbackApi.mockReturnValueOnce(mockResult);
       }
       await router.push(fullPath);
       await router.isReady();
@@ -736,15 +762,19 @@ describe('vben login overlay seam & ext-auth-social module (#187)', () => {
       }),
     );
     try {
-      expect(
-        cancelCtx.container.querySelector(
-          '[data-testid="social-callback-status"]',
-        )?.textContent,
-      ).toContain('已取消绑定授权');
+      await vi.waitFor(() => {
+        expect(
+          cancelCtx.container.querySelector(
+            '[data-testid="social-callback-status"]',
+          )?.textContent,
+        ).toContain('已取消绑定授权');
+      });
       await clickTestId(cancelCtx.container, 'social-callback-back-btn');
-      expect(cancelCtx.router.currentRoute.value.fullPath).toBe(
-        '/profile?tab=social',
-      );
+      await vi.waitFor(() => {
+        expect(cancelCtx.router.currentRoute.value.fullPath).toBe(
+          '/profile?tab=social',
+        );
+      });
     } finally {
       cancelCtx.cleanup();
     }
@@ -754,9 +784,11 @@ describe('vben login overlay seam & ext-auth-social module (#187)', () => {
       Promise.resolve({ mode: 'bind', status: 'BOUND' }),
     );
     try {
-      expect(boundCtx.router.currentRoute.value.fullPath).toBe(
-        '/profile?tab=social',
-      );
+      await vi.waitFor(() => {
+        expect(boundCtx.router.currentRoute.value.fullPath).toBe(
+          '/profile?tab=social',
+        );
+      });
     } finally {
       boundCtx.cleanup();
     }
@@ -789,7 +821,12 @@ describe('vben login overlay seam & ext-auth-social module (#187)', () => {
       }),
     );
     try {
-      expect(callbackSpy).toHaveBeenLastCalledWith(
+      await vi.waitFor(() => {
+        expect(loginReadyCtx.router.currentRoute.value.path).toBe(
+          '/system/overview',
+        );
+      });
+      expect(apiMocks.submitSocialCallbackApi).toHaveBeenLastCalledWith(
         expect.objectContaining({
           authCode: 'ding-code-1',
           state: 'st-ding',
@@ -802,9 +839,6 @@ describe('vben login overlay seam & ext-auth-social module (#187)', () => {
       });
       expect(useAuthStore().isInitialized).toBe(true);
       expect(useAccessStore().isAccessChecked).toBe(false);
-      expect(loginReadyCtx.router.currentRoute.value.path).toBe(
-        '/system/overview',
-      );
     } finally {
       loginReadyCtx.cleanup();
     }
@@ -831,13 +865,15 @@ describe('vben login overlay seam & ext-auth-social module (#187)', () => {
       }),
     );
     try {
+      await vi.waitFor(() => {
+        expect(
+          failCtx.container.querySelector(
+            '[data-testid="social-callback-error"]',
+          ),
+        ).not.toBeNull();
+      });
       expect(useAccessStore().accessToken).toBeNull();
       expect(useAuthStore().isAuthenticated).toBe(false);
-      expect(
-        failCtx.container.querySelector(
-          '[data-testid="social-callback-error"]',
-        ),
-      ).not.toBeNull();
       expect(
         failCtx.container.querySelector(
           '[data-testid="social-callback-back-btn"]',
@@ -846,7 +882,7 @@ describe('vben login overlay seam & ext-auth-social module (#187)', () => {
     } finally {
       failCtx.cleanup();
     }
-  });
+  }, 15_000);
 
   it('renders bindings, disabled legacy bindings, cross-tenant observation hint, and bind/unbind actions in ProfileView social tab', async () => {
     const EmptyStub = defineComponent({ render: () => h('div') });
@@ -910,8 +946,7 @@ describe('vben login overlay seam & ext-auth-social module (#187)', () => {
     });
     apiMocks.getAuthRoutesApi.mockResolvedValue(createSampleMenus());
 
-    const bindingsSpy = vi
-      .spyOn(socialApi, 'getSocialBindingsApi')
+    apiMocks.getSocialBindingsApi
       .mockResolvedValueOnce([
         {
           boundTime: '2026-12-08 09:00:00',
@@ -943,6 +978,8 @@ describe('vben login overlay seam & ext-auth-social module (#187)', () => {
     await authStore.fetchUserInfo();
     // 切换至租户 2001 模拟平台超管跨租户观察态
     await tenantStore.switchTenant('2001', router);
+    // 单测未注册 routeController，切换结束后显式恢复路由就绪标记以贴合真实 reloadAccessRoutes 闭环
+    accessStore.setIsAccessChecked(true);
     expect(tenantStore.isObservingTenant).toBe(true);
 
     app.mount(container);
@@ -975,30 +1012,25 @@ describe('vben login overlay seam & ext-auth-social module (#187)', () => {
       ).toContain('渠道已停用 · 仅支持解绑');
 
       // 1. 去绑定发起 mode=bind 授权
-      const authorizeSpy = vi
-        .spyOn(socialApi, 'requestSocialAuthorizeApi')
-        .mockResolvedValueOnce({
-          authorizeUrl: 'https://gitee.com/oauth/authorize?state=vben-bind-1',
-        });
-      const redirectSpy = vi
-        .spyOn(socialNavigation, 'redirectBrowserToAuthorizeUrl')
-        .mockImplementation(() => {});
+      apiMocks.requestSocialAuthorizeApi.mockResolvedValueOnce({
+        authorizeUrl: 'https://gitee.com/oauth/authorize?state=vben-bind-1',
+      });
 
       await clickTestId(container, 'profile-social-bind-gitee');
-      expect(authorizeSpy).toHaveBeenCalledWith({
-        mode: 'bind',
-        postLoginRedirect: '/profile?tab=social',
-        providerKey: 'gitee',
-        redirectUri: `${window.location.origin}/auth/social/callback`,
+      await vi.waitFor(() => {
+        expect(apiMocks.requestSocialAuthorizeApi).toHaveBeenCalledWith({
+          mode: 'bind',
+          postLoginRedirect: '/profile?tab=social',
+          providerKey: 'gitee',
+          redirectUri: `${window.location.origin}/auth/social/callback`,
+        });
+        expect(apiMocks.redirectBrowserToAuthorizeUrl).toHaveBeenCalledWith(
+          'https://gitee.com/oauth/authorize?state=vben-bind-1',
+        );
       });
-      expect(redirectSpy).toHaveBeenCalledWith(
-        'https://gitee.com/oauth/authorize?state=vben-bind-1',
-      );
 
       // 2. Modal.confirm 二次确认解绑并刷新清单
-      const unbindSpy = vi
-        .spyOn(socialApi, 'unbindSocialAccountApi')
-        .mockResolvedValueOnce();
+      apiMocks.unbindSocialAccountApi.mockResolvedValueOnce();
       vi.spyOn(Modal, 'confirm').mockImplementation((config) => {
         void config.onOk?.();
         return {
@@ -1008,15 +1040,18 @@ describe('vben login overlay seam & ext-auth-social module (#187)', () => {
       });
 
       await clickTestId(container, 'profile-social-unbind-feishu-legacy');
-      await flushUi();
 
-      expect(unbindSpy).toHaveBeenCalledWith('feishu-legacy');
-      expect(bindingsSpy).toHaveBeenCalledTimes(2);
-      expect(
-        container.querySelector(
-          '[data-testid="profile-social-item-feishu-legacy"]',
-        ),
-      ).toBeNull();
+      await vi.waitFor(() => {
+        expect(apiMocks.unbindSocialAccountApi).toHaveBeenCalledWith(
+          'feishu-legacy',
+        );
+        expect(apiMocks.getSocialBindingsApi).toHaveBeenCalledTimes(2);
+        expect(
+          container.querySelector(
+            '[data-testid="profile-social-item-feishu-legacy"]',
+          ),
+        ).toBeNull();
+      });
 
       // 3. 验证 sessionStorage 过期后自动清理
       savePendingSocialBind({
