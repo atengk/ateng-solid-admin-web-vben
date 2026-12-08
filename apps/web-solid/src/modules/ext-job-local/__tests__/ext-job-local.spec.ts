@@ -334,7 +334,61 @@ describe('vben ext-job-local module descriptor, i18n, 1440px column budget & vie
       .filter((col) => col.visible !== false)
       .reduce((sum, col) => sum + Number(col.width ?? col.minWidth ?? 0), 0);
     expect(visibleWidthSum).toBeLessThanOrEqual(1146);
-    expect(createJobLogColumns().length).toBeGreaterThanOrEqual(6);
+
+    const mainColByField = new Map(
+      columns
+        .filter(
+          (col): col is typeof col & { field: string } =>
+            typeof col.field === 'string',
+        )
+        .map((col) => [col.field, col]),
+    );
+    expect(
+      Number(mainColByField.get('actions')?.width ?? 0),
+    ).toBeGreaterThanOrEqual(232);
+    expect(mainColByField.get('jobName')?.align).toBe('left');
+    for (const multiLineField of [
+      'jobName',
+      'triggerType',
+      'status',
+      'lastStatus',
+      'clusterLock',
+    ]) {
+      expect(mainColByField.get(multiLineField)?.showOverflow).toBe(false);
+    }
+
+    const logColumns = createJobLogColumns();
+    expect(logColumns.length).toBeGreaterThanOrEqual(6);
+    const logWidthSum = logColumns.reduce(
+      (sum, col) => sum + Number(col.width ?? col.minWidth ?? 0),
+      0,
+    );
+    expect(logWidthSum).toBeLessThanOrEqual(780);
+    const logColByField = new Map(
+      logColumns
+        .filter(
+          (col): col is typeof col & { field: string } =>
+            typeof col.field === 'string',
+        )
+        .map((col) => [col.field, col]),
+    );
+    expect(logColByField.get('durationMs')?.align).toBe('center');
+    expect(logColByField.get('jobName')?.align).toBe('left');
+    expect(logColByField.get('traceId')?.align).toBe('left');
+
+    const indexViewSource = readFileSync(
+      resolve(moduleRoot, 'views/index.vue'),
+      'utf8',
+    );
+    expect(indexViewSource).toMatch(/cellConfig\s*:\s*\{[\s\S]*?height\s*:/);
+    expect(indexViewSource).not.toMatch(/rowConfig\s*:\s*\{[^}]*\bheight\s*:/);
+
+    const logDrawerSource = readFileSync(
+      resolve(moduleRoot, 'components/job-log-drawer.vue'),
+      'utf8',
+    );
+    expect(logDrawerSource).toMatch(/height\s*:\s*['"]auto['"]/);
+    expect(logDrawerSource).not.toMatch(/height\s*:\s*460/);
 
     expect(formatDurationMs(450)).toBe('450 ms');
     expect(formatDurationMs(2500)).toBe('2.50 s');

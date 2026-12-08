@@ -94,6 +94,14 @@ const [TriggerModal, triggerModalApi] = useVbenModal({
   connectedComponent: JobTriggerModal,
 });
 
+function formatJobSubtitle(row: JobInfoVO): string {
+  const parts = [
+    row.handlerDisplayName?.trim() || row.handlerCode?.trim() || '',
+    row.description?.trim() || '',
+  ].filter(Boolean);
+  return parts.join(' · ') || '—';
+}
+
 function clearSelection(): void {
   selectedRows.value = [];
   void gridApi.grid?.clearCheckboxRow?.();
@@ -117,7 +125,10 @@ async function loadClusterStatus(): Promise<void> {
 
 const [Grid, gridApi] = useVbenVxeGrid<JobInfoVO, JobPageQuery>({
   formOptions: {
+    collapsed: true,
+    collapsedRows: 1,
     schema: createExtJobLocalSearchFormSchema(),
+    showCollapseButton: true,
     submitOnEnter: true,
   },
   gridEvents: {
@@ -125,6 +136,9 @@ const [Grid, gridApi] = useVbenVxeGrid<JobInfoVO, JobPageQuery>({
     checkboxChange: syncSelection,
   },
   gridOptions: {
+    cellConfig: {
+      height: 60,
+    },
     checkboxConfig: {
       reserve: false,
     },
@@ -310,7 +324,10 @@ onMounted(() => {
 
 <template>
   <Page auto-content-height>
-    <div class="flex h-full flex-col gap-3">
+    <div
+      class="flex h-full min-h-0 flex-col gap-3 overflow-hidden"
+      data-testid="job-local-page"
+    >
       <div
         class="border-border bg-card flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-2.5 text-xs"
         data-testid="job-local-cluster-bar"
@@ -383,204 +400,230 @@ onMounted(() => {
         </Button>
       </div>
 
-      <Grid class="min-h-0 flex-1" data-testid="job-local-table">
-        <template #toolbar-actions>
-          <div class="flex flex-wrap items-center gap-2">
-            <Button
-              v-access:code="['ext:job-local:create']"
-              data-testid="job-local-create-btn"
-              type="primary"
-              @click="openCreateDrawer"
-            >
-              <template #icon>
-                <IconifyIcon class="size-4" icon="ep:plus" />
-              </template>
-              {{ $t('extJobLocal.actions.create') }}
-            </Button>
-
-            <Button
-              v-access:code="['ext:job-local:log']"
-              data-testid="job-local-logs-btn"
-              @click="openLogsDrawer()"
-            >
-              <template #icon>
-                <IconifyIcon class="size-4" icon="ep:document" />
-              </template>
-              {{ $t('extJobLocal.actions.logs') }}
-            </Button>
-
-            <Button
-              v-access:code="['ext:job-local:delete']"
-              danger
-              :disabled="!hasSelectedRows"
-              @click="handleBatchDelete"
-            >
-              <template #icon>
-                <IconifyIcon class="size-4" icon="ep:delete" />
-              </template>
-              {{ $t('extJobLocal.actions.batchDelete') }}
-              <span v-if="hasSelectedRows" class="ml-1 tabular-nums">
-                ({{ selectedCount }})
-              </span>
-            </Button>
-          </div>
-        </template>
-
-        <template #jobName="{ row }">
-          <div
-            class="flex flex-col gap-0.5 py-1"
-            :data-testid="`job-local-row-${row.jobName}`"
-          >
-            <div class="flex items-center gap-1.5">
-              <span class="text-foreground truncate font-medium">
-                {{ row.jobName }}
-              </span>
-              <Tag :color="getJobSourceMeta(row.jobSource).color">
-                {{ getJobSourceMeta(row.jobSource).label }}
-              </Tag>
-            </div>
-            <div class="text-muted-foreground truncate text-xs">
-              {{ row.handlerDisplayName || row.handlerCode || '—' }}
-              <span v-if="row.description"> · {{ row.description }}</span>
-            </div>
-          </div>
-        </template>
-
-        <template #triggerRule="{ row }">
-          <div class="flex flex-col gap-0.5 text-xs">
-            <span class="text-foreground font-medium">
-              {{ getJobTriggerTypeLabel(row.triggerType) }}
-            </span>
-            <span class="text-muted-foreground truncate font-mono">
-              {{ formatTriggerRule(row) }}
-            </span>
-          </div>
-        </template>
-
-        <template #status="{ row }">
-          <div class="flex flex-col items-center gap-1">
-            <Switch
-              :checked="row.status === 'RUNNING'"
-              checked-children="开"
-              :data-testid="`job-local-status-switch-${row.jobName}`"
-              :disabled="!canToggleJobStatus(row) || !canUpdate"
-              :loading="statusUpdatingIds.has(row.id)"
-              un-checked-children="停"
-              @change="(checked) => handleToggleStatus(row, Boolean(checked))"
-            />
-            <Tag
-              v-if="isJobRuntimeUnavailable(row.runtimeState)"
-              :color="getJobRuntimeStateMeta(row.runtimeState).color"
-            >
-              {{ getJobRuntimeStateMeta(row.runtimeState).label }}
-            </Tag>
-          </div>
-        </template>
-
-        <template #lastRun="{ row }">
-          <div
-            v-if="row.lastStatus || row.lastFireTime"
-            class="flex flex-col gap-0.5 text-xs"
-          >
-            <div class="flex items-center gap-1.5">
-              <Tag
-                v-if="row.lastStatus"
-                :color="getJobLogStatusMeta(row.lastStatus).color"
+      <div class="min-h-0 flex-1 overflow-hidden">
+        <Grid data-testid="job-local-table">
+          <template #toolbar-actions>
+            <div class="flex flex-wrap items-center gap-2">
+              <Button
+                v-access:code="['ext:job-local:create']"
+                data-testid="job-local-create-btn"
+                type="primary"
+                @click="openCreateDrawer"
               >
-                {{ getJobLogStatusMeta(row.lastStatus).label }}
-              </Tag>
-              <span class="text-muted-foreground font-mono tabular-nums">
-                {{ formatDurationMs(row.lastDurationMs) }}
-              </span>
-            </div>
-            <span class="text-muted-foreground truncate tabular-nums">
-              {{ row.lastFireTime || '—' }}
-            </span>
-          </div>
-          <span v-else class="text-muted-foreground text-xs">—</span>
-        </template>
+                <template #icon>
+                  <IconifyIcon class="size-4" icon="ep:plus" />
+                </template>
+                {{ $t('extJobLocal.actions.create') }}
+              </Button>
 
-        <template #nextExecutionTime="{ row }">
-          <span class="text-muted-foreground font-mono text-xs tabular-nums">
-            {{ row.nextExecutionTime || '—' }}
-          </span>
-        </template>
+              <Button
+                v-access:code="['ext:job-local:log']"
+                data-testid="job-local-logs-btn"
+                @click="openLogsDrawer()"
+              >
+                <template #icon>
+                  <IconifyIcon class="size-4" icon="ep:document" />
+                </template>
+                {{ $t('extJobLocal.actions.logs') }}
+              </Button>
 
-        <template #clusterLock="{ row }">
-          <div class="flex flex-col items-center gap-0.5">
-            <Tag :color="row.clusterLock ? 'processing' : 'default'">
-              {{ row.clusterLock ? '已开启' : '未开启' }}
-            </Tag>
-            <span v-if="row.executing" class="text-primary text-[11px]">
-              执行中
-            </span>
-          </div>
-        </template>
-
-        <template #actions="{ row }">
-          <div class="flex items-center justify-center gap-1">
-            <Button
-              v-access:code="['ext:job-local:trigger']"
-              :data-testid="`job-local-trigger-btn-${row.jobName}`"
-              :disabled="!canTriggerJob(row)"
-              size="small"
-              type="link"
-              @click="openTriggerModal(row)"
-            >
-              {{ $t('extJobLocal.actions.trigger') }}
-            </Button>
-
-            <Button
-              v-access:code="['ext:job-local:log']"
-              :data-testid="`job-local-log-btn-${row.jobName}`"
-              size="small"
-              type="link"
-              @click="openLogsDrawer(row.jobName)"
-            >
-              {{ $t('extJobLocal.actions.logs') }}
-            </Button>
-
-            <Button
-              v-access:code="['ext:job-local:update']"
-              :data-testid="`job-local-edit-btn-${row.jobName}`"
-              :disabled="!canEditJob(row)"
-              size="small"
-              type="link"
-              @click="openEditDrawer(row)"
-            >
-              {{ $t('extJobLocal.actions.edit') }}
-            </Button>
-
-            <Tooltip
-              v-if="!canDeleteJob(row)"
-              :title="$t('extJobLocal.messages.staticLockedDeleteTooltip')"
-            >
               <Button
                 v-access:code="['ext:job-local:delete']"
                 danger
-                :data-testid="`job-local-delete-btn-${row.jobName}`"
-                disabled
+                :disabled="!hasSelectedRows"
+                @click="handleBatchDelete"
+              >
+                <template #icon>
+                  <IconifyIcon class="size-4" icon="ep:delete" />
+                </template>
+                {{ $t('extJobLocal.actions.batchDelete') }}
+                <span v-if="hasSelectedRows" class="ml-1 tabular-nums">
+                  ({{ selectedCount }})
+                </span>
+              </Button>
+            </div>
+          </template>
+
+          <template #jobName="{ row }">
+            <div
+              class="flex w-full min-w-0 flex-col gap-0.5 text-left"
+              :data-testid="`job-local-row-${row.jobName}`"
+            >
+              <div class="flex min-w-0 items-center gap-1.5">
+                <span
+                  class="text-foreground truncate font-medium"
+                  :title="row.jobName"
+                >
+                  {{ row.jobName }}
+                </span>
+                <Tag
+                  class="shrink-0"
+                  :color="getJobSourceMeta(row.jobSource).color"
+                >
+                  {{ getJobSourceMeta(row.jobSource).label }}
+                </Tag>
+              </div>
+              <div
+                class="text-muted-foreground truncate text-xs"
+                :title="formatJobSubtitle(row)"
+              >
+                {{ formatJobSubtitle(row) }}
+              </div>
+            </div>
+          </template>
+
+          <template #triggerRule="{ row }">
+            <div
+              class="flex w-full min-w-0 flex-col items-center gap-0.5 text-xs"
+            >
+              <span class="text-foreground font-medium">
+                {{ getJobTriggerTypeLabel(row.triggerType) }}
+              </span>
+              <span
+                class="text-muted-foreground max-w-full truncate font-mono"
+                :title="formatTriggerRule(row)"
+              >
+                {{ formatTriggerRule(row) }}
+              </span>
+            </div>
+          </template>
+
+          <template #status="{ row }">
+            <div class="flex flex-col items-center gap-1">
+              <Switch
+                :checked="row.status === 'RUNNING'"
+                checked-children="开"
+                :data-testid="`job-local-status-switch-${row.jobName}`"
+                :disabled="!canToggleJobStatus(row) || !canUpdate"
+                :loading="statusUpdatingIds.has(row.id)"
+                un-checked-children="停"
+                @change="(checked) => handleToggleStatus(row, Boolean(checked))"
+              />
+              <Tag
+                v-if="isJobRuntimeUnavailable(row.runtimeState)"
+                :color="getJobRuntimeStateMeta(row.runtimeState).color"
+              >
+                {{ getJobRuntimeStateMeta(row.runtimeState).label }}
+              </Tag>
+            </div>
+          </template>
+
+          <template #lastRun="{ row }">
+            <div
+              v-if="row.lastStatus || row.lastFireTime"
+              class="flex w-full min-w-0 flex-col items-center gap-0.5 text-xs"
+            >
+              <div class="flex items-center justify-center gap-1.5">
+                <Tag
+                  v-if="row.lastStatus"
+                  :color="getJobLogStatusMeta(row.lastStatus).color"
+                >
+                  {{ getJobLogStatusMeta(row.lastStatus).label }}
+                </Tag>
+                <span class="text-muted-foreground font-mono tabular-nums">
+                  {{ formatDurationMs(row.lastDurationMs) }}
+                </span>
+              </div>
+              <span
+                class="text-muted-foreground max-w-full truncate tabular-nums"
+              >
+                {{ row.lastFireTime || '—' }}
+              </span>
+            </div>
+            <span v-else class="text-muted-foreground text-xs">—</span>
+          </template>
+
+          <template #nextExecutionTime="{ row }">
+            <span class="text-muted-foreground font-mono text-xs tabular-nums">
+              {{ row.nextExecutionTime || '—' }}
+            </span>
+          </template>
+
+          <template #clusterLock="{ row }">
+            <div class="flex flex-col items-center gap-0.5">
+              <Tag :color="row.clusterLock ? 'processing' : 'default'">
+                {{ row.clusterLock ? '已开启' : '未开启' }}
+              </Tag>
+              <span v-if="row.executing" class="text-primary text-[11px]">
+                执行中
+              </span>
+            </div>
+          </template>
+
+          <template #actions="{ row }">
+            <div
+              class="inline-flex items-center justify-center gap-1 whitespace-nowrap"
+            >
+              <Button
+                v-access:code="['ext:job-local:trigger']"
+                class="px-1"
+                :data-testid="`job-local-trigger-btn-${row.jobName}`"
+                :disabled="!canTriggerJob(row)"
                 size="small"
                 type="link"
+                @click="openTriggerModal(row)"
+              >
+                {{ $t('extJobLocal.actions.trigger') }}
+              </Button>
+
+              <Button
+                v-access:code="['ext:job-local:log']"
+                class="px-1"
+                :data-testid="`job-local-log-btn-${row.jobName}`"
+                size="small"
+                type="link"
+                @click="openLogsDrawer(row.jobName)"
+              >
+                {{ $t('extJobLocal.actions.logs') }}
+              </Button>
+
+              <Button
+                v-access:code="['ext:job-local:update']"
+                class="px-1"
+                :data-testid="`job-local-edit-btn-${row.jobName}`"
+                :disabled="!canEditJob(row)"
+                size="small"
+                type="link"
+                @click="openEditDrawer(row)"
+              >
+                {{ $t('extJobLocal.actions.edit') }}
+              </Button>
+
+              <Tooltip
+                v-if="!canDeleteJob(row)"
+                :title="$t('extJobLocal.messages.staticLockedDeleteTooltip')"
+              >
+                <span class="inline-flex">
+                  <Button
+                    v-access:code="['ext:job-local:delete']"
+                    class="px-1"
+                    danger
+                    :data-testid="`job-local-delete-btn-${row.jobName}`"
+                    disabled
+                    size="small"
+                    type="link"
+                  >
+                    {{ $t('extJobLocal.actions.delete') }}
+                  </Button>
+                </span>
+              </Tooltip>
+
+              <Button
+                v-else
+                v-access:code="['ext:job-local:delete']"
+                class="px-1"
+                danger
+                :data-testid="`job-local-delete-btn-${row.jobName}`"
+                size="small"
+                type="link"
+                @click="handleSingleDelete(row)"
               >
                 {{ $t('extJobLocal.actions.delete') }}
               </Button>
-            </Tooltip>
-
-            <Button
-              v-else
-              v-access:code="['ext:job-local:delete']"
-              danger
-              :data-testid="`job-local-delete-btn-${row.jobName}`"
-              size="small"
-              type="link"
-              @click="handleSingleDelete(row)"
-            >
-              {{ $t('extJobLocal.actions.delete') }}
-            </Button>
-          </div>
-        </template>
-      </Grid>
+            </div>
+          </template>
+        </Grid>
+      </div>
 
       <FormDrawer @saved="handleFormSaved" />
       <TriggerModal @triggered="handleTriggered" />

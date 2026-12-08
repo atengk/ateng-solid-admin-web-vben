@@ -8,7 +8,7 @@ import '@vben/styles';
 import '@vben/styles/antdv-next';
 
 import { useTitle } from '@vueuse/core';
-import { message } from 'antdv-next';
+import { ConfigProvider, message } from 'antdv-next';
 
 import { isServerErrorCode, registerRequestHandlers } from '#/api';
 import { $t, setupI18n } from '#/locales';
@@ -21,6 +21,7 @@ import {
 } from '#/store';
 import { registerSolidIcons } from '#/utils';
 
+import { renderLayeredAntdHolder } from './adapter/antd-layer';
 import { initComponentAdapter } from './adapter/component';
 import { initSetupVbenForm } from './adapter/form';
 import { initVbenVxeTable } from './adapter/vxe-table';
@@ -28,11 +29,14 @@ import App from './app.vue';
 import { resetDynamicRoutes, resetRoutes, router } from './router';
 
 async function bootstrap(namespace: string) {
-  // 1. 注册离线图标集、初始化组件适配器与 VBen 表单/表格底座
+  // 1. 注册离线图标集、初始化组件适配器与 VBen 表单/表格底座，并前置锁定 antd 全局浮层级联层
   registerSolidIcons();
   await initComponentAdapter();
   await initSetupVbenForm();
   initVbenVxeTable();
+  ConfigProvider.config({
+    holderRender: renderLayeredAntdHolder,
+  });
 
   const app = createApp(App);
 

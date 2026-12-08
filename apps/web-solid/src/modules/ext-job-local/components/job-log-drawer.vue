@@ -128,7 +128,7 @@ const [Grid, gridApi] = useVbenVxeGrid<JobLogVO, JobLogPageQuery>({
   },
   gridOptions: {
     columns: createJobLogColumns(),
-    height: 460,
+    height: 'auto',
     proxyConfig: {
       ajax: {
         query: async (params: VxeProxyQueryParams) => {
@@ -154,15 +154,15 @@ const [Grid, gridApi] = useVbenVxeGrid<JobLogVO, JobLogPageQuery>({
       keyField: 'id',
     },
     toolbarConfig: {
-      refresh: true,
-      zoom: true,
+      enabled: false,
     },
   },
 });
 
 const [Drawer, drawerApi] = useVbenDrawer<JobLogDrawerData>({
   cancelText: $t('extJobLocal.actions.close'),
-  class: 'w-[880px]',
+  class: 'w-[920px] max-w-[92vw]',
+  contentClass: 'flex flex-col overflow-hidden',
   destroyOnClose: true,
   onClosed: () => {
     cleanModalOpen.value = false;
@@ -180,6 +180,7 @@ const [Drawer, drawerApi] = useVbenDrawer<JobLogDrawerData>({
     queriedForCurrentOpen = false;
   },
   onOpened: () => {
+    void gridApi.grid?.recalculate?.(true);
     // 兜底：若复用缓存 DOM 未重新触发 Grid mount，则于打开过渡完成后补查
     if (!queriedForCurrentOpen) {
       void gridApi.query();
@@ -247,9 +248,12 @@ async function handleConfirmClean(): Promise<void> {
 
 <template>
   <Drawer>
-    <div class="flex flex-col gap-3" data-testid="job-local-log-drawer">
+    <div
+      class="flex h-full min-h-0 flex-col gap-3"
+      data-testid="job-local-log-drawer"
+    >
       <div
-        class="border-border bg-muted/40 flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-xs"
+        class="border-border bg-muted/40 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-xs"
       >
         <div class="flex flex-wrap items-center gap-2">
           <template v-if="filters.jobName">
@@ -274,13 +278,13 @@ async function handleConfirmClean(): Promise<void> {
           @click="openCleanModal"
         >
           <template #icon>
-            <IconifyIcon class="size-4" icon="ep:delete" />
+            <IconifyIcon class="size-3.5" icon="ep:delete" />
           </template>
           {{ $t('extJobLocal.logDrawer.cleanBtn') }}
         </Button>
       </div>
 
-      <div class="grid grid-cols-1 gap-2.5 md:grid-cols-4">
+      <div class="grid shrink-0 grid-cols-1 gap-2.5 md:grid-cols-4">
         <Input
           v-model:value="filters.jobName"
           allow-clear
@@ -307,11 +311,11 @@ async function handleConfirmClean(): Promise<void> {
         />
       </div>
 
-      <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex shrink-0 flex-wrap items-center justify-between gap-2">
         <DateRangePicker
           v-model:value="filters.fireTimeRange as any"
           allow-clear
-          class="w-full md:w-96"
+          class="w-full md:w-[400px]"
           format="YYYY-MM-DD HH:mm:ss"
           :placeholder="[
             $t('extJobLocal.logDrawer.fireTimePlaceholderStart'),
@@ -331,40 +335,44 @@ async function handleConfirmClean(): Promise<void> {
         </div>
       </div>
 
-      <Grid data-testid="job-local-log-table">
-        <template #status="{ row }">
-          <Tag :color="getJobLogStatusMeta(row.status).color">
-            {{ getJobLogStatusMeta(row.status).label }}
-          </Tag>
-        </template>
+      <div class="min-h-0 flex-1 overflow-hidden">
+        <Grid data-testid="job-local-log-table">
+          <template #status="{ row }">
+            <Tag :color="getJobLogStatusMeta(row.status).color">
+              {{ getJobLogStatusMeta(row.status).label }}
+            </Tag>
+          </template>
 
-        <template #triggerType="{ row }">
-          <Tag :color="getJobLogTriggerTypeMeta(row.triggerType).color">
-            {{ getJobLogTriggerTypeMeta(row.triggerType).label }}
-          </Tag>
-        </template>
+          <template #triggerType="{ row }">
+            <Tag :color="getJobLogTriggerTypeMeta(row.triggerType).color">
+              {{ getJobLogTriggerTypeMeta(row.triggerType).label }}
+            </Tag>
+          </template>
 
-        <template #durationMs="{ row }">
-          <span class="font-mono text-xs tabular-nums">
-            {{ formatDurationMs(row.durationMs) }}
-          </span>
-        </template>
+          <template #fireTime="{ row }">
+            <span class="font-mono text-xs tabular-nums">
+              {{ row.fireTime || '—' }}
+            </span>
+          </template>
 
-        <template #traceId="{ row }">
-          <span class="font-mono text-xs">{{ row.traceId || '—' }}</span>
-        </template>
+          <template #durationMs="{ row }">
+            <span class="font-mono text-xs tabular-nums">
+              {{ formatDurationMs(row.durationMs) }}
+            </span>
+          </template>
 
-        <template #actions="{ row }">
-          <Button
-            :data-testid="`job-local-log-detail-btn-${row.id}`"
-            size="small"
-            type="link"
-            @click.stop="openDetail(row)"
-          >
-            {{ $t('extJobLocal.actions.detail') }}
-          </Button>
-        </template>
-      </Grid>
+          <template #actions="{ row }">
+            <Button
+              :data-testid="`job-local-log-detail-btn-${row.id}`"
+              size="small"
+              type="link"
+              @click.stop="openDetail(row)"
+            >
+              {{ $t('extJobLocal.actions.detail') }}
+            </Button>
+          </template>
+        </Grid>
+      </div>
     </div>
 
     <Modal

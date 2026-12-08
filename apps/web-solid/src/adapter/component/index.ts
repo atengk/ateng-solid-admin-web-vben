@@ -89,6 +89,7 @@ import {
   MenuIconPicker,
 } from '#/components';
 
+import { wrapStandaloneAntdOverlay } from '../antd-layer';
 import { createThemeAwareButton } from './theme-aware-button';
 type AdapterUploadProps = UploadProps & {
   aspectRatio?: string;
@@ -305,34 +306,36 @@ async function previewImage(
     setup() {
       return () => {
         if (isUnmounted) return null;
-        return h(
-          PreviewGroup,
-          {
-            classes: { popup: { root: '!z-2000' } },
-            preview: {
-              open: open.value,
-              current: currentIndex,
-              onOpenChange: (value: boolean) => {
-                open.value = value;
-                if (!value) {
-                  setTimeout(() => {
-                    if (!isUnmounted && container) {
-                      isUnmounted = true;
-                      render(null, container);
-                      container.remove();
-                    }
-                  }, 300);
-                }
+        return wrapStandaloneAntdOverlay(() =>
+          h(
+            PreviewGroup,
+            {
+              classes: { popup: { root: '!z-2000' } },
+              preview: {
+                open: open.value,
+                current: currentIndex,
+                onOpenChange: (value: boolean) => {
+                  open.value = value;
+                  if (!value) {
+                    setTimeout(() => {
+                      if (!isUnmounted && container) {
+                        isUnmounted = true;
+                        render(null, container);
+                        container.remove();
+                      }
+                    }, 300);
+                  }
+                },
               },
             },
-          },
-          () =>
-            imageFiles.map((imgFile) =>
-              h(Image, {
-                key: imgFile.uid,
-                src: imgFile.url || imgFile.preview,
-              }),
-            ),
+            () =>
+              imageFiles.map((imgFile) =>
+                h(Image, {
+                  key: imgFile.uid,
+                  src: imgFile.url || imgFile.preview,
+                }),
+              ),
+          ),
         );
       };
     },
@@ -378,60 +381,62 @@ function cropImage(file: File, aspectRatio: string | undefined) {
           if (!objectUrl) {
             objectUrl = URL.createObjectURL(file);
           }
-          return h(
-            Modal,
-            {
-              open: open.value,
-              title: h('div', {}, [
-                $t('ui.crop.title'),
-                h(
-                  'span',
-                  {
-                    class: `${aspectRatio ? '' : 'hidden'} ml-2 text-sm text-gray-400 font-normal`,
-                  },
-                  $t('ui.crop.titleTip', [aspectRatio]),
-                ),
-              ]),
-              centered: true,
-              width: 548,
-              zIndex: 9999,
-              keyboard: false,
-              maskClosable: false,
-              closable: false,
-              cancelText: $t('common.cancel'),
-              okText: $t('ui.crop.confirm'),
-              destroyOnHidden: true,
-              onOk: async () => {
-                const cropper = cropperRef.value;
-                if (!cropper) {
-                  reject(new Error('Cropper not found'));
-                  closeModal();
-                  return;
-                }
-                try {
-                  const dataUrl = await cropper.getCropImage();
-                  if (dataUrl) {
-                    resolve(dataUrl);
-                  } else {
-                    reject(new Error($t('ui.crop.errorTip')));
+          return wrapStandaloneAntdOverlay(() =>
+            h(
+              Modal,
+              {
+                open: open.value,
+                title: h('div', {}, [
+                  $t('ui.crop.title'),
+                  h(
+                    'span',
+                    {
+                      class: `${aspectRatio ? '' : 'hidden'} ml-2 text-sm text-gray-400 font-normal`,
+                    },
+                    $t('ui.crop.titleTip', [aspectRatio]),
+                  ),
+                ]),
+                centered: true,
+                width: 548,
+                zIndex: 9999,
+                keyboard: false,
+                maskClosable: false,
+                closable: false,
+                cancelText: $t('common.cancel'),
+                okText: $t('ui.crop.confirm'),
+                destroyOnHidden: true,
+                onOk: async () => {
+                  const cropper = cropperRef.value;
+                  if (!cropper) {
+                    reject(new Error('Cropper not found'));
+                    closeModal();
+                    return;
                   }
-                } catch {
-                  reject(new Error($t('ui.crop.errorTip')));
-                } finally {
+                  try {
+                    const dataUrl = await cropper.getCropImage();
+                    if (dataUrl) {
+                      resolve(dataUrl);
+                    } else {
+                      reject(new Error($t('ui.crop.errorTip')));
+                    }
+                  } catch {
+                    reject(new Error($t('ui.crop.errorTip')));
+                  } finally {
+                    closeModal();
+                  }
+                },
+                onCancel() {
+                  resolve('');
                   closeModal();
-                }
+                },
               },
-              onCancel() {
-                resolve('');
-                closeModal();
-              },
-            },
-            () =>
-              h(VCropper, {
-                ref: (ref: any) => (cropperRef.value = ref),
-                img: objectUrl as string,
-                aspectRatio,
-              }),
+              () =>
+                h(VCropper, {
+                  ref: (ref: any) => (cropperRef.value = ref),
+                  img: objectUrl as string,
+                  aspectRatio,
+                }),
+            ),
           );
         };
       },

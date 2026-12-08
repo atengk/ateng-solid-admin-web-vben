@@ -6,6 +6,7 @@ import { preferences, usePreferences } from '@vben/preferences';
 
 import { App, ConfigProvider, StyleProvider, theme } from 'antdv-next';
 
+import { renderLayeredAntdHolder } from '#/adapter/antd-layer';
 import { antdLocale } from '#/locales';
 
 defineOptions({ name: 'App' });
@@ -32,7 +33,11 @@ const tokenTheme = computed(() => {
 watch(
   [tokenTheme, antdLocale],
   ([themeConfig, locale]) => {
-    ConfigProvider.config({ theme: themeConfig, locale });
+    ConfigProvider.config({
+      holderRender: renderLayeredAntdHolder,
+      locale,
+      theme: themeConfig,
+    });
   },
   { immediate: true },
 );

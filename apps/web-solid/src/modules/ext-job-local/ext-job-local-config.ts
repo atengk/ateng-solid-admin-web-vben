@@ -83,39 +83,45 @@ export function createExtJobLocalColumns(): VxeGridPropTypes.Columns<JobInfoVO> 
       visible: false,
     },
     {
+      align: 'left',
       field: 'jobName',
       minWidth: 200,
+      showOverflow: false,
       slots: { default: 'jobName' },
       title: $t('extJobLocal.columns.jobName'),
     },
     {
       field: 'triggerType',
+      showOverflow: false,
       slots: { default: 'triggerRule' },
       title: $t('extJobLocal.columns.triggerRule'),
-      width: 150,
+      width: 146,
     },
     {
       align: 'center',
       field: 'status',
+      showOverflow: false,
       slots: { default: 'status' },
       title: $t('extJobLocal.columns.status'),
-      width: 120,
+      width: 100,
     },
     {
       field: 'lastStatus',
+      showOverflow: false,
       slots: { default: 'lastRun' },
       title: $t('extJobLocal.columns.lastRun'),
-      width: 170,
+      width: 168,
     },
     {
       field: 'nextExecutionTime',
       slots: { default: 'nextExecutionTime' },
       title: $t('extJobLocal.columns.nextExecutionTime'),
-      width: 165,
+      width: 156,
     },
     {
       align: 'center',
       field: 'clusterLock',
+      showOverflow: false,
       slots: { default: 'clusterLock' },
       title: $t('extJobLocal.columns.clusterLock'),
       width: 82,
@@ -140,7 +146,7 @@ export function createExtJobLocalColumns(): VxeGridPropTypes.Columns<JobInfoVO> 
       showOverflow: false,
       slots: { default: 'actions' },
       title: $t('extJobLocal.columns.actions'),
-      width: 205,
+      width: 240,
     },
   ];
 }
@@ -151,8 +157,9 @@ export function createExtJobLocalColumns(): VxeGridPropTypes.Columns<JobInfoVO> 
 export function createJobLogColumns(): VxeGridPropTypes.Columns<JobLogVO> {
   return [
     {
+      align: 'left',
       field: 'jobName',
-      minWidth: 150,
+      minWidth: 120,
       title: $t('extJobLocal.logColumns.jobName'),
     },
     {
@@ -160,31 +167,34 @@ export function createJobLogColumns(): VxeGridPropTypes.Columns<JobLogVO> {
       field: 'status',
       slots: { default: 'status' },
       title: $t('extJobLocal.logColumns.status'),
-      width: 96,
+      width: 92,
     },
     {
       align: 'center',
       field: 'triggerType',
       slots: { default: 'triggerType' },
       title: $t('extJobLocal.logColumns.triggerType'),
-      width: 96,
+      width: 92,
     },
     {
+      align: 'center',
       field: 'fireTime',
+      slots: { default: 'fireTime' },
       title: $t('extJobLocal.logColumns.fireTime'),
-      width: 168,
+      width: 158,
     },
     {
-      align: 'right',
+      align: 'center',
       field: 'durationMs',
       slots: { default: 'durationMs' },
       title: $t('extJobLocal.logColumns.durationMs'),
-      width: 96,
+      width: 84,
     },
     {
+      align: 'left',
+      cellRender: { name: 'CellCopyText', props: { mono: true } },
       field: 'traceId',
-      minWidth: 160,
-      slots: { default: 'traceId' },
+      minWidth: 150,
       title: $t('extJobLocal.logColumns.traceId'),
     },
     {
@@ -194,7 +204,7 @@ export function createJobLogColumns(): VxeGridPropTypes.Columns<JobLogVO> {
       showOverflow: false,
       slots: { default: 'actions' },
       title: $t('extJobLocal.logColumns.actions'),
-      width: 84,
+      width: 72,
     },
   ];
 }
