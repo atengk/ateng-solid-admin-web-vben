@@ -29,6 +29,7 @@
 - **共享工具库**: [utils/index.ts](./apps/web-solid/src/utils/index.ts)（`avatar`、`dict`、`use-dict`、`icon`、`offline-icon-subsets`、`mask`、`password`、`tree`）
 - **核心与业务视图**: [dashboard](./apps/web-solid/src/views/dashboard/index.vue)（[dashboard-helper](./apps/web-solid/src/views/dashboard/dashboard-helper.ts)） · [_core](./apps/web-solid/src/views/_core/README.md) · `apps/web-solid/src/views/system/{user,role,menu,dept,post,dict,config,tenant,tenant-package,oper-log,login-log,online}/`
 - **Wave 2 登录扩展接缝**: 宿主 4 处扩展插槽新增 `login-tab`，可插拔接入短信/邮箱验证码登录扩展模块（`apps/web-solid/src/modules/ext-auth-otp/`）
+- **Wave 2 轻量定时任务扩展**: 平台级调度台账、白名单动态任务、Cron 5 次预演与日志详情抽屉模块（`apps/web-solid/src/modules/ext-job-local/`）
 
 ## 常用质量门禁与全栈命令
 
