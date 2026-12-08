@@ -10,7 +10,7 @@ import type {
 
 import type { VxeProxyQueryParams } from '#/adapter/vxe-table';
 
-import { computed, nextTick, reactive, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
 import { useVbenDrawer, useVbenModal } from '@vben/common-ui';
@@ -91,6 +91,7 @@ const canDeleteLogs = computed(() =>
 const cleanModalOpen = ref(false);
 const cleanLoading = ref(false);
 const retainDays = ref(30);
+let queriedForCurrentOpen = false;
 
 const filters = reactive<{
   fireTimeRange: [Dayjs | string, Dayjs | string] | undefined;
@@ -129,9 +130,9 @@ const [Grid, gridApi] = useVbenVxeGrid<JobLogVO, JobLogPageQuery>({
     columns: createJobLogColumns(),
     height: 460,
     proxyConfig: {
-      autoLoad: false,
       ajax: {
         query: async (params: VxeProxyQueryParams) => {
+          queriedForCurrentOpen = true;
           const normalized = normalizeJobLogSearchQuery({
             fireTimeRange: filters.fireTimeRange,
             jobName: filters.jobName,
@@ -166,7 +167,7 @@ const [Drawer, drawerApi] = useVbenDrawer<JobLogDrawerData>({
   onClosed: () => {
     cleanModalOpen.value = false;
   },
-  onOpenChange: async (isOpen) => {
+  onOpenChange: (isOpen) => {
     if (!isOpen) {
       return;
     }
@@ -176,8 +177,13 @@ const [Drawer, drawerApi] = useVbenDrawer<JobLogDrawerData>({
     filters.triggerType = undefined;
     filters.traceId = '';
     filters.fireTimeRange = undefined;
-    await nextTick();
-    await gridApi.query();
+    queriedForCurrentOpen = false;
+  },
+  onOpened: () => {
+    // 兜底：若复用缓存 DOM 未重新触发 Grid mount，则于打开过渡完成后补查
+    if (!queriedForCurrentOpen) {
+      void gridApi.query();
+    }
   },
   showConfirmButton: false,
   title: $t('extJobLocal.logDrawer.title'),
