@@ -512,6 +512,7 @@ export function useLoginAuth(options: UseLoginAuthOptions = {}) {
       throw new Error('服务端未返回有效的二阶段认证挑战令牌，请重新登录');
     }
     const setupRequired = Boolean(session.mfaSetupRequired);
+    // cspell:ignore-next-line
     const defaultMethods = setupRequired ? ['totp'] : ['totp', 'recovery_code'];
     const methods =
       Array.isArray(session.mfaMethods) && session.mfaMethods.length > 0
