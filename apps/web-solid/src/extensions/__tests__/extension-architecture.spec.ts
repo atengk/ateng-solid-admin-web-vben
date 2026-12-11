@@ -47,7 +47,7 @@ import LoginView from '#/views/_core/authentication/login.vue';
 import ProfileView from '#/views/_core/profile/index.vue';
 
 /**
- * VBen 可插拔扩展体系全链路单测：API 能力归一、视图短路径解析、三处核心壳位异步插槽及架构红线守卫。
+ * VBen 可插拔扩展体系全链路单测：API 能力归一、视图短路径解析、五处核心壳位异步插槽及架构红线守卫。
  *
  * @author Ateng
  * @since 2026-12-03
@@ -290,6 +290,12 @@ describe('vben pluggable extension architecture, view resolver, slots & guards',
       normalizeViewComponentPath('../modules/ext-file/views/index.vue'),
     ).toBe('/ext/file/index.vue');
     expect(
+      normalizeViewComponentPath('../modules/ext-auth-mfa/views/index.vue'),
+    ).toBe('/ext/auth-mfa/index.vue');
+    expect(normalizeViewComponentPath('ext/auth-mfa/index')).toBe(
+      '/ext/auth-mfa/index.vue',
+    );
+    expect(
       normalizeViewComponentPath(
         String.raw`..\modules\ext-Demo\views\Item\Index.vue`,
       ),
@@ -313,6 +319,7 @@ describe('vben pluggable extension architecture, view resolver, slots & guards',
     const pageMap = buildMergedPageMap(
       { '../views/system/user/index.vue': coreView },
       {
+        '../modules/ext-auth-mfa/views/index.vue': stubView,
         '../modules/ext-demo/views/item/index.vue': stubView,
         '../modules/ext-file/views/index.vue': stubView,
         '../modules/legacy-ignored/views/bad/index.vue': stubView,
@@ -321,6 +328,7 @@ describe('vben pluggable extension architecture, view resolver, slots & guards',
     );
 
     expect(pageMap['/system/user/index.vue']).toBe(coreView);
+    expect(pageMap['/ext/auth-mfa/index.vue']).toBe(stubView);
     expect(pageMap['/ext/demo/item/index.vue']).toBe(stubView);
     expect(pageMap['/ext/demo/no-dot/index.vue']).toBe(stubView);
     expect(pageMap['/ext/file/index.vue']).toBe(stubView);
@@ -639,10 +647,10 @@ describe('vben pluggable extension architecture, view resolver, slots & guards',
       });
       expect(useAuthStore().loginConfig).toBeNull();
       expect(loader).toHaveBeenCalledTimes(1);
-      // 响应式切换 target getter（login-extra -> login-tab 均使用 login 前哨上下文，切到 header-right 时自动转为 authenticated Fail-Closed 门控）
-      const dynamicTarget = ref<'header-right' | 'login-extra' | 'login-tab'>(
-        'login-extra',
-      );
+      // 响应式切换 target getter（login-extra -> login-tab -> login-challenge 均使用 login 前哨上下文，切到 header-right 时自动转为 authenticated Fail-Closed 门控）
+      const dynamicTarget = ref<
+        'header-right' | 'login-challenge' | 'login-extra' | 'login-tab'
+      >('login-extra');
       let reactiveSlotCount = 0;
       const modeHostApp = createApp(
         defineComponent({
@@ -674,6 +682,7 @@ describe('vben pluggable extension architecture, view resolver, slots & guards',
         slots: [
           { key: 'l1', loader, target: 'login-extra' },
           { key: 't1', loader, target: 'login-tab' },
+          { key: 'c1', loader, target: 'login-challenge' },
           { key: 'h1', loader, target: 'header-right' },
         ],
       });
@@ -681,6 +690,9 @@ describe('vben pluggable extension architecture, view resolver, slots & guards',
       await nextTick();
       expect(reactiveSlotCount).toBe(1);
       dynamicTarget.value = 'login-tab';
+      await nextTick();
+      expect(reactiveSlotCount).toBe(1);
+      dynamicTarget.value = 'login-challenge';
       await nextTick();
       expect(reactiveSlotCount).toBe(1);
       dynamicTarget.value = 'header-right';

@@ -41,13 +41,19 @@ export interface AdminLoginRequest {
   extras?: Record<string, string>;
 }
 
-/** 管理端登录成功会话摘要 */
+/** 管理端登录成功会话或二阶段挑战响应摘要 */
 export interface AdminLoginVO {
-  tokenName: string;
-  tokenValue: string;
   expireIn: number;
+  mfaChallengeExpireSeconds?: null | number;
+  mfaChallengeToken?: null | string;
+  mfaMethods?: string[];
+  mfaRecoveryCodes?: null | string[];
+  mfaRequired?: boolean;
+  mfaSetupRequired?: boolean;
   tenantId: string;
   tenantName: string;
+  tokenName?: null | string;
+  tokenValue?: null | string;
 }
 
 /** 高频鉴权与工作台轻量身份摘要（GET /admin/auth/info） */

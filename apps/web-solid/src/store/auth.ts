@@ -1,6 +1,11 @@
 import type { Router } from 'vue-router';
 
-import type { AdminLoginRequest, AdminProfileVO, LoginConfigVO } from '#/api';
+import type {
+  AdminLoginRequest,
+  AdminLoginVO,
+  AdminProfileVO,
+  LoginConfigVO,
+} from '#/api';
 
 import { computed, ref } from 'vue';
 
@@ -69,6 +74,13 @@ function clearPasswordReminderDismissals(): void {
   } catch {
     // 会话存储受限时静默忽略
   }
+}
+
+/** 管理端登录请求结果：区分直接认证完成态与二阶段 MFA 挑战拦截态 */
+export interface AdminLoginAttemptResult {
+  challengeRequired: boolean;
+  profile?: AdminProfileVO;
+  session: AdminLoginVO;
 }
 
 export const useAuthStore = defineStore('auth', () => {
@@ -187,25 +199,56 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   /**
-   * 提交管理端登录：签发裸 `satoken-admin` 令牌后立即拉取 `/admin/auth/info` 完整同步权限与租户上下文；
-   * 若身份拉取失败则回滚局部会话，防止登录页残留半登录态令牌。
+   * 提交管理端登录：
+   * 命中二阶段 MFA 挑战（`mfaRequired=true`）时不写入 `accessToken` 亦不拉取 `/admin/auth/info`；
+   * 强制首绑完成并返回 `mfaRecoveryCodes` 时签发 `accessToken` 供恢复码确认后延迟水合；
+   * 其余常规登录签发裸 `satoken-admin` 令牌后立即拉取 `/admin/auth/info`，若失败则回滚局部会话。
    */
-  async function login(payload: AdminLoginRequest): Promise<AdminProfileVO> {
+  async function login(
+    payload: AdminLoginRequest,
+  ): Promise<AdminLoginAttemptResult> {
     loginLoading.value = true;
     let tokenIssued = false;
     try {
       const session = await loginApi(payload);
       resetSessionExpiredCooldown();
 
+      if (session.mfaRequired) {
+        return {
+          challengeRequired: true,
+          session,
+        };
+      }
+
+      const tokenValue = session.tokenValue?.trim();
+      if (!tokenValue) {
+        throw new Error('服务端未返回有效的管理端访问令牌');
+      }
+
       const effectiveTenantId = session.tenantId?.trim() || DEFAULT_TENANT_ID;
       sessionStore.inferTenantEnabledFromId(effectiveTenantId);
       useTenantStore().recordLoginTenant(effectiveTenantId, session.tenantName);
 
       clearPasswordReminderDismissals();
-      accessStore.setAccessToken(session.tokenValue);
+      accessStore.setAccessToken(tokenValue);
       tokenIssued = true;
 
-      return await fetchUserInfo();
+      const hasRecoveryCodes =
+        Array.isArray(session.mfaRecoveryCodes) &&
+        session.mfaRecoveryCodes.some((item) => Boolean(item?.trim()));
+      if (hasRecoveryCodes) {
+        return {
+          challengeRequired: false,
+          session,
+        };
+      }
+
+      const profile = await fetchUserInfo();
+      return {
+        challengeRequired: false,
+        profile,
+        session,
+      };
     } catch (error) {
       if (tokenIssued) {
         clearLocalSession();

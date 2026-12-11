@@ -7,7 +7,7 @@ import { useResolvedExtensionSlots } from './use-extension-slots';
 
 /**
  * 轻量异步扩展插槽宿主组件（仅用于 `login-extra` 与 `header-right` 核心壳位）。
- * `login-tab` 与 `profile-tab` 由各自宿主视图内联页签容器渲染，以保持原生表单控制与 ARIA Tablist 语义。
+ * `login-tab`、`login-challenge` 与 `profile-tab` 由各自宿主视图内联容器渲染，以保持原生表单控制、MFA 挑战独占视图与 ARIA Tablist 语义。
  * 当后端未启用匹配扩展时完全不渲染容器节点与异步组件，实现零视觉与请求残留。
  *
  * @author Ateng
@@ -21,13 +21,16 @@ const props = defineProps<{
    */
   slotProps?: Record<string, unknown>;
   /**
-   * 挂载目标壳位标识（`login-tab` 与 `profile-tab` 由各自宿主视图内联渲染）
+   * 挂载目标壳位标识（`login-tab`、`login-challenge` 与 `profile-tab` 由各自宿主视图内联渲染）
    */
-  target: Exclude<SolidSlotTarget, 'login-tab' | 'profile-tab'>;
+  target: Exclude<
+    SolidSlotTarget,
+    'login-challenge' | 'login-tab' | 'profile-tab'
+  >;
 }>();
 
 const OUTLET_STYLE_MAP: Record<
-  Exclude<SolidSlotTarget, 'login-tab' | 'profile-tab'>,
+  Exclude<SolidSlotTarget, 'login-challenge' | 'login-tab' | 'profile-tab'>,
   string
 > = {
   'header-right': 'flex shrink-0 items-center gap-2',
@@ -35,7 +38,7 @@ const OUTLET_STYLE_MAP: Record<
 };
 
 const OUTLET_TESTID_MAP: Record<
-  Exclude<SolidSlotTarget, 'login-tab' | 'profile-tab'>,
+  Exclude<SolidSlotTarget, 'login-challenge' | 'login-tab' | 'profile-tab'>,
   string
 > = {
   'header-right': 'extension-slot-header-right',

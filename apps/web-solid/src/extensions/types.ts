@@ -9,11 +9,12 @@ import type { RouteRecordRaw } from 'vue-router';
  */
 
 /**
- * 唯一允许异步挂载扩展组件的四处核心壳位标识。
+ * 唯一允许异步挂载扩展组件的五处核心壳位标识。
  */
 export const SOLID_SLOT_TARGETS = [
   'login-tab',
   'login-extra',
+  'login-challenge',
   'header-right',
   'profile-tab',
 ] as const;
@@ -88,7 +89,7 @@ export interface SolidSlotContext {
  */
 export interface SolidExtensionSlot {
   /**
-   * 目标核心壳位（仅允许 login-tab / login-extra / header-right / profile-tab）
+   * 目标核心壳位（仅允许 login-tab / login-extra / login-challenge / header-right / profile-tab）
    */
   target: SolidSlotTarget;
   /**
@@ -134,7 +135,7 @@ export interface SolidModuleDescriptor {
    */
   protectedRoutes?: RouteRecordRaw[];
   /**
-   * 声明挂载至四处核心壳位的异步插槽列表
+   * 声明挂载至五处核心壳位的异步插槽列表
    */
   slots?: SolidExtensionSlot[];
 }
@@ -208,6 +209,10 @@ export interface SolidLoginTabSlotProps {
    */
   clearError: () => void;
   /**
+   * 清理宿主顶部扩展操作提示横幅
+   */
+  clearNotice?: () => void;
+  /**
    * 登录前置安全配置是否已就绪
    */
   configReady: boolean;
@@ -239,6 +244,10 @@ export interface SolidLoginTabSlotProps {
    * 上报扩展前置交互错误至宿主统一横幅/锁定/租户聚焦处理
    */
   reportError: (error: unknown, fallbackMessage?: string) => void;
+  /**
+   * 上报扩展操作提示至宿主顶部提示横幅（如验证码已发送）
+   */
+  reportNotice?: (notice: SolidLoginNoticePayload | string) => void;
   /**
    * 当前渲染页签的插槽唯一键
    */
@@ -308,6 +317,10 @@ export interface SolidLoginExtraSlotProps {
    */
   clearError: () => void;
   /**
+   * 清理宿主顶部扩展操作提示横幅
+   */
+  clearNotice?: () => void;
+  /**
    * 静默清除登录扩展覆盖层（不触发 onCancel 回调）
    */
   clearLoginOverlay: () => void;
@@ -336,6 +349,10 @@ export interface SolidLoginExtraSlotProps {
    */
   reportError: (error: unknown, fallbackMessage?: string) => void;
   /**
+   * 上报扩展操作提示至宿主顶部提示横幅（如验证码已发送）
+   */
+  reportNotice?: (notice: SolidLoginNoticePayload | string) => void;
+  /**
    * 设置或更新登录扩展覆盖层
    */
   setLoginOverlay: (overlay: null | SolidLoginOverlay) => void;
@@ -355,6 +372,108 @@ export interface SolidLoginExtraSlotProps {
    * 触发宿主公共租户编码表单校验
    */
   validateTenantCode: () => Promise<boolean>;
+}
+
+/**
+ * 登录页扩展通过宿主顶部提示槽展示操作反馈的结构化载荷。
+ */
+export interface SolidLoginNoticePayload {
+  /**
+   * 面向用户的提示文本
+   */
+  message: string;
+  /**
+   * 稳定定位标识（缺省由宿主默认为 `login-notice-alert`）
+   */
+  testId?: string;
+}
+
+/**
+ * 一阶段认证通过后触发的二阶段登录挑战上下文（扩展无关契约）。
+ */
+export interface SolidLoginChallengeContext {
+  /**
+   * 一次性高熵挑战令牌
+   */
+  challengeToken: string;
+  /**
+   * 挑战类型标识（如 `mfa`）
+   */
+  challengeType: 'mfa';
+  /**
+   * 挑战令牌剩余有效秒数
+   */
+  expireSeconds: number;
+  /**
+   * 当前挑战允许使用的认证方式集合
+   */
+  methods: readonly string[];
+  /**
+   * 强制首绑确认后一次性下发的应急恢复码列表（非空时停留在确认态）
+   */
+  recoveryCodes?: readonly string[];
+  /**
+   * 是否需要进入强制首绑初始化流程
+   */
+  setupRequired: boolean;
+  /**
+   * 挑战期间绑定的目标租户编码
+   */
+  tenantCode: string;
+}
+
+/**
+ * 登录页宿主向 `login-challenge` 壳位组件透传的只读挑战状态与受控二阶段提交动作。
+ */
+export interface SolidLoginChallengeSlotProps {
+  /**
+   * 取消当前二阶段挑战并返回一阶段登录视图
+   */
+  cancelChallenge: () => void;
+  /**
+   * 当前激活的二阶段挑战上下文
+   */
+  challenge: SolidLoginChallengeContext;
+  /**
+   * 清理宿主错误横幅与账号维度锁定提示（保留 IP 维度锁定）
+   */
+  clearError: () => void;
+  /**
+   * 清理宿主顶部扩展提示横幅
+   */
+  clearNotice: () => void;
+  /**
+   * 确认恢复码已妥善保存后完成最终身份拉取与工作台跳转
+   */
+  completeAuthenticatedLogin: () => Promise<void>;
+  /**
+   * 登录前只读扩展能力上下文
+   */
+  context: SolidSlotContext;
+  /**
+   * 是否处于 IP 维度防爆破锁定状态
+   */
+  isIpLocked: boolean;
+  /**
+   * 是否处于任意维度登录锁定状态
+   */
+  isLocked: boolean;
+  /**
+   * 上报二阶段交互异常至宿主顶部错误横幅/锁定倒计时
+   */
+  reportError: (error: unknown, fallbackMessage?: string) => void;
+  /**
+   * 上报操作成功或引导提示至宿主顶部提示横幅
+   */
+  reportNotice: (notice: SolidLoginNoticePayload | string) => void;
+  /**
+   * 提交二阶段挑战授权载荷（由宿主统一收口令牌签发、恢复码拦截与路由跳转）
+   */
+  submitChallengeGrant: (payload: SolidGrantLoginPayload) => Promise<void>;
+  /**
+   * 宿主当前是否正在提交二阶段认证请求
+   */
+  submitting: boolean;
 }
 
 declare module 'vue-router' {

@@ -113,7 +113,9 @@ export function useResolvedExtensionSlots(
 ) {
   const slotContext = useExtensionSlotContext(() => {
     const resolvedTarget = toValue(target);
-    return resolvedTarget === 'login-tab' || resolvedTarget === 'login-extra'
+    return resolvedTarget === 'login-tab' ||
+      resolvedTarget === 'login-extra' ||
+      resolvedTarget === 'login-challenge'
       ? 'login'
       : 'authenticated';
   });
