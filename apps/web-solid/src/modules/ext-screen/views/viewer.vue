@@ -6,10 +6,11 @@ import { useRoute, useRouter } from 'vue-router';
 
 import { IconifyIcon } from '@vben/icons';
 
+import { useEventListener } from '@vueuse/core';
 import { Button, Result, Skeleton } from 'antdv-next';
 
 import { resolveContextualErrorMessage } from '#/api';
-import { useTenantStore } from '#/store';
+import { ACTIVE_TENANT_STORAGE_KEY, useTenantStore } from '#/store';
 
 import {
   getScreenRuntimeApi,
@@ -112,6 +113,19 @@ watch(
     }
   },
 );
+
+if (typeof window !== 'undefined') {
+  useEventListener(window, 'storage', (event: Event) => {
+    const storageEvent = event as StorageEvent;
+    if (storageEvent.key !== ACTIVE_TENANT_STORAGE_KEY) {
+      return;
+    }
+    const nextTenant = storageEvent.newValue?.trim() || '0';
+    if (nextTenant !== tenantStore.activeTenantId) {
+      tenantStore.activeTenantId = nextTenant;
+    }
+  });
+}
 
 onMounted(() => {
   void loadAndConnect();

@@ -33,6 +33,7 @@
 - **Wave 2 轻量定时任务扩展**: 平台级调度台账、白名单动态任务、Cron 5 次预演与日志详情抽屉模块（`apps/web-solid/src/modules/ext-job-local/`）
 - **Wave 3 P0 多因素认证扩展**: 依托登录页 `login-challenge`（支持强制首绑 `SETUP` 扫码与 `VERIFY` 常规/一次性恢复码双模态验证，恢复码确认前原地停留防丢失）、个人中心 `profile-tab` 自助扫码绑码/二次核验重生成与解绑模块，以及 `/ext/auth-mfa` 管理台台账与紧急强退视图（`apps/web-solid/src/modules/ext-auth-mfa/`）
 - **Wave 3 P0 开放平台与出站 Webhook 扩展**: `/ext/open-platform` 四 Tab VxeGrid 工作台（开放应用、Webhook 订阅、API 调用日志、Webhook 投递台账），落实 `ak_`/`sk_`/`whsec_` 一次性弹窗明文闭窗清零、宽限双密钥轮换吊销、Webhook 熔断复位/测试推送及失败重放与权限矩阵（[`modules/ext-open-platform/`](./apps/web-solid/src/modules/ext-open-platform/index.ts) · [单测](./apps/web-solid/src/modules/ext-open-platform/__tests__/ext-open-platform.spec.ts)）
+- **Wave 3 P0 实时数据大屏扩展**: VBen 端遵循不内置编排设计器的只读治理定位（`/ext/screen` 大屏治理与模板新建/发布/下线/JSON 脱敏导出导入及一次性 `scr_` 分享管理、`/ext/screen/viewer/:id` 全屏 1920×1080 运行态，以及 `/screen/share/:shareToken` 免登录口令解锁投屏、WS/降级静默轮询、4002 停播联动与跨标签页超管切换租户退出联动）（[`modules/ext-screen/`](./apps/web-solid/src/modules/ext-screen/index.ts) · [单测](./apps/web-solid/src/modules/ext-screen/__tests__/ext-screen.spec.ts)）
 
 ## 常用质量门禁与全栈命令
 
