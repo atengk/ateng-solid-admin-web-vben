@@ -30,6 +30,7 @@
     "execa",
     "feishu",
     "gitee",
+    "hmac",
     "iconify",
     "iconoir",
     "indexeddb",
@@ -67,6 +68,7 @@
     "shadcn",
     "sonner",
     "sortablejs",
+    "ssrf",
     "styl",
     "tabler",
     "taze",
@@ -89,6 +91,7 @@
     "vnode",
     "vueuse",
     "wecom",
+    "whsec",
     "yxxx"
   ],
   "ignorePaths": [
