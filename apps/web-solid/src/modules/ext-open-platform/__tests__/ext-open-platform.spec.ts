@@ -407,6 +407,20 @@ function setInputValueByTestId(
   input.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
+function findCheckboxInputByCode(
+  root: ParentNode,
+  groupTestId: string,
+  code: string,
+): HTMLInputElement | null {
+  const labels = root.querySelectorAll(`[data-testid="${groupTestId}"] label`);
+  for (const label of labels) {
+    if (label.textContent?.includes(code)) {
+      return label.querySelector('input[type="checkbox"]');
+    }
+  }
+  return null;
+}
+
 describe('ext-open-platform module (#210)', () => {
   const currentFileDir = dirname(fileURLToPath(import.meta.url));
   const moduleRoot = resolve(currentFileDir, '..');
@@ -906,9 +920,12 @@ describe('ext-open-platform module (#210)', () => {
         '新建测试应用',
       );
 
-      const scopeCheckbox = document.body.querySelector(
-        '[data-testid="open-app-scopes-group"] input[value="user:read"]',
-      ) as HTMLInputElement | null;
+      const scopeCheckbox = findCheckboxInputByCode(
+        document.body,
+        'open-app-scopes-group',
+        'user:read',
+      );
+      expect(scopeCheckbox).not.toBeNull();
       scopeCheckbox?.click();
       await flushUi();
 
@@ -1085,9 +1102,11 @@ describe('ext-open-platform module (#210)', () => {
         'https://partner.example.com/hook',
       );
 
-      const eventCheckbox = document.body.querySelector(
-        '[data-testid="open-webhook-events-group"] input[value="user.created"]',
-      ) as HTMLInputElement | null;
+      const eventCheckbox = findCheckboxInputByCode(
+        document.body,
+        'open-webhook-events-group',
+        'user.created',
+      );
       expect(eventCheckbox).not.toBeNull();
       if (eventCheckbox && !eventCheckbox.checked) {
         eventCheckbox.click();

@@ -24,6 +24,11 @@ export interface SecretRotateModalData {
 
 defineOptions({ name: 'SecretRotateModal' });
 
+const props = defineProps<{
+  /** 外部提交加载状态 */
+  loading?: boolean;
+}>();
+
 const emit = defineEmits<{
   confirm: [
     payload: {
@@ -38,14 +43,12 @@ const targetId = ref('');
 const targetLabel = ref('开放应用');
 const targetName = ref('');
 const gracePeriodHours = ref<GracePeriodHours>(24);
-const submitting = ref(false);
 
 function resetState(): void {
   targetId.value = '';
   targetLabel.value = '开放应用';
   targetName.value = '';
   gracePeriodHours.value = 24;
-  submitting.value = false;
 }
 
 const [Modal, modalApi] = useVbenModal<SecretRotateModalData>({
@@ -64,14 +67,13 @@ const [Modal, modalApi] = useVbenModal<SecretRotateModalData>({
     targetLabel.value = data?.targetLabel?.trim() || '开放应用';
     targetName.value = data?.targetName?.trim() ?? '';
     gracePeriodHours.value = 24;
-    submitting.value = false;
     modalApi.setState({ title: `轮换${targetLabel.value}密钥` });
   },
   title: '轮换密钥',
 });
 
 function handleConfirm(): void {
-  if (!targetId.value || submitting.value) {
+  if (!targetId.value || props.loading) {
     return;
   }
   emit('confirm', {
@@ -80,20 +82,6 @@ function handleConfirm(): void {
     targetName: targetName.value,
   });
 }
-
-function setSubmitting(loading: boolean): void {
-  submitting.value = loading;
-  modalApi.setState({ confirmLoading: loading, submitting: loading });
-}
-
-async function closeModal(): Promise<void> {
-  await modalApi.close();
-}
-
-defineExpose({
-  closeModal,
-  setSubmitting,
-});
 </script>
 
 <template>
@@ -141,12 +129,12 @@ defineExpose({
 
     <template #footer>
       <div class="flex items-center justify-end gap-2">
-        <Button :disabled="submitting" @click="() => modalApi.close()">
+        <Button :disabled="props.loading" @click="() => modalApi.close()">
           取消
         </Button>
         <Button
           data-testid="open-secret-rotate-confirm-btn"
-          :loading="submitting"
+          :loading="props.loading"
           type="primary"
           @click="handleConfirm"
         >

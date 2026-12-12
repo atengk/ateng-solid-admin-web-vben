@@ -203,7 +203,7 @@ export function createOpenWebhookSearchSchema(
 }
 
 /**
- * Tab 2：Webhook 订阅端点列配置（默认可见列宽总和 1142px <= 1146px）。
+ * Tab 2：Webhook 订阅端点列配置（默认可见列宽总和 1144px <= 1146px）。
  */
 export function createOpenWebhookColumns(): VxeGridPropTypes.Columns<OpenWebhookVO> {
   return [
@@ -216,7 +216,7 @@ export function createOpenWebhookColumns(): VxeGridPropTypes.Columns<OpenWebhook
     {
       align: 'left',
       field: 'webhookName',
-      minWidth: 120,
+      minWidth: 116,
       slots: { default: 'webhookName' },
       title: '订阅名称',
     },
@@ -225,12 +225,12 @@ export function createOpenWebhookColumns(): VxeGridPropTypes.Columns<OpenWebhook
       field: 'appName',
       slots: { default: 'appName' },
       title: '关联应用',
-      width: 104,
+      width: 92,
     },
     {
       align: 'left',
       field: 'targetUrlMasked',
-      minWidth: 144,
+      minWidth: 132,
       slots: { default: 'targetUrlMasked' },
       title: '回调地址',
     },
@@ -240,7 +240,7 @@ export function createOpenWebhookColumns(): VxeGridPropTypes.Columns<OpenWebhook
       showOverflow: false,
       slots: { default: 'subscribedEvents' },
       title: '订阅事件',
-      width: 118,
+      width: 136,
     },
     {
       align: 'center',
@@ -248,7 +248,7 @@ export function createOpenWebhookColumns(): VxeGridPropTypes.Columns<OpenWebhook
       showOverflow: false,
       slots: { default: 'status' },
       title: '端点状态',
-      width: 144,
+      width: 140,
     },
     {
       align: 'left',
@@ -256,14 +256,14 @@ export function createOpenWebhookColumns(): VxeGridPropTypes.Columns<OpenWebhook
       showOverflow: false,
       slots: { default: 'hasSecondarySecret' },
       title: '副密钥宽限',
-      width: 136,
+      width: 176,
     },
     {
       align: 'center',
       field: 'lastDeliveryTime',
       slots: { default: 'lastDeliveryTime' },
       title: '最近投递',
-      width: 136,
+      width: 132,
     },
     {
       align: 'right',
@@ -286,7 +286,7 @@ export function createOpenWebhookColumns(): VxeGridPropTypes.Columns<OpenWebhook
       showOverflow: false,
       slots: { default: 'actions' },
       title: '操作',
-      width: 240,
+      width: 220,
     },
   ];
 }

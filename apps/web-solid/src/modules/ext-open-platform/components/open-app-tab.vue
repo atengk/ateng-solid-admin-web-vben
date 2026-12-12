@@ -79,10 +79,7 @@ const [FormDrawer, formDrawerApi] = useVbenDrawer({
   connectedComponent: OpenAppFormDrawer,
 });
 
-const rotateModalRef = ref<null | {
-  closeModal: () => Promise<void>;
-  setSubmitting: (loading: boolean) => void;
-}>(null);
+const rotateSubmitting = ref(false);
 
 const [RotateModal, rotateModalApi] = useVbenModal({
   connectedComponent: SecretRotateModal,
@@ -174,12 +171,16 @@ async function handleConfirmRotate(payload: {
   gracePeriodHours: GracePeriodHours;
   id: string;
 }): Promise<void> {
-  rotateModalRef.value?.setSubmitting(true);
+  if (rotateSubmitting.value) {
+    return;
+  }
+  rotateSubmitting.value = true;
+  rotateModalApi.setState({ confirmLoading: true, submitting: true });
   try {
     const rotated = await rotateOpenAppSecretApi(payload.id, {
       gracePeriodHours: payload.gracePeriodHours,
     });
-    await rotateModalRef.value?.closeModal();
+    await rotateModalApi.close();
     showOneTimeSecret('rotate', rotated);
     await gridApi.query();
   } catch (error) {
@@ -187,7 +188,8 @@ async function handleConfirmRotate(payload: {
       resolveContextualErrorMessage(error, '轮换开放应用密钥失败，请稍后重试'),
     );
   } finally {
-    rotateModalRef.value?.setSubmitting(false);
+    rotateSubmitting.value = false;
+    rotateModalApi.setState({ confirmLoading: false, submitting: false });
   }
 }
 
@@ -340,7 +342,7 @@ function handleDeleteApp(row: OpenAppVO): void {
         <template #hasSecondarySecret="{ row }">
           <div
             v-if="row.hasSecondarySecret"
-            class="inline-flex items-center gap-1.5"
+            class="inline-flex max-w-full items-center gap-1"
           >
             <Tooltip
               :title="
@@ -349,7 +351,7 @@ function handleDeleteApp(row: OpenAppVO): void {
                   : '副密钥宽限有效中'
               "
             >
-              <Tag class="tabular-nums" color="warning">
+              <Tag class="!me-0 min-w-0 truncate tabular-nums" color="warning">
                 {{
                   formatSecondaryGraceRemaining(row.secondarySecretExpireTime)
                 }}
@@ -357,7 +359,7 @@ function handleDeleteApp(row: OpenAppVO): void {
             </Tooltip>
             <Button
               v-access:code="[OPEN_PLATFORM_PERMS.ROTATE_SECRET]"
-              class="px-0"
+              class="shrink-0 px-0"
               danger
               :data-testid="`open-app-revoke-secondary-btn-${row.id}`"
               size="small"
@@ -436,7 +438,7 @@ function handleDeleteApp(row: OpenAppVO): void {
       @saved="handleAppSaved"
     />
 
-    <RotateModal ref="rotateModalRef" @confirm="handleConfirmRotate" />
+    <RotateModal :loading="rotateSubmitting" @confirm="handleConfirmRotate" />
     <SecretOnceModal />
   </div>
 </template>
