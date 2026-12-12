@@ -35,6 +35,29 @@ export default defineConfig(async (config) => {
       timeout: 1_800_000,
       ws: false,
     },
+    // === EXT:SCREEN_PROXY:START ===
+    '/admin/ext/screen/ws': {
+      changeOrigin: shouldChangeProxyOrigin(proxyTarget),
+      proxyTimeout: 3_600_000,
+      target: proxyTarget,
+      timeout: 3_600_000,
+      ws: true,
+    },
+    '/public/ext/screen/ws': {
+      changeOrigin: shouldChangeProxyOrigin(proxyTarget),
+      proxyTimeout: 3_600_000,
+      target: proxyTarget,
+      timeout: 3_600_000,
+      ws: true,
+    },
+    '/public/ext/screen': {
+      changeOrigin: shouldChangeProxyOrigin(proxyTarget),
+      proxyTimeout: 60_000,
+      target: proxyTarget,
+      timeout: 60_000,
+      ws: false,
+    },
+    // === EXT:SCREEN_PROXY:END ===
     '/admin': {
       changeOrigin: shouldChangeProxyOrigin(proxyTarget),
       proxyTimeout: 120_000,

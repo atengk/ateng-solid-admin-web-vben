@@ -1,4 +1,10 @@
-import { BarChart, LineChart, PieChart, RadarChart } from 'echarts/charts';
+import {
+  BarChart,
+  GaugeChart,
+  LineChart,
+  PieChart,
+  RadarChart,
+} from 'echarts/charts';
 import {
   DatasetComponent,
   GraphicComponent,
@@ -26,6 +32,7 @@ echarts.use([
   DatasetComponent,
   TransformComponent,
   BarChart,
+  GaugeChart,
   LineChart,
   LabelLayout,
   LegacyGridContainLabel,
@@ -37,4 +44,5 @@ echarts.use([
 ]);
 export type { ECOption } from './types';
 
+export { echarts };
 export default echarts;
