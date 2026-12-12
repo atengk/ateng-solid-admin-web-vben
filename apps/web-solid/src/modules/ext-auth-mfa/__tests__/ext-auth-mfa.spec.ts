@@ -20,6 +20,7 @@ import type {
   LoginConfigVO,
   PageResult,
   PersonalProfileVO,
+  RouteMenuVO,
 } from '#/api';
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -62,6 +63,7 @@ const apiMocks = vi.hoisted(() => ({
   confirmPersonalMfaBindApi:
     vi.fn<(data: MfaBindConfirmRequest) => Promise<MfaRecoveryCodesVO>>(),
   getAuthInfoApi: vi.fn<() => Promise<AdminProfileVO>>(),
+  getAuthRoutesApi: vi.fn<() => Promise<RouteMenuVO[]>>().mockResolvedValue([]),
   getCaptcha: vi.fn<() => Promise<CaptchaVO>>(),
   getDictDataByTypeApi: vi.fn().mockResolvedValue([]),
   getLoginConfigApi: vi.fn<() => Promise<LoginConfigVO>>(),
@@ -88,6 +90,7 @@ vi.mock('#/api', async () => {
   return {
     ...actual,
     getAuthInfoApi: apiMocks.getAuthInfoApi,
+    getAuthRoutesApi: apiMocks.getAuthRoutesApi,
     getCaptcha: apiMocks.getCaptcha,
     getDictDataByTypeApi: apiMocks.getDictDataByTypeApi,
     getLoginConfigApi: apiMocks.getLoginConfigApi,
@@ -810,6 +813,7 @@ describe('vben login-challenge slot & ext-auth-mfa module (#203)', () => {
     accessStore.setIsAccessChecked(true);
     authStore.setHasAccessibleMenus(true);
     await authStore.fetchUserInfo();
+    apiMocks.getAuthRoutesApi.mockResolvedValueOnce([]);
     await tenantStore.switchTenant('2001', router);
     accessStore.setIsAccessChecked(true);
 
@@ -868,9 +872,20 @@ describe('vben login-challenge slot & ext-auth-mfa module (#203)', () => {
           ),
         ).not.toBeNull();
       });
-      const passwordRadio = document.body.querySelector(
-        '[data-testid="profile-mfa-verify-mode-select"] input[value="password"]',
-      ) as HTMLInputElement;
+      const modeSelect = document.body.querySelector(
+        '[data-testid="profile-mfa-verify-mode-select"]',
+      );
+      const passwordLabel = [
+        ...(modeSelect?.querySelectorAll('label') ?? []),
+      ].find((el) => el.textContent?.includes('当前登录密码'));
+      const passwordRadio = passwordLabel?.querySelector(
+        'input[type="radio"]',
+      ) as HTMLInputElement | null;
+      if (!passwordRadio) {
+        throw new Error('Password radio input not found');
+      }
+      passwordRadio.checked = true;
+      passwordRadio.dispatchEvent(new Event('change', { bubbles: true }));
       passwordRadio.click();
       await flushUi();
       await setInputValue(
