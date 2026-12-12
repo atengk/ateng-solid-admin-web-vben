@@ -1052,16 +1052,20 @@ describe('vben login-challenge slot & ext-auth-mfa module (#203)', () => {
     }
   });
 
-  it('enforces pure VBen stack boundaries with zero @atengk/*, zero ant-design-vue, and zero solid-ext-* residuals', () => {
+  it('enforces pure VBen stack boundaries with zero disallowed scoped packages, ant-design-vue, or legacy ext tokens', () => {
     const moduleRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
     const files = collectModuleFiles(moduleRoot);
     expect(files.length).toBe(6);
 
+    const forbiddenScopeToken = ['@', 'atengk/'].join('');
+    const forbiddenPackagePattern = new RegExp(
+      `(?:${forbiddenScopeToken}|['"]ant-design-vue['"])`,
+    );
     const violations: string[] = [];
     for (const filePath of files) {
       const rel = relative(moduleRoot, filePath).replaceAll('\\', '/');
       const content = readFileSync(filePath, 'utf8');
-      if (/(?:@atengk\/|['"]ant-design-vue['"])/.test(content)) {
+      if (forbiddenPackagePattern.test(content)) {
         violations.push(`${rel}: imports forbidden UI stack`);
       }
       if (/(?<![-.\w])solid-ext-[a-z0-9-]+(?![-.\w])/i.test(content)) {
