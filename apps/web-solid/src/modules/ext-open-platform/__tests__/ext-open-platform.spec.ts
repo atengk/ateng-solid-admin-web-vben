@@ -35,7 +35,7 @@ import { registerAccessDirective } from '@vben/access';
 import { useVbenDrawer, useVbenModal } from '@vben/common-ui';
 import { initStores, useAccessStore } from '@vben/stores';
 
-import { Modal } from 'antdv-next';
+import { message, Modal } from 'antdv-next';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { initComponentAdapter } from '#/adapter/component';
@@ -430,7 +430,13 @@ describe('ext-open-platform module (#210)', () => {
     vi.clearAllMocks();
     localStorage.clear();
     sessionStorage.clear();
+    message.destroy();
+    Modal.destroyAll();
     document.body.innerHTML = '';
+    vi.spyOn(message, 'success').mockImplementation((() => () => {}) as never);
+    vi.spyOn(message, 'error').mockImplementation((() => () => {}) as never);
+    vi.spyOn(message, 'warning').mockImplementation((() => () => {}) as never);
+    vi.spyOn(message, 'info').mockImplementation((() => () => {}) as never);
 
     openPlatformApiMocks.getOpenPlatformScopesApi.mockResolvedValue(
       SAMPLE_SCOPES,
@@ -454,6 +460,8 @@ describe('ext-open-platform module (#210)', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    message.destroy();
+    Modal.destroyAll();
     vi.restoreAllMocks();
     document.body.innerHTML = '';
   });

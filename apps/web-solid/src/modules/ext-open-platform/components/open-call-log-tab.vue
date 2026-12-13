@@ -241,6 +241,7 @@ watch(
 
         <template #actions="{ row }">
           <Button
+            class="px-1.5 whitespace-nowrap"
             :data-testid="`open-call-log-detail-btn-${row.id}`"
             size="small"
             type="link"

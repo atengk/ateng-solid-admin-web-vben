@@ -23,6 +23,10 @@ describe('web-solid preferences defaults & migration', () => {
     expect(overridesPreferences.widget?.logoutButtonPosition).toBe(
       'user-dropdown',
     );
+    expect(overridesPreferences.widget?.notification).toBe(false);
+    expect(overridesPreferences.widget?.notificationButtonPosition).toBe(
+      'none',
+    );
     expect(overridesPreferences.widget?.timezone).toBe(false);
     expect(overridesPreferences.widget?.timezoneButtonPosition).toBe('none');
 
@@ -37,13 +41,20 @@ describe('web-solid preferences defaults & migration', () => {
       app: { defaultAvatar: 'https://example.com/old-mascot.webp' },
       navigation: { accordion: true },
       theme: { mode: 'dark' },
-      widget: { timezone: true, timezoneButtonPosition: 'header' },
+      widget: {
+        notification: true,
+        notificationButtonPosition: 'header',
+        timezone: true,
+        timezoneButtonPosition: 'header',
+      },
     });
 
     applySolidPreferenceMigrations(namespace);
     expect(preferences.app.defaultAvatar).toBe('');
     expect(preferences.navigation.accordion).toBe(false);
     expect(preferences.theme.mode).toBe('light');
+    expect(preferences.widget.notification).toBe(false);
+    expect(preferences.widget.notificationButtonPosition).toBe('none');
     expect(preferences.widget.timezone).toBe(false);
     expect(preferences.widget.timezoneButtonPosition).toBe('none');
 

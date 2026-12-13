@@ -79,40 +79,40 @@ export function createOpenAppColumns(): VxeGridPropTypes.Columns<OpenAppVO> {
     {
       align: 'left',
       field: 'appName',
-      minWidth: 140,
+      minWidth: 128,
       slots: { default: 'appName' },
       title: '应用名称',
     },
     {
       align: 'left',
       field: 'appKey',
-      minWidth: 180,
       showOverflow: false,
       slots: { default: 'appKey' },
       title: 'AppKey',
+      width: 228,
     },
     {
       align: 'left',
       field: 'scopes',
+      minWidth: 124,
       showOverflow: false,
       slots: { default: 'scopes' },
       title: '授权 Scope',
-      width: 136,
     },
     {
       align: 'right',
       field: 'rateLimitPerMinute',
       slots: { default: 'rateLimitPerMinute' },
       title: '每分钟限流',
-      width: 116,
+      width: 96,
     },
     {
       align: 'left',
       field: 'hasSecondarySecret',
+      minWidth: 194,
       showOverflow: false,
       slots: { default: 'hasSecondarySecret' },
       title: '副密钥宽限',
-      width: 168,
     },
     {
       align: 'center',
@@ -120,7 +120,7 @@ export function createOpenAppColumns(): VxeGridPropTypes.Columns<OpenAppVO> {
       showOverflow: false,
       slots: { default: 'status' },
       title: '状态',
-      width: 76,
+      width: 78,
     },
     {
       align: 'center',
@@ -150,7 +150,7 @@ export function createOpenAppColumns(): VxeGridPropTypes.Columns<OpenAppVO> {
       showOverflow: false,
       slots: { default: 'actions' },
       title: '操作',
-      width: 168,
+      width: 148,
     },
   ];
 }
@@ -216,7 +216,7 @@ export function createOpenWebhookColumns(): VxeGridPropTypes.Columns<OpenWebhook
     {
       align: 'left',
       field: 'webhookName',
-      minWidth: 116,
+      minWidth: 110,
       slots: { default: 'webhookName' },
       title: '订阅名称',
     },
@@ -225,22 +225,22 @@ export function createOpenWebhookColumns(): VxeGridPropTypes.Columns<OpenWebhook
       field: 'appName',
       slots: { default: 'appName' },
       title: '关联应用',
-      width: 92,
+      width: 112,
     },
     {
       align: 'left',
       field: 'targetUrlMasked',
-      minWidth: 132,
+      minWidth: 128,
       slots: { default: 'targetUrlMasked' },
       title: '回调地址',
     },
     {
       align: 'left',
       field: 'subscribedEvents',
+      minWidth: 146,
       showOverflow: false,
       slots: { default: 'subscribedEvents' },
       title: '订阅事件',
-      width: 136,
     },
     {
       align: 'center',
@@ -248,22 +248,22 @@ export function createOpenWebhookColumns(): VxeGridPropTypes.Columns<OpenWebhook
       showOverflow: false,
       slots: { default: 'status' },
       title: '端点状态',
-      width: 140,
+      width: 100,
     },
     {
       align: 'left',
       field: 'hasSecondarySecret',
+      minWidth: 174,
       showOverflow: false,
       slots: { default: 'hasSecondarySecret' },
       title: '副密钥宽限',
-      width: 176,
     },
     {
       align: 'center',
       field: 'lastDeliveryTime',
       slots: { default: 'lastDeliveryTime' },
       title: '最近投递',
-      width: 132,
+      width: 136,
     },
     {
       align: 'right',
@@ -286,7 +286,7 @@ export function createOpenWebhookColumns(): VxeGridPropTypes.Columns<OpenWebhook
       showOverflow: false,
       slots: { default: 'actions' },
       title: '操作',
-      width: 220,
+      width: 236,
     },
   ];
 }
@@ -397,14 +397,14 @@ export function createOpenCallLogColumns(): VxeGridPropTypes.Columns<OpenCallLog
     {
       align: 'left',
       field: 'appKey',
-      minWidth: 156,
       slots: { default: 'appKey' },
       title: 'AppKey',
+      width: 220,
     },
     {
       align: 'left',
       field: 'requestPath',
-      minWidth: 210,
+      minWidth: 180,
       showOverflow: false,
       slots: { default: 'requestPath' },
       title: '请求方法与路径',
@@ -414,7 +414,7 @@ export function createOpenCallLogColumns(): VxeGridPropTypes.Columns<OpenCallLog
       field: 'clientIp',
       slots: { default: 'clientIp' },
       title: '客户端 IP',
-      width: 124,
+      width: 116,
     },
     {
       align: 'center',
@@ -422,7 +422,7 @@ export function createOpenCallLogColumns(): VxeGridPropTypes.Columns<OpenCallLog
       showOverflow: false,
       slots: { default: 'httpStatus' },
       title: 'HTTP',
-      width: 90,
+      width: 76,
     },
     {
       align: 'center',
@@ -430,14 +430,14 @@ export function createOpenCallLogColumns(): VxeGridPropTypes.Columns<OpenCallLog
       showOverflow: false,
       slots: { default: 'bizCode' },
       title: '业务码',
-      width: 92,
+      width: 82,
     },
     {
       align: 'right',
       field: 'durationMs',
       slots: { default: 'durationMs' },
       title: '耗时',
-      width: 88,
+      width: 74,
     },
     {
       align: 'left',
@@ -453,7 +453,7 @@ export function createOpenCallLogColumns(): VxeGridPropTypes.Columns<OpenCallLog
       showOverflow: false,
       slots: { default: 'actions' },
       title: '操作',
-      width: 80,
+      width: 96,
     },
   ];
 }
@@ -550,7 +550,7 @@ export function createOpenWebhookLogColumns(): VxeGridPropTypes.Columns<OpenWebh
     {
       align: 'left',
       field: 'eventType',
-      minWidth: 144,
+      minWidth: 146,
       slots: { default: 'eventType' },
       title: '事件类型',
     },
@@ -564,7 +564,7 @@ export function createOpenWebhookLogColumns(): VxeGridPropTypes.Columns<OpenWebh
     {
       align: 'left',
       field: 'targetUrlMasked',
-      minWidth: 156,
+      minWidth: 146,
       slots: { default: 'targetUrlMasked' },
       title: '目标地址 (脱敏)',
     },
@@ -574,7 +574,7 @@ export function createOpenWebhookLogColumns(): VxeGridPropTypes.Columns<OpenWebh
       showOverflow: false,
       slots: { default: 'isTest' },
       title: '类型',
-      width: 74,
+      width: 70,
     },
     {
       align: 'center',
@@ -582,14 +582,14 @@ export function createOpenWebhookLogColumns(): VxeGridPropTypes.Columns<OpenWebh
       showOverflow: false,
       slots: { default: 'deliveryStatus' },
       title: '投递状态',
-      width: 106,
+      width: 98,
     },
     {
       align: 'center',
       field: 'retryCount',
       slots: { default: 'retryCount' },
       title: '已重试',
-      width: 84,
+      width: 76,
     },
     {
       align: 'center',
@@ -597,14 +597,14 @@ export function createOpenWebhookLogColumns(): VxeGridPropTypes.Columns<OpenWebh
       showOverflow: false,
       slots: { default: 'httpStatus' },
       title: 'HTTP',
-      width: 84,
+      width: 76,
     },
     {
       align: 'right',
       field: 'durationMs',
       slots: { default: 'durationMs' },
       title: '耗时',
-      width: 76,
+      width: 72,
     },
     {
       align: 'center',
@@ -613,7 +613,7 @@ export function createOpenWebhookLogColumns(): VxeGridPropTypes.Columns<OpenWebh
       showOverflow: false,
       slots: { default: 'actions' },
       title: '操作',
-      width: 128,
+      width: 152,
     },
   ];
 }

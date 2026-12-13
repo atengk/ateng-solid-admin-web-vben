@@ -7,7 +7,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { IconifyIcon } from '@vben/icons';
 
 import { useEventListener } from '@vueuse/core';
-import { Button, Result, Skeleton } from 'antdv-next';
+import { Button, Result } from 'antdv-next';
 
 import { resolveContextualErrorMessage } from '#/api';
 import { ACTIVE_TENANT_STORAGE_KEY, useTenantStore } from '#/store';
@@ -17,6 +17,7 @@ import {
   getScreenSnapshotApi,
   issueAdminScreenWsTicketApi,
 } from '../api/screen-admin';
+import ScreenLoadingSkeleton from '../components/screen-loading-skeleton.vue';
 import ScreenRuntimeStage from '../components/screen-runtime-stage.vue';
 import { useScreenLiveStream } from '../composables/use-screen-live-stream';
 import {
@@ -133,14 +134,10 @@ onMounted(() => {
 </script>
 
 <template>
-  <div
+  <ScreenLoadingSkeleton
     v-if="loading && !runtimeInfo"
-    class="flex h-screen w-screen items-center justify-center bg-[#070b14] p-8"
-  >
-    <div class="w-full max-w-xl">
-      <Skeleton active :paragraph="{ rows: 6 }" />
-    </div>
-  </div>
+    hint="正在连接实时大屏运行态..."
+  />
 
   <div
     v-else-if="isUnavailable"

@@ -284,165 +284,161 @@ function handleMoreCommand(row: ScreenPageItemVO, key: string): void {
 </script>
 
 <template>
-  <Page auto-content-height data-testid="ext-screen-page">
-    <div
-      class="border-border bg-card flex h-full min-h-0 flex-col rounded-lg border px-4 pt-3"
-    >
-      <div class="min-h-0 flex-1 overflow-hidden">
-        <Grid data-testid="screen-table">
-          <template #toolbar-actions>
-            <div class="flex flex-wrap items-center gap-2">
-              <Button
-                v-access:code="[SCREEN_PERMS.CREATE]"
-                data-testid="screen-create-btn"
-                type="primary"
-                @click="openCreateModal"
-              >
-                <template #icon>
-                  <IconifyIcon class="size-4" icon="ep:plus" />
-                </template>
-                新建大屏
-              </Button>
-              <Button
-                v-if="canImport"
-                data-testid="screen-import-btn"
-                @click="openImportModal"
-              >
-                <template #icon>
-                  <IconifyIcon class="size-4" icon="ep:upload" />
-                </template>
-                导入 JSON
-              </Button>
-            </div>
-          </template>
+  <Page auto-content-height>
+    <div class="h-full" data-testid="ext-screen-page">
+      <Grid data-testid="screen-table">
+        <template #toolbar-actions>
+          <div class="flex flex-wrap items-center gap-2">
+            <Button
+              v-access:code="[SCREEN_PERMS.CREATE]"
+              data-testid="screen-create-btn"
+              type="primary"
+              @click="openCreateModal"
+            >
+              <template #icon>
+                <IconifyIcon class="size-4" icon="ep:plus" />
+              </template>
+              新建大屏
+            </Button>
+            <Button
+              v-if="canImport"
+              data-testid="screen-import-btn"
+              @click="openImportModal"
+            >
+              <template #icon>
+                <IconifyIcon class="size-4" icon="ep:upload" />
+              </template>
+              导入 JSON
+            </Button>
+          </div>
+        </template>
 
-          <template #screenName="{ row }">
-            <div class="flex items-center gap-1.5">
-              <span class="text-foreground truncate font-medium">{{
-                row.screenName
-              }}</span>
-              <Tag v-if="row.hasUnpublishedChanges" color="warning">
-                未发布改动
-              </Tag>
-            </div>
-          </template>
-
-          <template #screenCode="{ row }">
-            <code class="text-muted-foreground font-mono text-xs">
-              {{ row.screenCode }}
-            </code>
-          </template>
-
-          <template #status="{ row }">
-            <Tag :color="resolveScreenStatusMeta(row.status).color">
-              {{ resolveScreenStatusMeta(row.status).label }}
-            </Tag>
-          </template>
-
-          <template #themeCode="{ row }">
-            <span class="text-muted-foreground font-mono text-xs tabular-nums">
-              {{ row.canvasWidth }}×{{ row.canvasHeight }} · v{{
-                row.publishedVersion
-              }}/{{ row.draftVersion }}
-            </span>
-          </template>
-
-          <template #activeShareCount="{ row }">
-            <span class="tabular-nums">{{ row.activeShareCount }}</span>
-          </template>
-
-          <template #onlineViewerCount="{ row }">
-            <span class="font-medium tabular-nums">{{
-              row.onlineViewerCount
+        <template #screenName="{ row }">
+          <div class="flex items-center gap-1.5">
+            <span class="text-foreground truncate font-medium">{{
+              row.screenName
             }}</span>
-          </template>
+            <Tag v-if="row.hasUnpublishedChanges" color="warning">
+              未发布改动
+            </Tag>
+          </div>
+        </template>
 
-          <template #publishedTime="{ row }">
-            <span class="text-muted-foreground text-xs tabular-nums">
-              {{ row.publishedTime || '--' }}
-            </span>
-          </template>
+        <template #screenCode="{ row }">
+          <code class="text-muted-foreground font-mono text-xs">
+            {{ row.screenCode }}
+          </code>
+        </template>
 
-          <template #updateTime="{ row }">
-            <span class="text-muted-foreground text-xs tabular-nums">
-              {{ row.updateTime || '--' }}
-            </span>
-          </template>
+        <template #status="{ row }">
+          <Tag :color="resolveScreenStatusMeta(row.status).color">
+            {{ resolveScreenStatusMeta(row.status).label }}
+          </Tag>
+        </template>
 
-          <template #actions="{ row }">
-            <div
-              class="inline-flex items-center justify-center gap-1 whitespace-nowrap"
+        <template #themeCode="{ row }">
+          <span class="text-muted-foreground font-mono text-xs tabular-nums">
+            {{ row.canvasWidth }}×{{ row.canvasHeight }} · v{{
+              row.publishedVersion
+            }}/{{ row.draftVersion }}
+          </span>
+        </template>
+
+        <template #activeShareCount="{ row }">
+          <span class="tabular-nums">{{ row.activeShareCount }}</span>
+        </template>
+
+        <template #onlineViewerCount="{ row }">
+          <span class="font-medium tabular-nums">{{
+            row.onlineViewerCount
+          }}</span>
+        </template>
+
+        <template #publishedTime="{ row }">
+          <span class="text-muted-foreground text-xs tabular-nums">
+            {{ row.publishedTime || '--' }}
+          </span>
+        </template>
+
+        <template #updateTime="{ row }">
+          <span class="text-muted-foreground text-xs tabular-nums">
+            {{ row.updateTime || '--' }}
+          </span>
+        </template>
+
+        <template #actions="{ row }">
+          <div
+            class="inline-flex items-center justify-center gap-1 whitespace-nowrap"
+          >
+            <Button
+              v-access:code="[SCREEN_PERMS.LIST]"
+              class="px-1"
+              :data-testid="`screen-view-btn-${row.id}`"
+              :disabled="row.status === 'DRAFT' && row.publishedVersion <= 0"
+              size="small"
+              type="link"
+              @click="enterViewer(row, 'published')"
+            >
+              运行态
+            </Button>
+
+            <Button
+              v-if="row.status !== 'PUBLISHED' || row.hasUnpublishedChanges"
+              v-access:code="[SCREEN_PERMS.PUBLISH]"
+              class="px-1"
+              :data-testid="`screen-publish-btn-${row.id}`"
+              size="small"
+              type="link"
+              @click="handlePublish(row)"
+            >
+              发布
+            </Button>
+
+            <Button
+              v-if="row.status === 'PUBLISHED'"
+              v-access:code="[SCREEN_PERMS.PUBLISH]"
+              class="px-1"
+              danger
+              :data-testid="`screen-offline-btn-${row.id}`"
+              size="small"
+              type="link"
+              @click="handleOffline(row)"
+            >
+              下线
+            </Button>
+
+            <Button
+              v-access:code="[SCREEN_PERMS.SHARE]"
+              class="px-1"
+              :data-testid="`screen-share-btn-${row.id}`"
+              size="small"
+              type="link"
+              @click="openShareDrawer(row)"
+            >
+              分享
+            </Button>
+
+            <Dropdown
+              v-if="buildMoreMenuItems(row).length > 0"
+              :menu="{
+                items: buildMoreMenuItems(row),
+                onClick: (info) =>
+                  handleMoreCommand(row, String(info.key ?? '')),
+              }"
             >
               <Button
-                v-access:code="[SCREEN_PERMS.LIST]"
                 class="px-1"
-                :data-testid="`screen-view-btn-${row.id}`"
-                :disabled="row.status === 'DRAFT' && row.publishedVersion <= 0"
+                :data-testid="`screen-more-btn-${row.id}`"
                 size="small"
                 type="link"
-                @click="enterViewer(row, 'published')"
               >
-                运行
+                更多
+                <IconifyIcon class="ml-0.5 size-3" icon="ep:arrow-down" />
               </Button>
-
-              <Button
-                v-if="row.status !== 'PUBLISHED' || row.hasUnpublishedChanges"
-                v-access:code="[SCREEN_PERMS.PUBLISH]"
-                class="px-1"
-                :data-testid="`screen-publish-btn-${row.id}`"
-                size="small"
-                type="link"
-                @click="handlePublish(row)"
-              >
-                发布
-              </Button>
-
-              <Button
-                v-if="row.status === 'PUBLISHED'"
-                v-access:code="[SCREEN_PERMS.PUBLISH]"
-                class="px-1"
-                danger
-                :data-testid="`screen-offline-btn-${row.id}`"
-                size="small"
-                type="link"
-                @click="handleOffline(row)"
-              >
-                下线
-              </Button>
-
-              <Button
-                v-access:code="[SCREEN_PERMS.SHARE]"
-                class="px-1"
-                :data-testid="`screen-share-btn-${row.id}`"
-                size="small"
-                type="link"
-                @click="openShareDrawer(row)"
-              >
-                分享
-              </Button>
-
-              <Dropdown
-                v-if="buildMoreMenuItems(row).length > 0"
-                :menu="{
-                  items: buildMoreMenuItems(row),
-                  onClick: (info) =>
-                    handleMoreCommand(row, String(info.key ?? '')),
-                }"
-              >
-                <Button
-                  class="px-1"
-                  :data-testid="`screen-more-btn-${row.id}`"
-                  size="small"
-                  type="link"
-                >
-                  更多
-                  <IconifyIcon class="ml-0.5 size-3" icon="ep:arrow-down" />
-                </Button>
-              </Dropdown>
-            </div>
-          </template>
-        </Grid>
-      </div>
+            </Dropdown>
+          </div>
+        </template>
+      </Grid>
     </div>
 
     <FormModal @saved="refreshGrid" />

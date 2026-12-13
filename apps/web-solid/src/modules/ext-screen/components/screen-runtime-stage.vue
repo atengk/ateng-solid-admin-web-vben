@@ -8,6 +8,7 @@ import { IconifyIcon } from '@vben/icons';
 
 import { Button, Empty } from 'antdv-next';
 
+import { formatScreenTimestamp } from '../screen-helper';
 import ScreenReadonlyGrid from './screen-readonly-grid.vue';
 import ScreenScaleBox from './screen-scale-box.vue';
 import ScreenWidgetCard from './screen-widget-card.vue';
@@ -117,7 +118,7 @@ async function toggleNativeFullscreen(): Promise<void> {
       :mode="canvas.scaleMode"
       :width="canvas.width"
     >
-      <div class="box-border flex size-full flex-col px-6 py-4">
+      <div class="box-border flex size-full flex-col px-5 py-4">
         <header
           v-if="canvas.showHeader"
           :style="
@@ -127,60 +128,80 @@ async function toggleNativeFullscreen(): Promise<void> {
                   borderColor: 'rgba(15, 23, 42, 0.1)',
                 }
               : {
-                  backgroundColor: 'rgba(15, 23, 42, 0.78)',
-                  borderColor: 'rgba(148, 163, 184, 0.2)',
+                  backgroundColor: 'rgba(15, 23, 42, 0.8)',
+                  borderColor: 'rgba(148, 163, 184, 0.18)',
                 }
           "
-          class="mb-4 flex shrink-0 items-center justify-between gap-4 rounded-xl border px-5 py-3 backdrop-blur-md"
+          class="mb-3 flex shrink-0 items-center justify-between gap-4 rounded-xl border px-5 py-3 backdrop-blur-md"
         >
-          <div class="flex min-w-0 items-center gap-3">
-            <h1 class="m-0 truncate text-xl font-bold tracking-wide">
-              {{ screenName }}
-            </h1>
-            <span
-              v-if="modeBadge"
-              class="shrink-0 rounded border border-sky-500/40 bg-sky-500/15 px-2 py-0.5 text-xs font-medium text-sky-400"
+          <div class="flex min-w-0 flex-col gap-0.5">
+            <div class="flex items-center gap-2.5">
+              <h1 class="m-0 truncate text-xl font-bold tracking-tight">
+                {{ screenName }}
+              </h1>
+              <span
+                v-if="modeBadge"
+                class="shrink-0 rounded bg-sky-500/15 px-2 py-0.5 text-xs font-medium text-sky-400"
+              >
+                {{ modeBadge }}
+              </span>
+            </div>
+            <p
+              v-if="canvas.subtitle"
+              :class="isLightTheme ? 'text-slate-500' : 'text-slate-400'"
+              class="m-0 truncate text-xs"
             >
-              {{ modeBadge }}
-            </span>
-            <span v-if="canvas.subtitle" class="truncate text-xs opacity-70">
               {{ canvas.subtitle }}
-            </span>
+            </p>
           </div>
 
-          <div class="flex shrink-0 items-center gap-2.5">
+          <div class="flex shrink-0 items-center gap-3">
+            <span
+              v-if="lastUpdatedAt"
+              :class="isLightTheme ? 'text-slate-500' : 'text-slate-400'"
+              :title="lastUpdatedAt"
+              class="font-mono text-xs tabular-nums"
+            >
+              更新于 {{ formatScreenTimestamp(lastUpdatedAt) }}
+            </span>
+
             <span
               :class="`is-${statusBadgeMeta.tone}`"
-              class="status-pill inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium"
+              class="status-pill inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium"
               data-testid="screen-ws-status-badge"
             >
-              <span class="status-dot size-2 rounded-full"></span>
+              <span class="status-dot size-1.5 rounded-full"></span>
               {{ statusBadgeMeta.label }}
             </span>
 
-            <span
-              v-if="lastUpdatedAt"
-              class="font-mono text-xs opacity-70 tabular-nums"
+            <div
+              v-if="showControls"
+              :class="{ 'is-dark-stage': !isLightTheme }"
+              class="screen-stage-actions flex items-center gap-1.5"
             >
-              更新于 {{ lastUpdatedAt }}
-            </span>
+              <slot name="actions"></slot>
 
-            <slot name="actions"></slot>
-
-            <template v-if="showControls">
-              <Button size="small" @click="emit('refresh')">
+              <Button
+                aria-label="立即刷新指标快照"
+                size="small"
+                title="立即刷新指标快照"
+                @click="emit('refresh')"
+              >
                 <template #icon>
                   <IconifyIcon class="size-3.5" icon="ep:refresh" />
                 </template>
-                刷新
               </Button>
-              <Button size="small" @click="toggleNativeFullscreen">
+              <Button
+                aria-label="切换浏览器全屏"
+                size="small"
+                title="切换浏览器全屏"
+                @click="toggleNativeFullscreen"
+              >
                 <template #icon>
                   <IconifyIcon class="size-3.5" icon="ep:full-screen" />
                 </template>
-                全屏
               </Button>
-            </template>
+            </div>
           </div>
         </header>
 
@@ -262,5 +283,18 @@ async function toggleNativeFullscreen(): Promise<void> {
 
 .status-pill.is-stopped .status-dot {
   background-color: #f43f5e;
+}
+
+.screen-stage-actions.is-dark-stage :deep(.ant-btn) {
+  color: #cbd5e1;
+  background-color: rgb(30 41 59 / 72%);
+  border-color: rgb(148 163 184 / 25%);
+}
+
+.screen-stage-actions.is-dark-stage :deep(.ant-btn:hover),
+.screen-stage-actions.is-dark-stage :deep(.ant-btn:focus-visible) {
+  color: #38bdf8;
+  background-color: rgb(56 189 248 / 14%);
+  border-color: rgb(56 189 248 / 45%);
 }
 </style>

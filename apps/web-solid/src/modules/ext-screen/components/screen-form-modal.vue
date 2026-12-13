@@ -237,7 +237,6 @@ const [Modal, modalApi] = useVbenModal<ScreenFormModalData>({
   },
   onOpenChange: (isOpen) => {
     if (!isOpen) {
-      resetForm();
       return;
     }
     void prepareForm(modalApi.getData());

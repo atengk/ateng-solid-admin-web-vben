@@ -4,6 +4,7 @@ import type { ScreenDetailVO, ScreenPageItemVO } from '../api/types';
 import { computed, reactive, ref } from 'vue';
 
 import { useVbenModal } from '@vben/common-ui';
+import { IconifyIcon } from '@vben/icons';
 
 import {
   Alert,
@@ -63,6 +64,15 @@ const canDesign = ref<boolean>(false);
 const screenOptions = ref<ScreenPageItemVO[]>([]);
 const submitting = ref<boolean>(false);
 const submitError = ref<string>('');
+const fileInputRef = ref<HTMLInputElement | null>(null);
+const selectedFileName = ref<string>('');
+const selectedFileSize = ref<number>(0);
+const isDragOver = ref<boolean>(false);
+let autoFilledFromFile: {
+  description?: string;
+  screenCode?: string;
+  screenName?: string;
+} = {};
 
 const selectScreenOptions = computed(() =>
   screenOptions.value.map((item) => ({
@@ -77,34 +87,95 @@ function resetState(data?: ScreenImportModalData): void {
   screenOptions.value = data?.screenOptions ? [...data.screenOptions] : [];
   submitError.value = '';
   submitting.value = false;
+  selectedFileName.value = '';
+  selectedFileSize.value = 0;
+  isDragOver.value = false;
+  autoFilledFromFile = {};
   formState.mode = canCreate.value ? 'CREATE' : 'OVERWRITE_DRAFT';
   formState.targetScreenId = undefined;
   formState.screenName = '';
   formState.screenCode = '';
   formState.description = '';
   formState.rawJson = '';
+  if (fileInputRef.value) {
+    fileInputRef.value.value = '';
+  }
 }
 
-function handleFileSelect(event: Event): void {
-  const input = event.target as HTMLInputElement | null;
-  const file = input?.files?.[0];
-  if (!file) {
+function formatFileSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) {
+    return '0 B';
+  }
+  if (bytes < 1024) {
+    return `${bytes} B`;
+  }
+  if (bytes < 1024 * 1024) {
+    return `${(bytes / 1024).toFixed(1)} KB`;
+  }
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function triggerFilePicker(): void {
+  fileInputRef.value?.click();
+}
+
+function clearSelectedFile(): void {
+  selectedFileName.value = '';
+  selectedFileSize.value = 0;
+  formState.rawJson = '';
+  if (
+    autoFilledFromFile.screenName &&
+    formState.screenName === autoFilledFromFile.screenName
+  ) {
+    formState.screenName = '';
+  }
+  if (
+    autoFilledFromFile.screenCode &&
+    formState.screenCode === autoFilledFromFile.screenCode
+  ) {
+    formState.screenCode = '';
+  }
+  if (
+    autoFilledFromFile.description &&
+    formState.description === autoFilledFromFile.description
+  ) {
+    formState.description = '';
+  }
+  autoFilledFromFile = {};
+  submitError.value = '';
+  if (fileInputRef.value) {
+    fileInputRef.value.value = '';
+  }
+}
+
+function loadJsonFile(file: File): void {
+  const isJsonLike =
+    file.name.toLowerCase().endsWith('.json') ||
+    file.type === 'application/json';
+  if (!isJsonLike) {
+    submitError.value = '仅支持导入 .json 格式的大屏配置文件';
     return;
   }
+  selectedFileName.value = file.name;
+  selectedFileSize.value = file.size;
   const reader = new FileReader();
   reader.addEventListener('load', () => {
     const content = typeof reader.result === 'string' ? reader.result : '';
     formState.rawJson = content;
     try {
       const parsed = parseImportedScreenJson(content);
+      autoFilledFromFile = {};
       if (!formState.screenName && parsed.screenName) {
         formState.screenName = parsed.screenName;
+        autoFilledFromFile.screenName = parsed.screenName;
       }
       if (!formState.screenCode && parsed.screenCode) {
         formState.screenCode = parsed.screenCode;
+        autoFilledFromFile.screenCode = parsed.screenCode;
       }
       if (!formState.description && parsed.description) {
         formState.description = parsed.description;
+        autoFilledFromFile.description = parsed.description;
       }
       submitError.value = '';
     } catch (error) {
@@ -113,8 +184,25 @@ function handleFileSelect(event: Event): void {
     }
   });
   reader.readAsText(file, 'utf8');
+}
+
+function handleFileSelect(event: Event): void {
+  const input = event.target as HTMLInputElement | null;
+  const file = input?.files?.[0];
+  if (!file) {
+    return;
+  }
+  loadJsonFile(file);
   if (input) {
     input.value = '';
+  }
+}
+
+function handleFileDrop(event: DragEvent): void {
+  isDragOver.value = false;
+  const file = event.dataTransfer?.files?.[0];
+  if (file) {
+    loadJsonFile(file);
   }
 }
 
@@ -182,7 +270,6 @@ const [Modal, modalApi] = useVbenModal<ScreenImportModalData>({
   },
   onOpenChange: (isOpen) => {
     if (!isOpen) {
-      resetState();
       return;
     }
     resetState(modalApi.getData());
@@ -257,15 +344,89 @@ const [Modal, modalApi] = useVbenModal<ScreenImportModalData>({
         </div>
       </div>
 
-      <div class="flex flex-col gap-1">
+      <div class="flex flex-col gap-1.5">
         <label class="text-foreground text-xs font-medium">选择文件</label>
         <input
+          ref="fileInputRef"
           accept=".json,application/json"
-          class="text-muted-foreground text-xs"
+          class="sr-only"
           data-testid="screen-import-file-input"
           type="file"
           @change="handleFileSelect"
         />
+
+        <div
+          :class="
+            isDragOver
+              ? 'border-primary bg-primary/5'
+              : 'border-border bg-muted/30 hover:border-primary'
+          "
+          class="flex w-full cursor-pointer flex-col justify-center rounded-lg border border-dashed px-4 py-3.5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+          data-testid="screen-import-dropzone"
+          role="button"
+          tabindex="0"
+          @click="triggerFilePicker"
+          @dragleave.prevent="isDragOver = false"
+          @dragover.prevent="isDragOver = true"
+          @drop.prevent="handleFileDrop"
+          @keydown.enter.prevent="triggerFilePicker"
+          @keydown.space.prevent="triggerFilePicker"
+        >
+          <div
+            v-if="selectedFileName"
+            class="flex items-center justify-between gap-3"
+            @click.stop
+          >
+            <div class="flex min-w-0 items-center gap-2.5">
+              <span
+                class="bg-primary/10 text-primary flex size-8 shrink-0 items-center justify-center rounded"
+              >
+                <IconifyIcon class="size-4" icon="ep:document" />
+              </span>
+              <div class="min-w-0">
+                <div
+                  class="text-foreground truncate font-mono text-xs font-medium"
+                >
+                  {{ selectedFileName }}
+                </div>
+                <div class="text-muted-foreground text-[11px]">
+                  {{ formatFileSize(selectedFileSize) }} · 已载入下方 JSON
+                  编辑区
+                </div>
+              </div>
+            </div>
+
+            <div class="flex shrink-0 items-center gap-1">
+              <Button size="small" type="link" @click="triggerFilePicker">
+                重新选择
+              </Button>
+              <Button size="small" type="text" @click="clearSelectedFile">
+                清空
+              </Button>
+            </div>
+          </div>
+
+          <div v-else class="flex items-center gap-3">
+            <span
+              class="bg-primary/10 text-primary flex size-9 shrink-0 items-center justify-center rounded-md"
+            >
+              <IconifyIcon class="size-4.5" icon="ep:upload-filled" />
+            </span>
+            <div class="min-w-0 flex-1">
+              <div class="text-foreground text-xs font-medium">
+                点击选择或拖拽
+                <span class="text-primary font-mono">.json</span>
+                文件到此处
+              </div>
+              <div class="text-muted-foreground text-[11px]">
+                支持导入导出的脱敏大屏 JSON，也可直接在下方粘贴文本
+              </div>
+            </div>
+            <Button size="small" @click.stop="triggerFilePicker">
+              浏览文件
+            </Button>
+          </div>
+        </div>
       </div>
 
       <div class="flex flex-col gap-1">

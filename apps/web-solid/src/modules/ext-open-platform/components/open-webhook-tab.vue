@@ -426,7 +426,12 @@ watch(
 
         <template #actions="{ row }">
           <div
-            class="inline-flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5"
+            class="inline-flex items-center justify-center gap-1"
+            :class="
+              row.status === 'CIRCUIT_OPEN'
+                ? 'flex-wrap gap-y-0.5'
+                : 'whitespace-nowrap'
+            "
           >
             <Button
               v-access:code="[OPEN_PLATFORM_PERMS.WEBHOOK]"

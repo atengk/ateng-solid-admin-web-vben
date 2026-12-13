@@ -252,7 +252,6 @@ const [Drawer, drawerApi] = useVbenDrawer<ScreenShareDrawerData>({
   },
   onOpenChange: (isOpen) => {
     if (!isOpen) {
-      resetForm();
       return;
     }
     const incoming = drawerApi.getData();

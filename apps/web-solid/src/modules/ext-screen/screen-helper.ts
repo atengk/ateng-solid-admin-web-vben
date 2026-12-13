@@ -27,7 +27,7 @@ import { isAdminApiError } from '#/api';
 
 /**
  * VBen 实时数据大屏权限码、错误码映射、同公式像素级 CSS Grid/ScaleBox 几何计算、
- * ECharts 主题注册与配置组装纯函数（严守 ADR-0010 零 `@atengk/*` 与零 `gridstack`）。
+ * ECharts 主题注册与配置组装纯函数（严守 ADR-0010 纯 VBen 生态与零 `gridstack`）。
  *
  * @author Ateng
  * @since 2026-12-12
@@ -113,16 +113,12 @@ export const SCREEN_SCALE_MODE_OPTIONS: ReadonlyArray<{
 ];
 
 export const SCREEN_DEFAULT_PALETTE = [
-  '#00e5ff',
-  '#3b82f6',
-  '#10b981',
+  '#38bdf8',
+  '#22c55e',
+  '#a855f7',
   '#f59e0b',
   '#f43f5e',
-  '#a855f7',
   '#2dd4bf',
-  '#eab308',
-  '#38bdf8',
-  '#ec4899',
 ] as const;
 
 const UNAVAILABLE_CODES = new Set<number>([
@@ -154,7 +150,7 @@ const UNAVAILABLE_MESSAGES: Readonly<Record<number, string>> = {
 let echartsThemesRegistered = false;
 
 /**
- * 幂等注册 VBen 端大屏深色透明底及明暗对比 ECharts 主题（对齐自研端 `@atengk/echarts-vue`）。
+ * 幂等注册 VBen 端大屏深色透明底及明暗对比 ECharts 主题（对齐自研端 ECharts 主题预设）。
  */
 export function ensureScreenEChartsThemes(): void {
   if (echartsThemesRegistered) {
@@ -780,13 +776,17 @@ export function normalizeScreenSchema(
       ? rawCanvas.theme
       : 'ateng-screen-dark';
   const defaultBg = theme === 'ateng-light' ? '#f8fafc' : '#070b14';
+  const rawBg =
+    typeof rawCanvas.backgroundColor === 'string'
+      ? rawCanvas.backgroundColor.trim()
+      : '';
+  const resolvedBg =
+    !rawBg || (theme === 'ateng-light' && rawBg.toLowerCase() === '#070b14')
+      ? defaultBg
+      : rawBg;
 
   const canvas: ScreenCanvasConfig = {
-    backgroundColor:
-      typeof rawCanvas.backgroundColor === 'string' &&
-      rawCanvas.backgroundColor.trim()
-        ? rawCanvas.backgroundColor.trim()
-        : defaultBg,
+    backgroundColor: resolvedBg,
     columns: FIXED_GRID_COLUMNS,
     gap: clampInt(rawCanvas.gap, 0, 64, defaults.canvas.gap),
     height: clampInt(rawCanvas.height, 480, 4320, defaults.canvas.height),
@@ -1080,18 +1080,33 @@ export function formatMetricNumber(
       ? String(value)
       : '--';
   }
-  let digits = Number.isInteger(num) ? 0 : 2;
-  if (
-    typeof decimals === 'number' &&
-    Number.isFinite(decimals) &&
-    decimals >= 0
-  ) {
-    digits = Math.min(6, Math.trunc(decimals));
-  }
+  const digits =
+    typeof decimals === 'number' && Number.isFinite(decimals) && decimals >= 0
+      ? Math.min(6, Math.trunc(decimals))
+      : undefined;
   return num.toLocaleString('zh-CN', {
-    maximumFractionDigits: digits,
+    maximumFractionDigits: digits ?? 2,
     minimumFractionDigits: digits,
   });
+}
+
+/**
+ * 将后端 ISO/时间字符串统一格式化为本地 `HH:mm:ss` 短时间展示。
+ */
+export function formatScreenTimestamp(raw?: null | string): string {
+  const trimmed = raw?.trim() ?? '';
+  if (!trimmed) {
+    return '';
+  }
+  const parsed = Date.parse(trimmed);
+  if (Number.isFinite(parsed)) {
+    const dt = new Date(parsed);
+    const hh = String(dt.getHours()).padStart(2, '0');
+    const mm = String(dt.getMinutes()).padStart(2, '0');
+    const ss = String(dt.getSeconds()).padStart(2, '0');
+    return `${hh}:${mm}:${ss}`;
+  }
+  return trimmed.length >= 19 ? trimmed.slice(11, 19) : trimmed;
 }
 
 /**
@@ -1190,17 +1205,23 @@ export function buildWidgetChartOption(
   },
 ): ECOption {
   const isLight = theme === 'ateng-light';
-  const palette =
-    visualConfig.colors && visualConfig.colors.length > 0
-      ? visualConfig.colors
-      : [...SCREEN_DEFAULT_PALETTE];
-  const mutedText = isLight ? '#64748b' : '#94a3b8';
+  let palette: string[];
+  if (visualConfig.colors && visualConfig.colors.length > 0) {
+    palette = visualConfig.colors;
+  } else if (visualConfig.accentColor) {
+    const accent = visualConfig.accentColor;
+    palette = [accent, ...SCREEN_DEFAULT_PALETTE.filter((c) => c !== accent)];
+  } else {
+    palette = [...SCREEN_DEFAULT_PALETTE];
+  }
+  const textColor = isLight ? '#334155' : '#cbd5e1';
   const primaryText = isLight ? '#0f172a' : '#f1f5f9';
   const splitLineColor = isLight
     ? 'rgba(15, 23, 42, 0.08)'
     : 'rgba(148, 163, 184, 0.14)';
 
   if (cardType === 'line' || cardType === 'bar') {
+    const isBar = cardType === 'bar';
     const rawSeriesData =
       result?.data &&
       typeof result.data === 'object' &&
@@ -1230,17 +1251,23 @@ export function buildWidgetChartOption(
       idx: number,
     ) => ({
       areaStyle:
-        cardType === 'line' && visualConfig.areaStyle
-          ? { opacity: 0.22 }
-          : undefined,
-      barMaxWidth: 26,
-      data,
+        !isBar && visualConfig.areaStyle ? { opacity: 0.18 } : undefined,
+      barMaxWidth: isBar ? 22 : undefined,
+      // 实时流场景为柱状图绑定稳定槽位 id，防止时间刻度滚动时 ECharts 误判为新增柱条并从 0 重新生长
+      data:
+        isBar && streamWindow
+          ? data.map((val, pointIdx) => ({
+              id: `slot-${pointIdx}`,
+              value: val,
+            }))
+          : data,
       itemStyle: {
-        borderRadius: cardType === 'bar' ? [4, 4, 0, 0] : undefined,
+        borderRadius: isBar ? [4, 4, 0, 0] : undefined,
         color: palette[idx % palette.length],
       },
       name,
-      smooth: visualConfig.smooth ?? true,
+      showSymbol: false,
+      smooth: isBar ? undefined : visualConfig.smooth !== false,
       type: cardType,
     });
 
@@ -1267,42 +1294,49 @@ export function buildWidgetChartOption(
       ];
     }
 
-    const unit = visualConfig.unit?.trim() || rawSeriesData?.unit || '';
+    const unit =
+      visualConfig.unit?.trim() ||
+      rawSeriesData?.unit ||
+      propFallback?.unit ||
+      '';
 
     return {
+      animationDuration: streamWindow ? 320 : 400,
+      animationDurationUpdate: 320,
+      animationEasingUpdate: 'cubicOut',
       color: palette,
       grid: {
-        bottom: 28,
+        bottom: 22,
         containLabel: true,
-        left: 12,
-        right: 16,
-        top: visualConfig.showLegend === false ? 18 : 34,
+        left: 16,
+        right: 24,
+        top:
+          seriesList.length > 1 && visualConfig.showLegend !== false ? 30 : 18,
       },
       legend:
-        visualConfig.showLegend === false
-          ? { show: false }
+        visualConfig.showLegend === false || seriesList.length <= 1
+          ? undefined
           : {
               right: 8,
-              textStyle: { color: mutedText, fontSize: 11 },
-              top: 2,
+              textStyle: { color: textColor, fontSize: 11 },
+              top: 0,
             },
       series: seriesList,
       tooltip: {
         trigger: 'axis',
       },
       xAxis: {
-        axisLabel: { color: mutedText, fontSize: 11 },
+        axisLabel: { color: textColor, fontSize: 11 },
         axisLine: { lineStyle: { color: splitLineColor } },
+        boundaryGap: isBar,
         data: categories,
         type: 'category',
       },
       yAxis: {
-        axisLabel: {
-          color: mutedText,
-          fontSize: 11,
-          formatter: unit ? `{value} ${unit}` : '{value}',
-        },
-        splitLine: { lineStyle: { color: splitLineColor, type: 'dashed' } },
+        axisLabel: { color: textColor, fontSize: 11 },
+        name: unit,
+        nameTextStyle: { color: textColor, fontSize: 11 },
+        splitLine: { lineStyle: { color: splitLineColor } },
         type: 'value',
       },
     };
@@ -1313,19 +1347,23 @@ export function buildWidgetChartOption(
       result?.data && typeof result.data === 'object' && 'items' in result.data
         ? (result.data as CategoryProportionMetricData)
         : null;
+    const unit = visualConfig.unit?.trim() || propData?.unit || '';
     const pieData = (propData?.items ?? []).map((item) => ({
       name: item.name,
       value: Number(item.value) || 0,
     }));
 
     return {
+      animationDuration: 400,
+      animationDurationUpdate: 320,
+      animationEasingUpdate: 'cubicOut',
       color: palette,
       legend:
         visualConfig.showLegend === false
-          ? { show: false }
+          ? undefined
           : {
               bottom: 4,
-              textStyle: { color: mutedText, fontSize: 11 },
+              textStyle: { color: textColor, fontSize: 11 },
             },
       series: [
         {
@@ -1333,7 +1371,7 @@ export function buildWidgetChartOption(
           data: pieData,
           itemStyle: {
             borderColor: isLight ? '#ffffff' : '#0f172a',
-            borderRadius: 6,
+            borderRadius: 5,
             borderWidth: 2,
           },
           label: {
@@ -1346,7 +1384,7 @@ export function buildWidgetChartOption(
         },
       ],
       tooltip: {
-        formatter: '{b}: {c} ({d}%)',
+        formatter: unit ? `{b}: {c}${unit} ({d}%)` : '{b}: {c} ({d}%)',
         trigger: 'item',
       },
     };
@@ -1363,46 +1401,52 @@ export function buildWidgetChartOption(
     const unit = visualConfig.unit?.trim() || gaugeData?.unit || '%';
     const warn = visualConfig.thresholdWarn ?? 70;
     const danger = visualConfig.thresholdDanger ?? 90;
+    let activeColor = visualConfig.accentColor || '#38bdf8';
+    if (val >= danger) {
+      activeColor = '#f43f5e';
+    } else if (val >= warn) {
+      activeColor = '#f59e0b';
+    }
 
     return {
+      animationDuration: 400,
+      animationDurationUpdate: 320,
+      animationEasingUpdate: 'cubicOut',
       series: [
         {
-          axisLabel: { color: mutedText, distance: 12, fontSize: 10 },
+          axisLabel: { color: textColor, distance: 16, fontSize: 10 },
           axisLine: {
             lineStyle: {
-              color: [
-                [
-                  Math.min(1, Math.max(0.05, warn / Math.max(1, max))),
-                  '#10b981',
-                ],
-                [
-                  Math.min(1, Math.max(0.1, danger / Math.max(1, max))),
-                  '#f59e0b',
-                ],
-                [1, '#f43f5e'],
-              ],
+              color: [[1, splitLineColor]],
               width: 12,
             },
           },
           axisTick: { show: false },
+          data: [
+            {
+              value: Number(
+                val.toFixed(clampInt(visualConfig.decimals, 0, 6, 1)),
+              ),
+            },
+          ],
           detail: {
-            color: primaryText,
+            color: isLight ? '#0f172a' : '#f8fafc',
             fontSize: 22,
-            fontWeight: 700,
+            fontWeight: 600,
             formatter: `{value}${unit}`,
-            offsetCenter: [0, '68%'],
+            offsetCenter: [0, '8%'],
             valueAnimation: true,
           },
           max,
           min,
-          pointer: {
-            itemStyle: { color: visualConfig.accentColor || '#38bdf8' },
-            length: '58%',
-            width: 5,
+          pointer: { show: false },
+          progress: {
+            itemStyle: { color: activeColor },
+            show: true,
+            width: 12,
           },
-          splitLine: { length: 10, lineStyle: { color: 'auto', width: 2 } },
+          splitLine: { length: 8, lineStyle: { color: textColor, width: 1.5 } },
           type: 'gauge',
-          data: [{ value: val }],
         },
       ],
     };

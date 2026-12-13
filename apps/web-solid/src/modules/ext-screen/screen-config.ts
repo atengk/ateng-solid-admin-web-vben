@@ -66,7 +66,7 @@ export function createScreenColumns(): VxeGridPropTypes.Columns<ScreenPageItemVO
     {
       align: 'left',
       field: 'screenName',
-      minWidth: 176,
+      minWidth: 210,
       showOverflow: false,
       slots: { default: 'screenName' },
       title: '大屏名称',
@@ -76,7 +76,7 @@ export function createScreenColumns(): VxeGridPropTypes.Columns<ScreenPageItemVO
       field: 'screenCode',
       slots: { default: 'screenCode' },
       title: '大屏编码',
-      width: 140,
+      width: 164,
     },
     {
       align: 'center',

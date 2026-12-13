@@ -1,4 +1,4 @@
-import { createApp, watchEffect } from 'vue';
+import { createApp, h, watchEffect } from 'vue';
 
 import { registerAccessDirective } from '@vben/access';
 import { registerLoadingDirective } from '@vben/common-ui/es/loading';
@@ -26,6 +26,7 @@ import { initComponentAdapter } from './adapter/component';
 import { initSetupVbenForm } from './adapter/form';
 import { initVbenVxeTable } from './adapter/vxe-table';
 import App from './app.vue';
+import TraceErrorToast from './components/trace-error-toast.vue';
 import { resetDynamicRoutes, resetRoutes, router } from './router';
 
 async function bootstrap(namespace: string) {
@@ -71,9 +72,18 @@ async function bootstrap(namespace: string) {
     onErrorMessage: (msg, error) => {
       const traceId = error.traceId?.trim();
       if (isServerErrorCode(error.code) && traceId) {
+        const toastKey = `server-trace-${traceId}`;
         message.error({
-          content: `${msg}（TraceId: ${traceId}）`,
-          duration: 5,
+          content: h(TraceErrorToast, {
+            message: msg,
+            onClose: () => {
+              message.destroy(toastKey);
+            },
+            traceId,
+          }),
+          duration: 6,
+          key: toastKey,
+          pauseOnHover: true,
         });
         return;
       }

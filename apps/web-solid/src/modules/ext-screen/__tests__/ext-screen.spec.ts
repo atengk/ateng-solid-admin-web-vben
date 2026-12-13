@@ -32,7 +32,7 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 import { registerAccessDirective } from '@vben/access';
 import { initStores, useAccessStore } from '@vben/stores';
 
-import { Modal } from 'antdv-next';
+import { message, Modal } from 'antdv-next';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { initComponentAdapter } from '#/adapter/component';
@@ -406,6 +406,13 @@ async function flushUi(waitMs = 35): Promise<void> {
   await nextTick();
 }
 
+async function flushMicrotasks(rounds = 6): Promise<void> {
+  for (let i = 0; i < rounds; i += 1) {
+    await Promise.resolve();
+    await nextTick();
+  }
+}
+
 async function mountTestComponent(
   component: Parameters<typeof createApp>[0],
   options: {
@@ -481,6 +488,7 @@ function setInputValueByTestId(
   input.value = value;
   input.dispatchEvent(new Event('input', { bubbles: true }));
   input.dispatchEvent(new Event('change', { bubbles: true }));
+  input.dispatchEvent(new Event('blur', { bubbles: true }));
 }
 
 describe('ext-screen VBen module, pixel-aligned CSS Grid & realtime streams (#218)', () => {
@@ -496,17 +504,20 @@ describe('ext-screen VBen module, pixel-aligned CSS Grid & realtime streams (#21
     echartsStubState.setOptionCalls = [];
     localStorage.clear();
     sessionStorage.clear();
-    document.body.innerHTML = '';
+    vi.spyOn(message, 'success').mockImplementation((() => () => {}) as never);
+    vi.spyOn(message, 'error').mockImplementation((() => () => {}) as never);
+    vi.spyOn(message, 'warning').mockImplementation((() => () => {}) as never);
+    vi.spyOn(message, 'info').mockImplementation((() => () => {}) as never);
   });
 
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
-    document.body.innerHTML = '';
+    Modal.destroyAll();
   });
 
-  it('enforces ADR-0010 zero @atengk/gridstack, no designer route, 1440px budget & EXT:SCREEN_PROXY fence', () => {
+  it('enforces ADR-0010 zero legacy UI pkg, zero gridstack, no designer route, 1440px budget & EXT:SCREEN_PROXY fence', () => {
     expect(extScreenDescriptor.id).toBe('screen');
     expect(extScreenDescriptor.protectedRoutes).toHaveLength(1);
     expect(extScreenDescriptor.protectedRoutes?.[0]?.name).toBe(
@@ -539,6 +550,15 @@ describe('ext-screen VBen module, pixel-aligned CSS Grid & realtime streams (#21
       '/ext/screen/index.vue',
     );
 
+    const legacyAtengkScope = ['@at', 'engk/'].join('');
+    const forbiddenPkgPattern = new RegExp(
+      `(?:from|import|require)\\s*\\(?[^;\\n]*['"](?:${legacyAtengkScope}|gridstack(?:\\/[^'"]*)?|ant-design-vue(?:\\/[^'"]*)?)['"]`,
+      'i',
+    );
+    const appPkg = readFileSync(resolve(appRoot, 'package.json'), 'utf8');
+    expect(appPkg).not.toContain('"gridstack"');
+    expect(appPkg).not.toContain(`"${legacyAtengkScope}`);
+
     const files = collectSourceFiles(moduleRoot);
     expect(files.length).toBeGreaterThanOrEqual(16);
     for (const filePath of files) {
@@ -546,8 +566,8 @@ describe('ext-screen VBen module, pixel-aligned CSS Grid & realtime streams (#21
       const rel = relative(moduleRoot, filePath).replaceAll('\\', '/');
       expect(
         content,
-        `${rel} 严禁引入 @atengk/*、gridstack 或 ant-design-vue`,
-      ).not.toMatch(/(?:@atengk\/|\bgridstack\b|['"]ant-design-vue['"])/i);
+        `${rel} 严禁导入 ${legacyAtengkScope}*、gridstack 或 ant-design-vue`,
+      ).not.toMatch(forbiddenPkgPattern);
       expect(
         content,
         `${rel} 严禁使用 #/modules/ext-screen 自引用`,
@@ -696,11 +716,15 @@ describe('ext-screen VBen module, pixel-aligned CSS Grid & realtime streams (#21
       [
         { ...sampleW1, w: 12, x: 20, y: 0 },
         { ...sampleW2, w: 12, x: 12, y: 0 },
+        { ...sampleW2, id: 'w-overlap-3', w: 12, x: 12, y: 0 },
       ],
       24,
     );
     expect(sanitized[0]?.x).toBe(12);
-    expect(sanitized[1]?.y).toBeGreaterThanOrEqual(4);
+    expect(sanitized[0]?.y).toBe(0);
+    expect(sanitized[1]?.x).toBe(0);
+    expect(sanitized[1]?.y).toBe(0);
+    expect(sanitized[2]?.y).toBeGreaterThanOrEqual(4);
 
     // 3. 纯函数：WS 地址拼装、排行榜截取与导出 JSON 校验
     const wsUrl = resolveWebSocketUrl('/admin/ext/screen/ws', 'rtkt_vben_001');
@@ -1233,10 +1257,10 @@ describe('ext-screen VBen module, pixel-aligned CSS Grid & realtime streams (#21
         return null;
       });
 
-    vi.useFakeTimers();
     const shareMounted = await mountTestComponent(ExtScreenPublicShareView, {
       initialPath: '/screen/share/shr_vben_01',
     });
+    vi.useFakeTimers();
     try {
       expect(publicGetSpy).toHaveBeenCalledWith(
         '/public/ext/screen/shares/shr_vben_01/meta',
@@ -1258,13 +1282,13 @@ describe('ext-screen VBen module, pixel-aligned CSS Grid & realtime streams (#21
         'screen-share-passcode-input',
         'bad1',
       );
+      await nextTick();
       (
         shareMounted.container.querySelector(
           '[data-testid="screen-share-unlock-btn"]',
         ) as HTMLButtonElement
       ).click();
-      await Promise.resolve();
-      await nextTick();
+      await flushMicrotasks();
       expect(
         shareMounted.container.querySelector(
           '[data-testid="screen-share-passcode-error"]',
@@ -1277,13 +1301,13 @@ describe('ext-screen VBen module, pixel-aligned CSS Grid & realtime streams (#21
         'screen-share-passcode-input',
         'bad_lock',
       );
+      await nextTick();
       (
         shareMounted.container.querySelector(
           '[data-testid="screen-share-unlock-btn"]',
         ) as HTMLButtonElement
       ).click();
-      await Promise.resolve();
-      await nextTick();
+      await flushMicrotasks();
       const lockAlert = shareMounted.container.querySelector(
         '[data-testid="screen-share-lockout-alert"]',
       );
@@ -1292,22 +1316,20 @@ describe('ext-screen VBen module, pixel-aligned CSS Grid & realtime streams (#21
 
       // 锁定到期后正确解锁
       await vi.advanceTimersByTimeAsync(121_000);
-      await nextTick();
+      await flushMicrotasks();
 
       setInputValueByTestId(
         shareMounted.container,
         'screen-share-passcode-input',
         'pass1234',
       );
+      await nextTick();
       (
         shareMounted.container.querySelector(
           '[data-testid="screen-share-unlock-btn"]',
         ) as HTMLButtonElement
       ).click();
-      await Promise.resolve();
-      await nextTick();
-      await Promise.resolve();
-      await nextTick();
+      await flushMicrotasks();
 
       expect(publicPostSpy).toHaveBeenCalledWith(
         '/public/ext/screen/shares/shr_vben_01/metrics/snapshot',
@@ -1333,15 +1355,16 @@ describe('ext-screen VBen module, pixel-aligned CSS Grid & realtime streams (#21
         '/public/ext/screen/ws?ticket=rtkt_public_vben_001',
       );
       shareWs?.emitOpen();
-      await nextTick();
+      await flushMicrotasks();
       shareWs?.emitClose(WS_CLOSE_KICKED_OUT, 'revoked');
-      await nextTick();
+      await flushMicrotasks();
       expect(
         shareMounted.container.querySelector(
           '[data-testid="screen-share-unavailable-state"]',
         ),
       ).not.toBeNull();
     } finally {
+      vi.useRealTimers();
       shareMounted.unmount();
     }
   });

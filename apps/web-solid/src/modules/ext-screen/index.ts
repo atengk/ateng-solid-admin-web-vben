@@ -1,7 +1,7 @@
 import type { SolidModuleDescriptor } from '#/extensions';
 
 /**
- * 实时数据大屏 VBen 生态端扩展模块自注册描述符（零 `@atengk/*` 与 `gridstack` 依赖，不暴露拖拽设计器入口）。
+ * 实时数据大屏 VBen 生态端扩展模块自注册描述符（纯 VBen 生态且零 `gridstack` 依赖，不暴露拖拽设计器入口）。
  *
  * @author Ateng
  * @since 2026-12-12

@@ -16,7 +16,7 @@ import { addCollection } from '@vben/icons';
 import { initStores, useAccessStore, useUserStore } from '@vben/stores';
 import { cloneDeep } from '@vben/utils';
 
-import { Modal } from 'antdv-next';
+import { message, Modal } from 'antdv-next';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { initComponentAdapter } from '#/adapter/component';
@@ -356,6 +356,13 @@ describe('/system/menu tree CRUD view, bidirectional icons & live route rebuild'
   beforeEach(() => {
     vi.resetAllMocks();
     clearDictCache();
+    message.destroy();
+    Modal.destroyAll();
+    document.body.innerHTML = '';
+    vi.spyOn(message, 'success').mockImplementation((() => () => {}) as never);
+    vi.spyOn(message, 'error').mockImplementation((() => () => {}) as never);
+    vi.spyOn(message, 'warning').mockImplementation((() => () => {}) as never);
+    vi.spyOn(message, 'info').mockImplementation((() => () => {}) as never);
     menuApiMocks.getEnumByNameApi.mockImplementation(async (name) => {
       if (name === 'visibleStatus') {
         return [
@@ -383,6 +390,8 @@ describe('/system/menu tree CRUD view, bidirectional icons & live route rebuild'
   });
 
   afterEach(() => {
+    message.destroy();
+    Modal.destroyAll();
     document.body.innerHTML = '';
     vi.restoreAllMocks();
   });

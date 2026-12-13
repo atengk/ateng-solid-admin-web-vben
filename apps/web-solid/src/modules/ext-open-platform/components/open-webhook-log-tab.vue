@@ -286,7 +286,7 @@ watch(
 
         <template #actions="{ row }">
           <div
-            class="inline-flex items-center justify-center gap-1 whitespace-nowrap"
+            class="inline-flex items-center justify-center gap-2 whitespace-nowrap"
           >
             <Button
               class="px-1"

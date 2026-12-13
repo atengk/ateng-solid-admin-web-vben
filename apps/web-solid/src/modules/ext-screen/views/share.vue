@@ -6,7 +6,7 @@ import { useRoute } from 'vue-router';
 
 import { IconifyIcon } from '@vben/icons';
 
-import { Alert, Button, InputPassword, Result, Skeleton } from 'antdv-next';
+import { Alert, Button, InputPassword, Result } from 'antdv-next';
 
 import { resolveContextualErrorMessage } from '#/api';
 
@@ -16,6 +16,7 @@ import {
   issuePublicScreenWsTicketApi,
   unlockPublicScreenApi,
 } from '../api/screen-public';
+import ScreenLoadingSkeleton from '../components/screen-loading-skeleton.vue';
 import ScreenRuntimeStage from '../components/screen-runtime-stage.vue';
 import { useScreenLiveStream } from '../composables/use-screen-live-stream';
 import {
@@ -231,14 +232,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div
-    v-if="loadingMeta"
-    class="flex h-screen w-screen items-center justify-center bg-[#070b14] p-8"
-  >
-    <div class="w-full max-w-md">
-      <Skeleton active :paragraph="{ rows: 5 }" />
-    </div>
-  </div>
+  <ScreenLoadingSkeleton v-if="loadingMeta" hint="正在加载投屏分享信息..." />
 
   <div
     v-else-if="isUnavailable"
