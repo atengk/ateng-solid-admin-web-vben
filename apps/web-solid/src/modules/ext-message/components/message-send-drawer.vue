@@ -21,7 +21,6 @@ import {
   Input,
   message,
   Select,
-  SelectOption,
   Skeleton,
   Switch,
   Tag,
@@ -186,6 +185,13 @@ const allowMentionAllActive = computed(
     isRobot.value &&
     !formState.isTest &&
     selectedTemplate.value?.allowMentionAll === 1,
+);
+
+const recipientSelectOptions = computed(() =>
+  recipientOptions.value.map((user) => ({
+    label: formatRecipientLabel(user),
+    value: user.userId,
+  })),
 );
 
 function formatRecipientLabel(user: MessageRecipientUserDTO): string {
@@ -681,18 +687,11 @@ const [Drawer, drawerApi] = useVbenDrawer<MessageSendDrawerData>({
                 :filter-option="false"
                 :loading="recipientLoading"
                 mode="multiple"
+                :options="recipientSelectOptions"
                 placeholder="输入账号或昵称检索内部用户（单次最多返回 50 条）"
                 show-search
                 @search="(keyword) => handleSearchRecipients(keyword)"
-              >
-                <SelectOption
-                  v-for="user in recipientOptions"
-                  :key="user.userId"
-                  :value="user.userId"
-                >
-                  {{ formatRecipientLabel(user) }}
-                </SelectOption>
-              </Select>
+              />
               <div class="flex items-center justify-between text-xs">
                 <span class="text-muted-foreground">
                   真实联系方式由服务端脱敏解析，前端仅呈现姓名、账号与部门
