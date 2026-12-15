@@ -1021,6 +1021,40 @@ describe('vben pluggable extension architecture, view resolver, slots & guards',
     expect(forbiddenImports).toEqual([]);
   });
 
+  it('enforces zero @atengk/*, zero ant-design-vue, zero @logicflow/* across all app sources including modules and zero slots in ext-workflow', async () => {
+    const walkAll = (dirPath: string): string[] => {
+      const collected: string[] = [];
+      for (const entry of readdirSync(dirPath)) {
+        const fullPath = resolve(dirPath, entry);
+        const stat = statSync(fullPath);
+        if (stat.isDirectory()) {
+          if (entry === '__tests__' || entry === 'dist') {
+            continue;
+          }
+          collected.push(...walkAll(fullPath));
+        } else if (/\.(?:ts|tsx|mts|vue)$/i.test(entry)) {
+          collected.push(fullPath);
+        }
+      }
+      return collected;
+    };
+
+    const violations: string[] = [];
+    for (const filePath of walkAll(webSolidSrcRoot)) {
+      const content = readFileSync(filePath, 'utf8');
+      const rel = relative(webSolidSrcRoot, filePath).replaceAll('\\', '/');
+      if (/(?:@atengk\/|['"]ant-design-vue['"]|@logicflow\/)/.test(content)) {
+        violations.push(`${rel}: forbidden dependency token detected`);
+      }
+    }
+    expect(violations).toEqual([]);
+    expect(SOLID_SLOT_TARGETS).toHaveLength(6);
+
+    const workflowMod = await import('../../modules/ext-workflow');
+    expect(workflowMod.default.id).toBe('workflow');
+    expect(workflowMod.default.slots ?? []).toEqual([]);
+  });
+
   it('registers oper-log-detail as 6th slot target with authenticated dual-gate fail-closed semantics', () => {
     expect(SOLID_SLOT_TARGETS).toEqual([
       'login-tab',

@@ -302,6 +302,141 @@ describe('route transformation, bidirectional menu icons & full route cleanup', 
     expect(extConverted[2]?.component).toBe(COMING_SOON_COMPONENT);
   });
 
+  it('converges workflow directory redirect to /ext/workflow/start when user only holds 59100 and maps all 4 workflow views', () => {
+    const stub = async () => ({ default: { render: () => h('div') } });
+    const workflowPageMap: ComponentRecordType = {
+      '../modules/ext-workflow/views/definition/index.vue': stub,
+      '../modules/ext-workflow/views/instance/index.vue': stub,
+      '../modules/ext-workflow/views/start/index.vue': stub,
+      '../modules/ext-workflow/views/workbench/index.vue': stub,
+      '../views/_core/fallback/coming-soon.vue': stub,
+    };
+
+    const menus: RouteMenuVO[] = [
+      {
+        children: [
+          {
+            children: [],
+            component: 'ext/workflow/start/index',
+            icon: 'EditPen',
+            id: '59100',
+            keepAlive: false,
+            menuType: 'C',
+            name: 'ExtWorkflowStart',
+            parentId: '59000',
+            path: 'start',
+            sort: 1,
+            title: '发起申请',
+            visible: 0,
+          },
+        ],
+        component: '',
+        icon: 'Stamp',
+        id: '59000',
+        menuType: 'M',
+        name: 'ExtWorkflowDir',
+        parentId: '0',
+        path: '/ext/workflow',
+        redirect: '/ext/workflow/workbench',
+        sort: 59,
+        title: '审批中心',
+        visible: 0,
+      },
+    ];
+
+    const converted = convertRouteMenusToVbenRoutes(menus, workflowPageMap);
+    expect(converted[0]?.meta?.icon).toBe('ep:stamp');
+    expect(converted[0]?.redirect).toBe('/ext/workflow/start');
+    expect(converted[0]?.children?.[0]?.component).toBe(
+      '/ext/workflow/start/index',
+    );
+
+    const fullMenus: RouteMenuVO[] = [
+      {
+        children: [
+          {
+            children: [],
+            component: 'ext/workflow/start/index',
+            icon: 'EditPen',
+            id: '59100',
+            keepAlive: false,
+            menuType: 'C',
+            name: 'ExtWorkflowStart',
+            parentId: '59000',
+            path: 'start',
+            sort: 1,
+            title: '发起申请',
+            visible: 0,
+          },
+          {
+            children: [],
+            component: 'ext/workflow/workbench/index',
+            icon: 'Finished',
+            id: '59200',
+            keepAlive: false,
+            menuType: 'C',
+            name: 'ExtWorkflowWorkbench',
+            parentId: '59000',
+            path: 'workbench',
+            sort: 2,
+            title: '我的审批',
+            visible: 0,
+          },
+          {
+            children: [],
+            component: 'ext/workflow/definition/index',
+            icon: 'Share',
+            id: '59300',
+            keepAlive: false,
+            menuType: 'C',
+            name: 'ExtWorkflowDefinition',
+            parentId: '59000',
+            path: 'definition',
+            sort: 3,
+            title: '流程定义',
+            visible: 0,
+          },
+          {
+            children: [],
+            component: 'ext/workflow/instance/index',
+            icon: 'DataAnalysis',
+            id: '59400',
+            keepAlive: false,
+            menuType: 'C',
+            name: 'ExtWorkflowInstance',
+            parentId: '59000',
+            path: 'instance',
+            sort: 4,
+            title: '实例监控',
+            visible: 0,
+          },
+        ],
+        component: '',
+        icon: 'Stamp',
+        id: '59000',
+        menuType: 'M',
+        name: 'ExtWorkflowDir',
+        parentId: '0',
+        path: '/ext/workflow',
+        redirect: '/ext/workflow/workbench',
+        sort: 59,
+        title: '审批中心',
+        visible: 0,
+      },
+    ];
+    const fullConverted = convertRouteMenusToVbenRoutes(
+      fullMenus,
+      workflowPageMap,
+    );
+    expect(fullConverted[0]?.redirect).toBe('/ext/workflow/workbench');
+    expect(fullConverted[0]?.children?.map((c) => c.component)).toEqual([
+      '/ext/workflow/start/index',
+      '/ext/workflow/workbench/index',
+      '/ext/workflow/definition/index',
+      '/ext/workflow/instance/index',
+    ]);
+  });
+
   it('completely unmounts previous dynamic routes from router and Root.children on resetDynamicRoutes', async () => {
     const testRouter = createRouter({
       history: createMemoryHistory(),
