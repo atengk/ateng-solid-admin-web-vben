@@ -6,6 +6,7 @@ import type {
 
 import { describe, expect, it, vi } from 'vitest';
 
+import extWorkflowDescriptor from '..';
 import {
   putAttachmentPresignedObjectApi,
   sanitizeAttachmentDirectUploadHeaders,
@@ -589,5 +590,7 @@ describe('ext-workflow pure VBen runtime helpers, SVG layout & upload guards', (
     expect(
       sumVisibleColumnWidths(createManageInstanceColumns()),
     ).toBeLessThanOrEqual(1146);
+    expect(extWorkflowDescriptor.id).toBe('workflow');
+    expect(extWorkflowDescriptor.slots ?? []).toEqual([]);
   });
 });

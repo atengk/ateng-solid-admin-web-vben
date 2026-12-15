@@ -1021,7 +1021,7 @@ describe('vben pluggable extension architecture, view resolver, slots & guards',
     expect(forbiddenImports).toEqual([]);
   });
 
-  it('enforces zero @atengk/*, zero ant-design-vue, zero @logicflow/* across all app sources including modules and zero slots in ext-workflow', async () => {
+  it('enforces zero @atengk/*, zero ant-design-vue, zero @logicflow/* across all app sources including modules and preserves 6 slot targets', () => {
     const walkAll = (dirPath: string): string[] => {
       const collected: string[] = [];
       for (const entry of readdirSync(dirPath)) {
@@ -1049,10 +1049,6 @@ describe('vben pluggable extension architecture, view resolver, slots & guards',
     }
     expect(violations).toEqual([]);
     expect(SOLID_SLOT_TARGETS).toHaveLength(6);
-
-    const workflowMod = await import('../../modules/ext-workflow');
-    expect(workflowMod.default.id).toBe('workflow');
-    expect(workflowMod.default.slots ?? []).toEqual([]);
   });
 
   it('registers oper-log-detail as 6th slot target with authenticated dual-gate fail-closed semantics', () => {
