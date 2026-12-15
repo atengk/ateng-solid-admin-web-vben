@@ -125,7 +125,7 @@ async function handleEnterConsole(): Promise<void> {
         :overflow-count="99"
         size="small"
       >
-        <IconifyIcon class="size-4" icon="ep:list" />
+        <IconifyIcon class="size-4" icon="ep:takeaway-box" />
       </Badge>
     </Button>
 

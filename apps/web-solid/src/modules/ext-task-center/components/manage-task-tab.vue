@@ -161,13 +161,17 @@ defineExpose({
     <div class="min-h-0 flex-1 overflow-hidden">
       <Grid data-testid="task-center-manage-table">
         <template #taskName="{ row }">
-          <div class="flex flex-col">
-            <span class="text-foreground truncate font-medium">
+          <div class="flex flex-col gap-0.5 py-1.5 leading-snug">
+            <span
+              class="text-foreground truncate font-medium"
+              :title="row.taskName"
+            >
               {{ row.taskName }}
             </span>
             <span
               v-if="row.stageMessage"
               class="text-muted-foreground truncate text-xs"
+              :title="row.stageMessage"
             >
               {{ row.stageMessage }}
             </span>
@@ -175,13 +179,19 @@ defineExpose({
         </template>
 
         <template #taskCode="{ row }">
-          <span class="text-foreground font-mono text-xs">
+          <span
+            class="text-foreground block truncate font-mono text-xs"
+            :title="row.taskCode"
+          >
             {{ row.taskCode }}
           </span>
         </template>
 
         <template #operatorUsername="{ row }">
-          <span class="text-foreground font-mono text-xs">
+          <span
+            class="text-foreground block truncate font-mono text-xs"
+            :title="row.operatorUsername || '--'"
+          >
             {{ row.operatorUsername || '--' }}
           </span>
         </template>

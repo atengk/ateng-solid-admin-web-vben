@@ -51,14 +51,16 @@ export function createMyTaskSearchSchema(
         handlers.length > 0
           ? {
               allowClear: true,
+              class: 'w-full',
               'data-testid': 'task-center-my-query-code',
+              optionFilterProp: 'label',
               options: buildHandlerSelectOptions(handlers),
               placeholder: '全部任务编码',
               showSearch: true,
             }
           : {
               allowClear: true,
-              class: 'font-mono',
+              class: 'w-full font-mono',
               'data-testid': 'task-center-my-query-code',
               placeholder: '请输入任务编码',
             },
@@ -129,6 +131,7 @@ export function createMyTaskColumns(): VxeGridPropTypes.Columns<TaskItemVO> {
       align: 'left',
       field: 'taskName',
       minWidth: 140,
+      showOverflow: false,
       slots: { default: 'taskName' },
       title: '任务名称',
     },
@@ -209,14 +212,16 @@ export function createManageTaskSearchSchema(
         handlers.length > 0
           ? {
               allowClear: true,
+              class: 'w-full',
               'data-testid': 'task-center-manage-query-code',
+              optionFilterProp: 'label',
               options: buildHandlerSelectOptions(handlers),
               placeholder: '全部任务编码',
               showSearch: true,
             }
           : {
               allowClear: true,
-              class: 'font-mono',
+              class: 'w-full font-mono',
               'data-testid': 'task-center-manage-query-code',
               placeholder: '请输入任务编码',
             },
@@ -274,7 +279,7 @@ export function createManageTaskSearchSchema(
   ];
 }
 
-/** Tab 2：「全租户任务」治理列配置（默认可见列宽总和 1118px <= 1146px） */
+/** Tab 2：「全租户任务」治理列配置（默认可见列宽总和 1142px <= 1146px） */
 export function createManageTaskColumns(): VxeGridPropTypes.Columns<TaskItemVO> {
   return [
     {
@@ -287,6 +292,7 @@ export function createManageTaskColumns(): VxeGridPropTypes.Columns<TaskItemVO> 
       align: 'left',
       field: 'taskName',
       minWidth: 138,
+      showOverflow: false,
       slots: { default: 'taskName' },
       title: '任务名称',
     },
@@ -301,10 +307,10 @@ export function createManageTaskColumns(): VxeGridPropTypes.Columns<TaskItemVO> 
     {
       align: 'left',
       field: 'operatorUsername',
-      showOverflow: false,
+      showOverflow: 'tooltip',
       slots: { default: 'operatorUsername' },
       title: '提交人',
-      width: 106,
+      width: 124,
     },
     {
       align: 'center',
@@ -312,7 +318,7 @@ export function createManageTaskColumns(): VxeGridPropTypes.Columns<TaskItemVO> 
       showOverflow: false,
       slots: { default: 'taskType' },
       title: '类型',
-      width: 78,
+      width: 84,
     },
     {
       align: 'left',
