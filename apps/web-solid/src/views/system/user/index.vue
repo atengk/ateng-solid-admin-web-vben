@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import type { VxeProxyQueryParams } from '#/adapter/vxe-table';
 import type { DeptTreeVO, UserQuery, UserVO } from '#/api';
-import type { ExcelExportActionParams } from '#/components';
+import type { AsyncExportReceipt, ExcelExportActionParams } from '#/components';
 
 import { computed, onActivated, onMounted, ref, watch } from 'vue';
 
@@ -9,7 +9,7 @@ import { SUPER_ADMIN_ROLE, useAccess } from '@vben/access';
 import { ColPage, useVbenDrawer, useVbenModal } from '@vben/common-ui';
 import { useUserStore } from '@vben/stores';
 
-import { Avatar, Switch, Tag, Tooltip } from 'antdv-next';
+import { Avatar, message, Switch, Tag, Tooltip } from 'antdv-next';
 
 import {
   buildPageQuery,
@@ -25,12 +25,16 @@ import {
   getUserPageApi,
   importUsersApi,
 } from '#/api';
-import { ExcelImportModal } from '#/components';
-import { useTenantStore } from '#/store';
+import {
+  notifyAsyncTaskAttached,
+  submitAsyncTaskViaBridge,
+} from '#/extensions';
+import { useAuthStore, useTenantStore } from '#/store';
 import { treeContainsNodeId } from '#/utils';
 
 import UserDeptSidebar from './components/user-dept-sidebar.vue';
 import UserFormDrawer from './components/user-form-drawer.vue';
+import UserImportModal from './components/user-import-modal.vue';
 import UserResetPwdModal from './components/user-reset-pwd-modal.vue';
 import UserRowActions from './components/user-row-actions.vue';
 import UserToolbar from './components/user-toolbar.vue';
@@ -57,8 +61,11 @@ import {
 defineOptions({ name: 'SysUser' });
 
 const { hasAccessByCodes } = useAccess();
+const authStore = useAuthStore();
 const userStore = useUserStore();
 const tenantStore = useTenantStore();
+
+const taskCenterEnabled = computed(() => authStore.hasExtension('task-center'));
 
 const canCreateUser = computed(() => hasAccessByCodes(['system:user:create']));
 const canUpdateUser = computed(() => hasAccessByCodes(['system:user:update']));
@@ -266,6 +273,25 @@ async function handleExportExcel(params: ExcelExportActionParams) {
   );
 }
 
+async function handleAsyncExportExcel(
+  params: ExcelExportActionParams,
+): Promise<AsyncExportReceipt> {
+  const payload = buildUserExportPayload(params, lastAppliedQuery.value);
+  return await submitAsyncTaskViaBridge({
+    params: payload as Record<string, unknown>,
+    taskCode: 'sys_user_export',
+    taskName:
+      params.scope === 'selected' ? '用户勾选异步导出' : '用户全量异步导出',
+  });
+}
+
+async function handleAsyncExportQueued(
+  receipt: AsyncExportReceipt,
+): Promise<void> {
+  message.success(receipt.message || '已加入后台异步导出任务');
+  await notifyAsyncTaskAttached(receipt.taskId);
+}
+
 async function handleTableReload(): Promise<void> {
   clearSelection();
   await gridApi.query();
@@ -298,6 +324,9 @@ async function handleTableReload(): Promise<void> {
         <template #toolbar-actions>
           <UserToolbar
             :active-dept-filter="activeDeptFilter"
+            :async-export-action="
+              taskCenterEnabled ? handleAsyncExportExcel : undefined
+            "
             :can-create-user="canCreateUser"
             :can-delete-user="canDeleteUser"
             :can-export-user="canExportUser"
@@ -305,6 +334,7 @@ async function handleTableReload(): Promise<void> {
             :deletable-selected-count="deletableSelectedIds.length"
             :export-action="handleExportExcel"
             :selected-user-ids="selectedUserIds"
+            @async-export-queued="handleAsyncExportQueued"
             @batch-delete="handleBatchDelete"
             @clear-dept-filter="handleClearDeptFilter(true)"
             @create="openCreateDrawer"
@@ -370,14 +400,14 @@ async function handleTableReload(): Promise<void> {
 
       <UserDrawer @saved="handleTableReload" />
       <ResetPwdModal @saved="handleTableReload" />
-      <ExcelImportModal
+      <UserImportModal
         v-model:open="importModalOpen"
         :feedback-action="downloadImportFeedbackApi"
         feedback-file-name="用户导入批注反馈.xlsx"
         :import-action="importUsersApi"
+        :task-center-enabled="taskCenterEnabled"
         :template-action="downloadUserImportTemplateApi"
         template-file-name="用户导入模板.xlsx"
-        title="批量导入用户"
         @imported="handleTableReload"
       />
     </div>

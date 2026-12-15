@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import type { ExcelExportActionParams } from '#/components';
+import type { AsyncExportReceipt, ExcelExportActionParams } from '#/components';
 
 import { IconifyIcon } from '@vben/icons';
 
@@ -8,7 +8,7 @@ import { Button, Tag } from 'antdv-next';
 import { ExcelExportButton } from '#/components';
 
 /**
- * 用户管理表格顶部工具栏操作区（新增、批量删除、原子导入、流式导出与部门筛选胶囊）。
+ * 用户管理表格顶部工具栏操作区（新增、批量删除、原子/异步导入、流式/异步导出与部门筛选胶囊）。
  *
  * @author Ateng
  * @since 2026-11-30
@@ -17,6 +17,9 @@ defineOptions({ name: 'UserToolbar' });
 
 const props = defineProps<{
   activeDeptFilter: null | { deptName: string; id: string };
+  asyncExportAction?: (
+    params: ExcelExportActionParams,
+  ) => Promise<AsyncExportReceipt | null>;
   canCreateUser: boolean;
   canDeleteUser: boolean;
   canExportUser: boolean;
@@ -24,11 +27,12 @@ const props = defineProps<{
   deletableSelectedCount: number;
   exportAction: (
     params: ExcelExportActionParams,
-  ) => Promise<Blob | import('#/api').BlobDownloadResult>;
+  ) => Promise<AsyncExportReceipt | Blob | import('#/api').BlobDownloadResult>;
   selectedUserIds: string[];
 }>();
 
 const emit = defineEmits<{
+  asyncExportQueued: [receipt: AsyncExportReceipt];
   batchDelete: [];
   clearDeptFilter: [];
   create: [];
@@ -80,11 +84,13 @@ const emit = defineEmits<{
 
     <ExcelExportButton
       v-if="props.canExportUser"
+      :async-export-action="props.asyncExportAction"
       :export-action="props.exportAction"
       fallback-filename="用户数据.xlsx"
       :selected-ids="props.selectedUserIds"
       test-id="user-export"
       text="导出"
+      @async-queued="emit('asyncExportQueued', $event)"
     />
 
     <Tag

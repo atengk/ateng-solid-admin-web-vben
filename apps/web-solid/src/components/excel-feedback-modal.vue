@@ -22,8 +22,13 @@ import { resolveContextualErrorMessage, saveBlobDownload } from '#/api';
 defineOptions({ name: 'ExcelFeedbackModal' });
 
 const props = withDefaults(defineProps<ExcelFeedbackModalProps>(), {
+  commitMode: undefined,
+  directDownloadAction: undefined,
+  downloadButtonText: '下载标红批注 Excel',
   feedbackAction: undefined,
   feedbackFileName: '导入错误批注.xlsx',
+  testId: 'excel-feedback-modal',
+  totalFailCount: undefined,
 });
 
 const open = defineModel<boolean>('open', { default: false });
@@ -45,20 +50,35 @@ const feedbackErrors = computed<FeedbackTableRow[]>(() =>
 const feedbackToken = computed(() => props.result?.feedbackToken?.trim() ?? '');
 const feedbackTotalCount = computed(() => props.result?.totalCount ?? 0);
 const feedbackSuccessCount = computed(() => props.result?.successCount ?? 0);
-const feedbackFailCount = computed(() => {
-  const count = props.result?.failCount ?? 0;
-  return count > 0 ? count : feedbackErrors.value.length;
-});
+const feedbackFailCount = computed(() =>
+  Math.max(
+    props.totalFailCount ?? 0,
+    props.result?.failCount ?? 0,
+    feedbackErrors.value.length,
+  ),
+);
+const isPreviewTruncated = computed(
+  () =>
+    feedbackErrors.value.length > 0 &&
+    feedbackFailCount.value > feedbackErrors.value.length,
+);
+const canDownloadFeedback = computed(() =>
+  Boolean(
+    props.directDownloadAction || (feedbackToken.value && props.feedbackAction),
+  ),
+);
 
 const feedbackTitle = computed(
   () =>
     `导入校验失败（共解析 ${feedbackTotalCount.value} 行，校验失败 ${feedbackFailCount.value} 条）`,
 );
 
-const feedbackDescription = computed(
-  () =>
-    `整批原子导入已中止，实际入库 ${feedbackSuccessCount.value} 条。请对照下表或下载标红批注文件修正后重新上传。`,
-);
+const feedbackDescription = computed(() => {
+  if (props.commitMode === 'PARTIAL_COMMIT') {
+    return `部分提交模式已处理：成功入库 ${feedbackSuccessCount.value} 条，失败 ${feedbackFailCount.value} 条。请对照下表或下载纠错文件修正失败行后另行导入。`;
+  }
+  return `整批原子导入已中止，实际入库 ${feedbackSuccessCount.value} 条。请对照下表或下载标红批注文件修正后重新上传。`;
+});
 
 const feedbackColumns = [
   {
@@ -130,22 +150,24 @@ onMounted(async () => {
 });
 
 async function handleDownloadFeedback(): Promise<void> {
-  if (
-    !props.feedbackAction ||
-    !feedbackToken.value ||
-    feedbackDownloading.value
-  ) {
+  if (!canDownloadFeedback.value || feedbackDownloading.value) {
     return;
   }
   feedbackDownloading.value = true;
   feedbackError.value = '';
   try {
-    const result = await props.feedbackAction(feedbackToken.value);
-    saveBlobDownload(result, props.feedbackFileName);
+    if (props.directDownloadAction) {
+      await props.directDownloadAction();
+      return;
+    }
+    if (props.feedbackAction && feedbackToken.value) {
+      const result = await props.feedbackAction(feedbackToken.value);
+      saveBlobDownload(result, props.feedbackFileName);
+    }
   } catch (error) {
     feedbackError.value = resolveContextualErrorMessage(
       error,
-      '批注文件已过期或无权下载，请重新执行导入',
+      '批注或纠错文件已过期或无权下载，请重新触发任务',
     );
   } finally {
     feedbackDownloading.value = false;
@@ -155,7 +177,7 @@ async function handleDownloadFeedback(): Promise<void> {
 
 <template>
   <FeedbackModal>
-    <div class="flex flex-col gap-3" data-testid="excel-feedback-modal">
+    <div class="flex flex-col gap-3" :data-testid="props.testId">
       <Alert
         :description="feedbackDescription"
         show-icon
@@ -164,16 +186,25 @@ async function handleDownloadFeedback(): Promise<void> {
         variant="outlined"
       />
 
+      <Alert
+        v-if="isPreviewTruncated"
+        data-testid="excel-feedback-truncated-alert"
+        show-icon
+        :title="`总计失败 ${feedbackFailCount} 条，当前仅预览前 ${feedbackErrors.length} 条，完整出错行请下载纠错/批注文件`"
+        type="info"
+        variant="outlined"
+      />
+
       <div class="flex flex-wrap items-center justify-between gap-2">
         <span class="text-xs text-muted-foreground">
           {{
-            feedbackToken
-              ? '批注工作簿已保留 15 分钟，支持下载查看标红批注单元格。'
-              : '当前校验结果未生成服务端批注令牌，请对照下表错误原因修正后重新上传。'
+            canDownloadFeedback
+              ? '支持下载完整错误明细文件对照核改后重新导入。'
+              : '当前校验结果未生成可下载批注或纠错文件，请对照下表错误原因修正后重新上传。'
           }}
         </span>
         <Button
-          v-if="feedbackToken && props.feedbackAction"
+          v-if="canDownloadFeedback"
           data-testid="excel-feedback-download-btn"
           :loading="feedbackDownloading"
           size="small"
@@ -183,7 +214,7 @@ async function handleDownloadFeedback(): Promise<void> {
           <template #icon>
             <IconifyIcon class="size-3.5" icon="ep:download" />
           </template>
-          下载标红批注 Excel
+          {{ props.downloadButtonText }}
         </Button>
       </div>
 

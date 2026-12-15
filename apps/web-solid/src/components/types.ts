@@ -124,18 +124,41 @@ export interface ExcelExportActionParams {
   scope: ExcelExportScope;
 }
 
-/** 受控流式 Excel 导出按钮 Props */
+/**
+ * 异步导出任务入队回执（与扩展任务中心创建任务响应对齐）。
+ */
+export interface AsyncExportReceipt {
+  async?: true;
+  message?: string;
+  status?: string;
+  taskCode?: string;
+  taskId: string;
+}
+
+/** 受控流式与异步 Excel 导出按钮 Props */
 export interface ExcelExportButtonProps {
+  /** 全部异步导出选项文案 */
+  asyncAllText?: string;
+  /** 可选异步导出动作回调（传入时升级为含同步/异步四选项的下拉菜单） */
+  asyncExportAction?: (
+    params: ExcelExportActionParams,
+  ) => Promise<AsyncExportReceipt | null>;
+  /** 勾选异步导出选项文案 */
+  asyncSelectedText?: string;
   /** 是否禁用导出按钮 */
   disabled?: boolean;
-  /** 触发导出请求回调（须走受控请求客户端附带认证头与租户头） */
+  /** 触发同步或自适应导出请求回调（支持返回 Blob / BlobDownloadResult 或 AsyncExportReceipt） */
   exportAction: (
     params: ExcelExportActionParams,
-  ) => Promise<Blob | import('#/api').BlobDownloadResult>;
+  ) => Promise<AsyncExportReceipt | Blob | import('#/api').BlobDownloadResult>;
   /** 服务端未返回 `Content-Disposition` 时的默认下载文件名 */
   fallbackFilename?: string;
   /** 当前表格已勾选行主键数组 */
   selectedIds?: readonly string[];
+  /** 全部同步导出选项文案 */
+  syncAllText?: string;
+  /** 勾选同步导出选项文案 */
+  syncSelectedText?: string;
   /** 组件 `data-testid` 前缀 */
   testId?: string;
   /** 默认导出按钮文案 */
@@ -168,6 +191,12 @@ export interface ExcelImportModalProps {
 
 /** 受控导入校验失败与标红批注下载弹窗 Props */
 export interface ExcelFeedbackModalProps {
+  /** 导入提交模式（用于区分原子导入与异步部分提交说明文案） */
+  commitMode?: 'PARTIAL_COMMIT' | 'READ_ONLY' | 'VALIDATE_ALL_FIRST';
+  /** 异步纠错清单直链下载回调（优先于或替代 feedbackToken 下载） */
+  directDownloadAction?: () => Promise<void>;
+  /** 下载按钮文案 */
+  downloadButtonText?: string;
   /** 按 `feedbackToken` 下载标红批注工作簿的受控请求回调 */
   feedbackAction?: (
     feedbackToken: string,
@@ -176,6 +205,10 @@ export interface ExcelFeedbackModalProps {
   feedbackFileName?: string;
   /** 本次导入失败汇总结果 */
   result: import('#/api').ImportResultVO | null;
+  /** 弹窗内容根容器定位标识 */
+  testId?: string;
+  /** 真实失败总条数（用于识别预览截断并激活引导提示） */
+  totalFailCount?: number;
 }
 
 /** 树形权限选择器顶部工具栏 Props */

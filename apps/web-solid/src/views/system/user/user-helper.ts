@@ -38,11 +38,27 @@ export const USERNAME_PATTERN = /^[a-zA-Z0-9_]{2,30}$/;
 /** 用户电子邮箱校验正则 */
 export const USER_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/** 单次导入文件体积上限（2MB） */
+/** 单次同步导入文件体积上限（2MB） */
 export const IMPORT_MAX_BYTES = 2 * 1024 * 1024;
 
-/** 单次导入最大支持行数（500 行） */
+/** 单次同步导入最大支持行数（500 行） */
 export const IMPORT_MAX_ROWS = 500;
+
+/** 后台异步导入文件体积上限（50MB） */
+export const ASYNC_IMPORT_MAX_BYTES = 50 * 1024 * 1024;
+
+/** 后台异步导入最大支持行数（10 万行） */
+export const ASYNC_IMPORT_MAX_ROWS = 100_000;
+
+/**
+ * 判断同步导入错误信息是否属于超出 500 行限制（可用于引导一键转异步导入）。
+ */
+export function isRowLimitExceededMessage(rawMsg?: null | string): boolean {
+  if (typeof rawMsg !== 'string' || !rawMsg.trim()) {
+    return false;
+  }
+  return /(?:500|行数|上限|exceed|too many rows)/i.test(rawMsg);
+}
 
 export const USER_PROTECTED_SELF_TIP = '当前登录账号不可停用或删除';
 export const USER_PROTECTED_SUPER_TIP = '平台内置超级管理员账号不可停用或删除';

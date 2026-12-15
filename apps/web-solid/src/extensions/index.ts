@@ -4,6 +4,7 @@
  * @author Ateng
  * @since 2026-12-03
  */
+export * from './async-task-bridge';
 export * from './registry';
 export { default as SolidSlotOutlet } from './solid-slot-outlet.vue';
 export * from './types';
