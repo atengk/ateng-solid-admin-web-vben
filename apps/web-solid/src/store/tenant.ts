@@ -232,7 +232,15 @@ export const useTenantStore = defineStore('solid-tenant', () => {
     const currentRoute = router.currentRoute.value;
     const currentPath = currentRoute.path;
     if (!sessionStore.hasAccessibleMenus) {
-      if (currentPath !== '/403') {
+      const resolvedCurrent = router.resolve(currentRoute.fullPath);
+      const isZeroMenuExempt =
+        resolvedCurrent.name !== 'FallbackNotFound' &&
+        (currentPath === '/profile' ||
+          resolvedCurrent.meta?.allowZeroMenuAuth === true ||
+          resolvedCurrent.matched?.some(
+            (record) => record.meta?.allowZeroMenuAuth === true,
+          ));
+      if (currentPath !== '/403' && !isZeroMenuExempt) {
         await router.replace('/403');
       }
       return;

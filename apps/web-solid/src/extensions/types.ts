@@ -66,6 +66,10 @@ export interface SolidSlotContext {
    */
   enabledGrantTypes: readonly string[];
   /**
+   * 账号是否处于零菜单受限态（true 时仅允许显式声明 allowZeroMenuAuth 的 profile-tab 插槽）
+   */
+  zeroMenuRestricted?: boolean;
+  /**
    * 当前是否开启 SaaS 多租户模式
    */
   tenantEnabled: boolean;
@@ -113,6 +117,10 @@ export interface SolidExtensionSlot {
    * 页签或辅助展示标题（profile-tab 页签用于展示标签文本）
    */
   label?: string;
+  /**
+   * 零菜单员工豁免开关（仅允许 profile-tab 插槽声明为 true）
+   */
+  allowZeroMenuAuth?: boolean;
   /**
    * 渲染排序权重（升序排列，缺省默认为 100）
    */
@@ -173,6 +181,10 @@ export interface ResolvedExtensionSlot {
    * 展示标签（缺省回退为 key）
    */
   label: string;
+  /**
+   * 是否允许零菜单已认证账号访问（仅对 profile-tab 生效）
+   */
+  allowZeroMenuAuth?: boolean;
   /**
    * 归一化排序值
    */
@@ -491,6 +503,8 @@ export interface SolidLoginChallengeSlotProps {
 
 declare module 'vue-router' {
   interface RouteMeta {
+    /** 零菜单员工登录豁免标记（仅用于 /profile、/sso/consent 等自助认证页面） */
+    allowZeroMenuAuth?: boolean;
     /** 允许访问该路由的角色编码列表（缺省不限制；命中任一即可放行） */
     roles?: readonly string[];
   }

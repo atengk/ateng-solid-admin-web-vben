@@ -131,11 +131,14 @@ describe('fallback routes conditional layout & actions', () => {
       ).not.toBeNull();
       expect(container.textContent).toContain('404 · 页面不存在');
 
-      // 3. 零菜单账号访问 /403：剥离 BasicLayout 保持全屏安全隔离，仅展示 [退出登录]
+      // 3. 零菜单账号访问 /403：剥离 BasicLayout 保持全屏安全隔离，仅展示 [个人中心] 与 [退出登录]
       authStore.setHasAccessibleMenus(false);
       await router.push('/403');
       await nextTick();
       await vi.waitFor(() => {
+        expect(
+          container.querySelector('[data-testid="forbidden-profile-btn"]'),
+        ).not.toBeNull();
         expect(
           container.querySelector('[data-testid="forbidden-logout-btn"]'),
         ).not.toBeNull();
@@ -149,6 +152,16 @@ describe('fallback routes conditional layout & actions', () => {
       expect(
         container.querySelector('[data-testid="forbidden-back-btn"]'),
       ).toBeNull();
+
+      const profileBtn = container.querySelector(
+        '[data-testid="forbidden-profile-btn"]',
+      ) as HTMLButtonElement | null;
+      profileBtn?.click();
+      await vi.waitFor(() => {
+        expect(router.currentRoute.value.path).toBe('/profile');
+      });
+      await router.push('/403');
+      await nextTick();
 
       // 4. 未登录态留在 /403：不嵌入 BasicLayout
       accessStore.setAccessToken(null);

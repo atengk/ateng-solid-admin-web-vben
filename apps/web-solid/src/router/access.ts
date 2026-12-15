@@ -93,9 +93,12 @@ function hasProtectedNameCollision(
 function mountExtensionProtectedRoutes(
   routerInstance: Router,
   enabledExtensions: readonly string[],
+  options?: { zeroMenuOnly?: boolean },
 ): void {
-  const protectedRoutes =
-    solidSlotRegistry.getProtectedRoutes(enabledExtensions);
+  const protectedRoutes = solidSlotRegistry.getProtectedRoutes(
+    enabledExtensions,
+    options,
+  );
   const nonExtensionRouteNames = collectNonExtensionRouteNames(routerInstance);
   for (const route of protectedRoutes) {
     if (hasProtectedNameCollision(route, nonExtensionRouteNames)) {
@@ -117,6 +120,24 @@ function mountExtensionProtectedRoutes(
       routerInstance.addRoute(route);
     }
   }
+}
+
+function isZeroMenuExemptRoute(target: {
+  matched?: readonly { meta?: RouteMeta }[];
+  meta?: RouteMeta;
+  name?: unknown;
+  path: string;
+}): boolean {
+  if (target.name === 'FallbackNotFound') {
+    return false;
+  }
+  return (
+    target.path === '/profile' ||
+    target.meta?.allowZeroMenuAuth === true ||
+    Boolean(
+      target.matched?.some((item) => item.meta?.allowZeroMenuAuth === true),
+    )
+  );
 }
 
 function buildKnownPageKeys(pageMap: ComponentRecordType): Set<string> {
@@ -442,6 +463,9 @@ export async function generateAccess(
   authStore.setHasAccessibleMenus(accessible);
 
   if (!accessible) {
+    mountExtensionProtectedRoutes(options.router, authStore.enabledExtensions, {
+      zeroMenuOnly: true,
+    });
     return {
       accessibleMenus: [],
       accessibleRoutes: [],
@@ -575,9 +599,11 @@ export async function refreshAccessAndRoutes(routerInstance: Router) {
   await tabbarStore.updateCacheTabs();
 
   // 4. 若当前停留页面已丢失权限或被隐藏/删除，安全跳转至兜底页面；否则保留原地状态
-  const currentPath = routerInstance.currentRoute.value.path;
+  const currentRoute = routerInstance.currentRoute.value;
+  const currentPath = currentRoute.path;
   if (!authStore.hasAccessibleMenus) {
-    if (currentPath !== '/403') {
+    const resolvedCurrent = routerInstance.resolve(currentRoute.fullPath);
+    if (currentPath !== '/403' && !isZeroMenuExemptRoute(resolvedCurrent)) {
       await routerInstance.replace('/403');
     }
     return accessResult;

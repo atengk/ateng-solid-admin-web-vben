@@ -54,6 +54,7 @@ const coreRoutes: RouteRecordRaw[] = [
       {
         component: () => import('#/views/_core/profile/index.vue'),
         meta: {
+          allowZeroMenuAuth: true,
           fullPathKey: false,
           hideInMenu: true,
           icon: 'lucide:user',
@@ -131,7 +132,10 @@ const coreRoutes: RouteRecordRaw[] = [
     },
     name: 'LoginAlias',
     path: '/login',
-    redirect: LOGIN_PATH,
+    redirect: (to) => ({
+      path: LOGIN_PATH,
+      query: to.query,
+    }),
   },
 ];
 

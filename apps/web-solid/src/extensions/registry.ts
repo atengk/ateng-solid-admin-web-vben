@@ -70,6 +70,7 @@ function normalizeSlots(rawSlots: unknown): SolidExtensionSlot[] {
     seenKeys.add(uniqueKey);
 
     normalized.push({
+      allowZeroMenuAuth: Boolean(slot.allowZeroMenuAuth),
       isAvailable:
         typeof slot.isAvailable === 'function' ? slot.isAvailable : undefined,
       key,
@@ -281,11 +282,18 @@ export function createSolidSlotRegistry(
           continue;
         }
         if (
+          context.zeroMenuRestricted === true &&
+          !(target === 'profile-tab' && slot.allowZeroMenuAuth === true)
+        ) {
+          continue;
+        }
+        if (
           !safeEvaluateAvailability(mod.id, slot.key, slot.isAvailable, context)
         ) {
           continue;
         }
         matched.push({
+          allowZeroMenuAuth: slot.allowZeroMenuAuth === true,
           isAvailable: slot.isAvailable,
           key: slot.key,
           label: slot.label ?? slot.key,
@@ -374,15 +382,18 @@ export function createSolidSlotRegistry(
    * 仅针对后端已启用的扩展收集受保护静态扩展路由（自动附加归属标记）。
    *
    * @param enabledExtensions 后端返回的已启用扩展 ID 列表
+   * @param options 筛选选项（`zeroMenuOnly: true` 时仅返回声明 `allowZeroMenuAuth` 的路由）
    * @returns 仅包含已启用扩展的受保护静态路由配置数组
    */
   function getProtectedRoutes(
     enabledExtensions?: readonly string[],
+    options?: { zeroMenuOnly?: boolean },
   ): RouteRecordRaw[] {
     const enabledSet = new Set(normalizeExtensionIds(enabledExtensions));
     if (enabledSet.size === 0) {
       return [];
     }
+    const zeroMenuOnly = Boolean(options?.zeroMenuOnly);
     const protectedRoutesList: RouteRecordRaw[] = [];
     for (const mod of modulesRef.value) {
       if (!enabledSet.has(mod.id)) {
@@ -390,6 +401,9 @@ export function createSolidSlotRegistry(
       }
       const modProtectedRoutes = mod.protectedRoutes ?? [];
       modProtectedRoutes.forEach((route, index) => {
+        if (zeroMenuOnly && route.meta?.allowZeroMenuAuth !== true) {
+          return;
+        }
         protectedRoutesList.push(
           attachRouteMeta(
             route,

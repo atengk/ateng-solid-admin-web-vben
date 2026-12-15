@@ -116,6 +116,22 @@ export default defineConfig(async (config) => {
       ws: false,
     },
     // === EXT:OPENAPI_PROXY:END ===
+    // === EXT:SSO_SERVER_PROXY:START ===
+    '/.well-known': {
+      changeOrigin: shouldChangeProxyOrigin(proxyTarget),
+      proxyTimeout: 30_000,
+      target: proxyTarget,
+      timeout: 30_000,
+      ws: false,
+    },
+    '/oauth2': {
+      changeOrigin: shouldChangeProxyOrigin(proxyTarget),
+      proxyTimeout: 30_000,
+      target: proxyTarget,
+      timeout: 30_000,
+      ws: false,
+    },
+    // === EXT:SSO_SERVER_PROXY:END ===
   };
 
   return {

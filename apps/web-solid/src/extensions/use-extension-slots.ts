@@ -60,14 +60,13 @@ export function useExtensionSlotContext(
       };
     }
 
-    const blockedBySessionOrMenu =
+    const hydrationPending =
       !authStore.isAuthenticated ||
       !authStore.isInitialized ||
       tenantStore.switching ||
-      !accessStore.isAccessChecked ||
-      !authStore.hasAccessibleMenus;
+      !accessStore.isAccessChecked;
 
-    if (blockedBySessionOrMenu) {
+    if (hydrationPending) {
       return {
         enabledExtensions: [],
         enabledGrantTypes: authStore.enabledGrantTypes,
@@ -81,6 +80,7 @@ export function useExtensionSlotContext(
         permissions: [],
         roles: [],
         tenantEnabled: authStore.tenantEnabled,
+        zeroMenuRestricted: false,
       };
     }
 
@@ -98,6 +98,7 @@ export function useExtensionSlotContext(
       permissions: authStore.permissions,
       roles: authStore.roles,
       tenantEnabled: authStore.tenantEnabled,
+      zeroMenuRestricted: !authStore.hasAccessibleMenus,
     };
   });
 }

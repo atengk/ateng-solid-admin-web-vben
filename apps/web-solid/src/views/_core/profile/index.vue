@@ -59,8 +59,7 @@ const isExtensionSlotsReady = computed<boolean>(
     authStore.isAuthenticated &&
     authStore.isInitialized &&
     accessStore.isAccessChecked &&
-    !tenantStore.switching &&
-    authStore.hasAccessibleMenus,
+    !tenantStore.switching,
 );
 
 const {

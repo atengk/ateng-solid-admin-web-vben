@@ -27,7 +27,7 @@ const hasAccessibleMenus = computed(() => authStore.hasAccessibleMenus);
 const descriptionText = computed(() =>
   hasAccessibleMenus.value
     ? '当前页面或资源暂无访问权限，请联系管理员授权后再试。'
-    : '当前账号暂未分配任何可访问菜单或权限，请联系管理员授权，或退出登录切换其他账号。',
+    : '当前账号暂未分配管理台功能菜单，您仍可前往个人中心维护资料与已授权应用，或退出登录切换其他账号。',
 );
 
 function handleBackHome() {
@@ -40,6 +40,10 @@ function handleGoBack() {
     return;
   }
   handleBackHome();
+}
+
+function handleGoProfile() {
+  void router.push('/profile');
 }
 
 async function handleLogout() {
@@ -68,15 +72,22 @@ async function handleLogout() {
             返回上一页
           </Button>
         </template>
-        <Button
-          v-else
-          data-testid="forbidden-logout-btn"
-          :loading="logoutLoading"
-          type="primary"
-          @click="handleLogout"
-        >
-          退出登录
-        </Button>
+        <template v-else>
+          <Button
+            data-testid="forbidden-profile-btn"
+            type="primary"
+            @click="handleGoProfile"
+          >
+            个人中心
+          </Button>
+          <Button
+            data-testid="forbidden-logout-btn"
+            :loading="logoutLoading"
+            @click="handleLogout"
+          >
+            退出登录
+          </Button>
+        </template>
       </div>
     </template>
   </Fallback>

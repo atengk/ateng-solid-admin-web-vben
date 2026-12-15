@@ -1,4 +1,4 @@
-import type { Router } from 'vue-router';
+import type { RouteMeta, Router } from 'vue-router';
 
 import { LOGIN_PATH } from '@vben/constants';
 import { preferences } from '@vben/preferences';
@@ -39,6 +39,25 @@ function hasRouteRoleAccess(
     return false;
   }
   return true;
+}
+
+function isZeroMenuAllowedRoute(target: {
+  matched?: readonly { meta?: RouteMeta }[];
+  meta?: RouteMeta;
+  name?: unknown;
+  path: string;
+}): boolean {
+  if (target.name === 'FallbackNotFound') {
+    return false;
+  }
+  return (
+    target.path === FORBIDDEN_PATH ||
+    target.path === '/profile' ||
+    target.meta?.allowZeroMenuAuth === true ||
+    Boolean(
+      target.matched?.some((item) => item.meta?.allowZeroMenuAuth === true),
+    )
+  );
 }
 
 function resolvePostInitPath(options: {
@@ -90,11 +109,19 @@ function setupAccessGuard(router: Router) {
       const isLoginTarget =
         to.path === LOGIN_PATH || to.path === LOGIN_ALIAS_PATH;
       if (isLoginTarget && accessStore.accessToken) {
+        const safeRedirect = sanitizeRedirectTarget(to.query?.redirect);
         if (authStore.isInitialized && !authStore.hasAccessibleMenus) {
+          if (
+            safeRedirect &&
+            (!accessStore.isAccessChecked ||
+              isZeroMenuAllowedRoute(router.resolve(safeRedirect)))
+          ) {
+            return safeRedirect;
+          }
           return FORBIDDEN_PATH;
         }
         return (
-          sanitizeRedirectTarget(to.query?.redirect) ??
+          safeRedirect ??
           userStore.userInfo?.homePath ??
           preferences.app.defaultHomePath
         );
@@ -114,15 +141,25 @@ function setupAccessGuard(router: Router) {
       };
     }
 
-    // 3. 已完成初始化时，零菜单账号始终锁死在 /403，受角色限制的扩展路由校验未放行同样跳转 /403（对 /403 本身直接放行杜绝死循环）
+    // 3. 已完成初始化时，零菜单账号仅放行显式声明 allowZeroMenuAuth 的认证豁免页面（/profile、/sso/consent）及 /403，其余一律锁死至 /403
     if (accessStore.isAccessChecked) {
+      if (!authStore.hasAccessibleMenus) {
+        if (!isZeroMenuAllowedRoute(to)) {
+          return { path: FORBIDDEN_PATH, replace: true };
+        }
+        if (
+          to.path !== FORBIDDEN_PATH &&
+          !hasRouteRoleAccess(to.meta, authStore)
+        ) {
+          return { path: FORBIDDEN_PATH, replace: true };
+        }
+        return true;
+      }
       if (
-        !authStore.hasAccessibleMenus ||
-        (to.path !== FORBIDDEN_PATH && !hasRouteRoleAccess(to.meta, authStore))
+        to.path !== FORBIDDEN_PATH &&
+        !hasRouteRoleAccess(to.meta, authStore)
       ) {
-        return to.path === FORBIDDEN_PATH
-          ? true
-          : { path: FORBIDDEN_PATH, replace: true };
+        return { path: FORBIDDEN_PATH, replace: true };
       }
       return true;
     }
@@ -164,12 +201,6 @@ function setupAccessGuard(router: Router) {
         void tenantStore.loadTenantOptions().catch(() => undefined);
       }
 
-      if (!authStore.hasAccessibleMenus) {
-        return to.path === FORBIDDEN_PATH
-          ? true
-          : { path: FORBIDDEN_PATH, replace: true };
-      }
-
       const targetFullPath = resolvePostInitPath({
         fromRedirectQuery: from.query?.redirect,
         homePath: userStore.userInfo?.homePath,
@@ -178,6 +209,25 @@ function setupAccessGuard(router: Router) {
       });
 
       const resolvedTarget = router.resolve(targetFullPath);
+
+      if (!authStore.hasAccessibleMenus) {
+        if (!isZeroMenuAllowedRoute(resolvedTarget)) {
+          return to.path === FORBIDDEN_PATH
+            ? true
+            : { path: FORBIDDEN_PATH, replace: true };
+        }
+        if (
+          resolvedTarget.path !== FORBIDDEN_PATH &&
+          !hasRouteRoleAccess(resolvedTarget.meta, authStore)
+        ) {
+          return { path: FORBIDDEN_PATH, replace: true };
+        }
+        return {
+          ...resolvedTarget,
+          replace: true,
+        };
+      }
+
       if (
         resolvedTarget.path !== FORBIDDEN_PATH &&
         !hasRouteRoleAccess(resolvedTarget.meta, authStore)
