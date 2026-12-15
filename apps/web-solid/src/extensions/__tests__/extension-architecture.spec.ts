@@ -30,6 +30,7 @@ import {
   normalizeViewComponentPath,
   registerExtraViewModules,
   resetExtraViewModules,
+  SOLID_SLOT_TARGETS,
   solidSlotRegistry,
   useResolvedExtensionSlots,
 } from '#/extensions';
@@ -1018,5 +1019,77 @@ describe('vben pluggable extension architecture, view resolver, slots & guards',
     }
 
     expect(forbiddenImports).toEqual([]);
+  });
+
+  it('registers oper-log-detail as 6th slot target with authenticated dual-gate fail-closed semantics', () => {
+    expect(SOLID_SLOT_TARGETS).toEqual([
+      'login-tab',
+      'login-extra',
+      'login-challenge',
+      'header-right',
+      'profile-tab',
+      'oper-log-detail',
+    ]);
+
+    const panelLoader = vi.fn().mockResolvedValue({
+      default: defineComponent({ setup: () => () => h('div') }),
+    });
+    expect(
+      solidSlotRegistry.registerModule({
+        id: 'audit-diff',
+        slots: [
+          {
+            isAvailable: (ctx) =>
+              ctx.hasExtension('audit-diff') &&
+              ctx.hasPermission('ext:audit-diff:list'),
+            key: 'oper-log-audit-diff',
+            label: '数据变更明细',
+            loader: panelLoader,
+            order: 10,
+            target: 'oper-log-detail',
+          },
+        ],
+      }),
+    ).toBe(true);
+
+    const disabledCtx = {
+      enabledExtensions: [],
+      enabledGrantTypes: ['password'],
+      hasExtension: () => false,
+      hasPermission: () => true,
+      hasRole: () => false,
+      loginExtensionMetadata: {},
+      permissions: ['ext:audit-diff:list'],
+      roles: [],
+      tenantEnabled: false,
+    };
+    const unauthorizedCtx = {
+      ...disabledCtx,
+      enabledExtensions: ['audit-diff'],
+      hasExtension: (id: string) => id === 'audit-diff',
+      hasPermission: () => false,
+      permissions: [],
+    };
+    const activeCtx = {
+      ...unauthorizedCtx,
+      hasPermission: (code: string | string[]) =>
+        Array.isArray(code)
+          ? code.includes('ext:audit-diff:list')
+          : code === 'ext:audit-diff:list',
+      permissions: ['ext:audit-diff:list'],
+    };
+
+    expect(
+      solidSlotRegistry.resolveSlots('oper-log-detail', disabledCtx),
+    ).toEqual([]);
+    expect(
+      solidSlotRegistry.resolveSlots('oper-log-detail', unauthorizedCtx),
+    ).toEqual([]);
+    expect(
+      solidSlotRegistry
+        .resolveSlots('oper-log-detail', activeCtx)
+        .map((slot) => `${slot.moduleId}:${slot.key}:${slot.order}`),
+    ).toEqual(['audit-diff:oper-log-audit-diff:10']);
+    expect(panelLoader).not.toHaveBeenCalled();
   });
 });

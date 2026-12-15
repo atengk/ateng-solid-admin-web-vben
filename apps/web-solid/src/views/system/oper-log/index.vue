@@ -2,6 +2,9 @@
 import type { VxeProxyQueryParams } from '#/adapter/vxe-table';
 import type { OperLogQuery, OperLogVO } from '#/api';
 
+import { inject, onMounted, watch } from 'vue';
+import { routeLocationKey } from 'vue-router';
+
 import { Page, useVbenDrawer } from '@vben/common-ui';
 import { IconifyIcon } from '@vben/icons';
 
@@ -16,6 +19,7 @@ import { getOperLogPageApi } from '#/api';
 import { preloadDicts } from '#/utils';
 
 import {
+  extractRouteTraceId,
   formatAuditClientEnv,
   normalizeOperLogSearchQuery,
 } from '../log/log-helper';
@@ -34,11 +38,14 @@ import {
  */
 defineOptions({ name: 'SysOperLog' });
 
+const route = inject(routeLocationKey, null);
+let pendingInitialTraceId = extractRouteTraceId(route?.query?.traceId);
+
 const [DetailDrawer, detailDrawerApi] = useVbenDrawer({
   connectedComponent: OperLogDetailDrawer,
 });
 
-const [Grid] = useVbenVxeGrid<OperLogVO, OperLogQuery>({
+const [Grid, gridApi] = useVbenVxeGrid<OperLogVO, OperLogQuery>({
   formOptions: {
     collapsed: true,
     collapsedRows: 1,
@@ -55,7 +62,17 @@ const [Grid] = useVbenVxeGrid<OperLogVO, OperLogQuery>({
           params: VxeProxyQueryParams,
           formValues: Record<string, unknown>,
         ) => {
-          const filters = normalizeOperLogSearchQuery(formValues);
+          const initialTraceId = pendingInitialTraceId;
+          pendingInitialTraceId = undefined;
+          const rawFormTrace =
+            typeof formValues.traceId === 'string'
+              ? formValues.traceId.trim()
+              : '';
+          const effectiveFormValues =
+            initialTraceId && !rawFormTrace
+              ? { ...formValues, traceId: initialTraceId }
+              : formValues;
+          const filters = normalizeOperLogSearchQuery(effectiveFormValues);
           const query = buildPageQuery(
             params,
             filters as Record<string, unknown>,
@@ -72,6 +89,25 @@ const [Grid] = useVbenVxeGrid<OperLogVO, OperLogQuery>({
     toolbarConfig: { custom: true, refresh: true, zoom: true },
   },
 });
+
+onMounted(() => {
+  const initialTraceId = extractRouteTraceId(route?.query?.traceId);
+  if (initialTraceId) {
+    void gridApi.formApi?.setFieldValue?.('traceId', initialTraceId, false);
+  }
+});
+
+watch(
+  () => extractRouteTraceId(route?.query?.traceId),
+  (nextTraceId, prevTraceId) => {
+    if (nextTraceId === prevTraceId) {
+      return;
+    }
+    pendingInitialTraceId = nextTraceId;
+    void gridApi.formApi?.setFieldValue?.('traceId', nextTraceId, false);
+    void gridApi.query?.();
+  },
+);
 
 function formatRequestEndpoint(row: OperLogVO): string {
   const method = row.requestMethod?.trim() || '--';

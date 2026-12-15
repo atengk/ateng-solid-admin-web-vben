@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import type { OperLogDetailVO } from '#/api';
+import type { SolidOperLogDetailSlotProps } from '#/extensions';
 
 import { computed, reactive, ref } from 'vue';
 
@@ -16,6 +17,7 @@ import {
 
 import { getOperLogDetailApi, resolveContextualErrorMessage } from '#/api';
 import { DictTag } from '#/components';
+import { SolidSlotOutlet } from '#/extensions';
 import { preloadDicts } from '#/utils';
 
 import {
@@ -59,6 +61,15 @@ interface PayloadPanelConfig {
   testId: string;
   title: string;
 }
+
+const operLogSlotProps = computed<Record<string, unknown>>(() => {
+  const payload: SolidOperLogDetailSlotProps = {
+    module: detail.value?.module ?? null,
+    operLogId: detail.value?.id,
+    traceId: detail.value?.traceId ?? null,
+  };
+  return { ...payload };
+});
 
 const payloadPanels = computed<PayloadPanelConfig[]>(() => {
   const current = detail.value;
@@ -242,6 +253,11 @@ async function loadDetail(): Promise<void> {
             {{ detail.description || '--' }}
           </DescriptionsItem>
         </Descriptions>
+
+        <SolidSlotOutlet
+          :slot-props="operLogSlotProps"
+          target="oper-log-detail"
+        />
 
         <div
           v-for="panel in payloadPanels"

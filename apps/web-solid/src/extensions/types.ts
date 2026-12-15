@@ -9,7 +9,7 @@ import type { RouteRecordRaw } from 'vue-router';
  */
 
 /**
- * 唯一允许异步挂载扩展组件的五处核心壳位标识。
+ * 唯一允许异步挂载扩展组件的六处核心壳位标识。
  */
 export const SOLID_SLOT_TARGETS = [
   'login-tab',
@@ -17,7 +17,20 @@ export const SOLID_SLOT_TARGETS = [
   'login-challenge',
   'header-right',
   'profile-tab',
+  'oper-log-detail',
 ] as const;
+
+/**
+ * 传给 `'oper-log-detail'` 核心壳位扩展插槽的只读上下文参数。
+ */
+export interface SolidOperLogDetailSlotProps {
+  /** 操作模块名称（可能为空） */
+  module?: null | string;
+  /** 当前操作日志主键 ID */
+  operLogId?: string;
+  /** 当前操作日志关联的全链路追踪号（可能为空） */
+  traceId?: null | string;
+}
 
 /**
  * 核心壳位插槽目标联合字面量。
@@ -89,7 +102,7 @@ export interface SolidSlotContext {
  */
 export interface SolidExtensionSlot {
   /**
-   * 目标核心壳位（仅允许 login-tab / login-extra / login-challenge / header-right / profile-tab）
+   * 目标核心壳位（仅允许 login-tab / login-extra / login-challenge / header-right / profile-tab / oper-log-detail）
    */
   target: SolidSlotTarget;
   /**
@@ -135,7 +148,7 @@ export interface SolidModuleDescriptor {
    */
   protectedRoutes?: RouteRecordRaw[];
   /**
-   * 声明挂载至五处核心壳位的异步插槽列表
+   * 声明挂载至六处核心壳位的异步插槽列表
    */
   slots?: SolidExtensionSlot[];
 }
