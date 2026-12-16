@@ -81,8 +81,12 @@ jobs:
 
       - name: 禁止引入 @atengk/* 底座依赖
         run: |
-          if grep -rnE '@atengk/' package.json pnpm-workspace.yaml pnpm-lock.yaml apps packages internal 2>/dev/null; then
+          if grep -rnE --exclude-dir=__tests__ --exclude-dir=node_modules --exclude-dir=dist '@atengk/' package.json pnpm-workspace.yaml pnpm-lock.yaml apps packages internal 2>/dev/null; then
             echo "::error::本仓为纯 VBen 生态平行管理端，严禁引入 @atengk/* 底座包！"
+            exit 1
+          fi
+          if grep -rnE --include='*.spec.ts' --include='*.test.ts' --exclude-dir=node_modules --exclude-dir=dist "(from|import|require)[[:space:]\(]+['\"]@atengk/" apps packages internal 2>/dev/null; then
+            echo "::error::本仓测试文件严禁导入 @atengk/* 底座包！"
             exit 1
           fi
 
