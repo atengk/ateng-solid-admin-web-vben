@@ -105,7 +105,7 @@ export function createDefinitionColumns(): VxeGridPropTypes.Columns<WorkflowDefi
       field: 'processKey',
       slots: { default: 'processKey' },
       title: '流程编码',
-      width: 160,
+      width: 210,
     },
     {
       align: 'center',
@@ -178,7 +178,7 @@ export function createTodoColumns(): VxeGridPropTypes.Columns<WorkflowTaskVO> {
       field: 'processKey',
       slots: { default: 'processKey' },
       title: '流程编码',
-      width: 146,
+      width: 200,
     },
     {
       align: 'left',
@@ -328,9 +328,10 @@ export function createMyStartedColumns(): VxeGridPropTypes.Columns<WorkflowInsta
     {
       align: 'center',
       field: 'status',
+      showOverflow: false,
       slots: { default: 'status' },
       title: '状态',
-      width: 100,
+      width: 116,
     },
     {
       align: 'center',
@@ -519,9 +520,10 @@ export function createManageInstanceColumns(): VxeGridPropTypes.Columns<Workflow
     {
       align: 'center',
       field: 'status',
+      showOverflow: false,
       slots: { default: 'status' },
       title: '状态',
-      width: 96,
+      width: 116,
     },
     {
       align: 'center',

@@ -105,11 +105,17 @@ function handleForceRevoke(row: SsoGrantVO): void {
         </template>
 
         <template #clientName="{ row }">
-          <div class="flex flex-col gap-0.5 py-0.5">
-            <span class="text-foreground truncate font-medium">
+          <div class="flex min-w-0 flex-col gap-0.5 py-0.5">
+            <span
+              class="text-foreground truncate font-medium"
+              :title="row.clientName || row.clientId"
+            >
               {{ row.clientName || row.clientId }}
             </span>
-            <code class="text-muted-foreground truncate font-mono text-xs">
+            <code
+              class="text-muted-foreground truncate font-mono text-xs"
+              :title="row.clientId"
+            >
               {{ row.clientId }}
             </code>
           </div>

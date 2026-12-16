@@ -59,6 +59,7 @@ import SsoClientFormDrawer from '../components/sso-client-form-drawer.vue';
 import SsoKeyTab from '../components/sso-key-tab.vue';
 import SsoSecretOnceModal from '../components/sso-secret-once-modal.vue';
 import extSsoServerDescriptor from '../index';
+import { createSsoGrantColumns } from '../sso-server-config';
 import {
   browserNavigation,
   buildClientIntegrationSnippet,
@@ -1212,5 +1213,11 @@ describe('vben ext-sso-server zero-menu exemption, consent flow, 3-tab console &
     }
     expect(violations).toEqual([]);
     expect(extSsoServerDescriptor.id).toBe('sso-server');
+
+    const grantColumns = createSsoGrantColumns(true);
+    const clientNameColumn = grantColumns.find(
+      (col) => col.field === 'clientName',
+    );
+    expect(clientNameColumn?.showOverflow).toBe(false);
   });
 });

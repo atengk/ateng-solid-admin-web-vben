@@ -716,35 +716,23 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div class="flex flex-col gap-1.5">
-            <label class="text-foreground text-xs font-medium">
-              {{ $t('extJobLocal.formDrawer.triggerType') }}
-            </label>
-            <RadioGroup
-              v-model:value="formState.triggerType"
-              button-style="solid"
+        <div class="flex flex-col gap-1.5">
+          <label class="text-foreground text-xs font-medium">
+            {{ $t('extJobLocal.formDrawer.triggerType') }}
+          </label>
+          <RadioGroup
+            v-model:value="formState.triggerType"
+            button-style="solid"
+          >
+            <RadioButton
+              v-for="opt in triggerTypeOptions"
+              :key="opt.value"
+              :disabled="opt.disabled"
+              :value="opt.value"
             >
-              <RadioButton
-                v-for="opt in triggerTypeOptions"
-                :key="opt.value"
-                :disabled="opt.disabled"
-                :value="opt.value"
-              >
-                {{ opt.label }}
-              </RadioButton>
-            </RadioGroup>
-          </div>
-
-          <div v-if="!isManualTrigger" class="flex flex-col gap-1.5">
-            <label class="text-foreground text-xs font-medium">
-              {{ $t('extJobLocal.formDrawer.status') }}
-            </label>
-            <RadioGroup v-model:value="formState.status" button-style="solid">
-              <RadioButton value="RUNNING">运行中</RadioButton>
-              <RadioButton value="PAUSED">已暂停</RadioButton>
-            </RadioGroup>
-          </div>
+              {{ opt.label }}
+            </RadioButton>
+          </RadioGroup>
         </div>
 
         <Alert
@@ -756,24 +744,39 @@ onBeforeUnmount(() => {
           variant="outlined"
         />
 
-        <div v-if="!isManualTrigger" class="flex flex-col gap-1.5">
-          <div class="flex items-center justify-between gap-2">
+        <div
+          v-if="!isManualTrigger"
+          class="grid grid-cols-1 gap-4 sm:grid-cols-2"
+        >
+          <div class="flex flex-col gap-1.5">
             <label class="text-foreground text-xs font-medium">
-              {{ $t('extJobLocal.formDrawer.zone') }}
+              {{ $t('extJobLocal.formDrawer.status') }}
             </label>
-            <span class="text-muted-foreground text-xs">
-              {{ $t('extJobLocal.formDrawer.zoneHint') }}
-            </span>
+            <RadioGroup v-model:value="formState.status" button-style="solid">
+              <RadioButton value="RUNNING">运行中</RadioButton>
+              <RadioButton value="PAUSED">已暂停</RadioButton>
+            </RadioGroup>
           </div>
-          <AutoComplete
-            v-model:value="formState.zone"
-            allow-clear
-            class="w-full"
-            data-testid="job-local-zone-input"
-            :disabled="isStaticLocked"
-            :options="COMMON_TIME_ZONE_OPTIONS as any"
-            :placeholder="$t('extJobLocal.formDrawer.zonePlaceholder')"
-          />
+
+          <div class="flex flex-col gap-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <label class="text-foreground text-xs font-medium">
+                {{ $t('extJobLocal.formDrawer.zone') }}
+              </label>
+              <span class="text-muted-foreground truncate text-xs">
+                {{ $t('extJobLocal.formDrawer.zoneHint') }}
+              </span>
+            </div>
+            <AutoComplete
+              v-model:value="formState.zone"
+              allow-clear
+              class="w-full"
+              data-testid="job-local-zone-input"
+              :disabled="isStaticLocked"
+              :options="COMMON_TIME_ZONE_OPTIONS as any"
+              :placeholder="$t('extJobLocal.formDrawer.zonePlaceholder')"
+            />
+          </div>
         </div>
 
         <div

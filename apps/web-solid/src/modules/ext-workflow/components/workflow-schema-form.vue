@@ -237,13 +237,16 @@ function buildLeafFieldSchema(
       if (staticOptions.length > 0) {
         component = 'CheckboxGroup';
         componentProps = {
+          class: 'w-auto',
           options: staticOptions,
           ...commonProps,
         };
       } else {
         component = 'Checkbox';
         modelPropName = 'checked';
-        componentProps = {};
+        componentProps = {
+          class: 'w-auto',
+        };
       }
       break;
     }
@@ -351,6 +354,7 @@ function buildLeafFieldSchema(
     case 'radio': {
       component = 'RadioGroup';
       componentProps = {
+        class: 'w-auto',
         options: staticOptions,
       };
       break;
@@ -373,6 +377,7 @@ function buildLeafFieldSchema(
       modelPropName = 'checked';
       componentProps = {
         checkedChildren: widget.props.activeText ?? '是',
+        class: 'w-auto',
         unCheckedChildren: widget.props.inactiveText ?? '否',
       };
       break;

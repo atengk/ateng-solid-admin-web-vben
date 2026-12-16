@@ -206,6 +206,7 @@ export function createSsoGrantColumns(
       align: 'left',
       field: 'clientName',
       minWidth: 220,
+      showOverflow: false,
       slots: { default: 'clientName' },
       title: '目标应用',
     },
