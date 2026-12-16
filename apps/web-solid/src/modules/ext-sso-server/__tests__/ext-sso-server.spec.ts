@@ -364,7 +364,11 @@ async function mountTestComponent(
   component: Parameters<typeof createApp>[0],
   options: {
     accessCodes?: string[];
+    accessToken?: string;
+    hasAccessibleMenus?: boolean;
     initialPath?: string;
+    isAccessChecked?: boolean;
+    isInitialized?: boolean;
     profile?: AdminProfileVO;
     props?: Record<string, unknown>;
     roles?: string[];
@@ -421,10 +425,23 @@ async function mountTestComponent(
   await initStores(app, {
     namespace: `vben-sso-server-${Date.now()}-${Math.random()}`,
   });
-  useAccessStore().setAccessCodes(options.accessCodes ?? ALL_SSO_PERMS);
+  const accessStore = useAccessStore();
+  accessStore.setAccessCodes(options.accessCodes ?? ALL_SSO_PERMS);
+  if (options.accessToken !== undefined) {
+    accessStore.setAccessToken(options.accessToken);
+  }
+  if (options.isAccessChecked !== undefined) {
+    accessStore.setIsAccessChecked(options.isAccessChecked);
+  }
   const authStore = useAuthStore();
   if (options.profile) {
     authStore.profile = options.profile;
+  }
+  if (options.isInitialized !== undefined) {
+    authStore.isInitialized = options.isInitialized;
+  }
+  if (options.hasAccessibleMenus !== undefined) {
+    authStore.setHasAccessibleMenus(options.hasAccessibleMenus);
   }
   app.use(router);
   registerAuthNavigation(router);
@@ -450,7 +467,7 @@ async function mountTestComponent(
 describe('vben ext-sso-server zero-menu exemption, consent flow, 3-tab console & architecture guard', () => {
   const currentDir = dirname(fileURLToPath(import.meta.url));
   const moduleRoot = resolve(currentDir, '..');
-  const repoRoot = resolve(currentDir, '../../../../../../..');
+  const repoRoot = resolve(currentDir, '../../../../../..');
   const webSolidRoot = resolve(currentDir, '../../../..');
 
   beforeEach(() => {
@@ -759,11 +776,11 @@ describe('vben ext-sso-server zero-menu exemption, consent flow, 3-tab console &
       status: 'REAUTH_REQUIRED',
     });
     const reauthMounted = await mountTestComponent(SsoConsentView, {
+      accessToken: 'tok-stale',
       initialPath: '/sso/consent?auth_req_id=req1_prompt_login',
       profile: buildSampleProfile(),
     });
     try {
-      useAccessStore().setAccessToken('tok-stale');
       await flushUi(50);
       expect(coreApiMocks.logoutApi).not.toHaveBeenCalled();
       expect(useAccessStore().accessToken).toBeNull();
@@ -891,14 +908,14 @@ describe('vben ext-sso-server zero-menu exemption, consent flow, 3-tab console &
       await flushUi(50);
       expect(ssoApiMocks.getSsoGrantPageApi).toHaveBeenCalledTimes(1);
 
-      // 切换密钥管理 Tab 加载 JWK 总览并触发提前退役确认
+      // 切换密钥管理 Tab 加载 JWK 总览并触发提前退役确认（前置联调弹窗已调用 1 次）
       (
         platformMounted.container.querySelector(
           '[data-testid="sso-server-tab-keys"]',
         ) as HTMLElement
       ).click();
       await flushUi(50);
-      expect(ssoApiMocks.getSsoJwkOverviewApi).toHaveBeenCalledTimes(1);
+      expect(ssoApiMocks.getSsoJwkOverviewApi).toHaveBeenCalledTimes(2);
 
       const expireBtn = platformMounted.container.querySelector(
         '[data-testid="sso-key-expire-btn-4002"]',
@@ -1111,20 +1128,20 @@ describe('vben ext-sso-server zero-menu exemption, consent flow, 3-tab console &
     }
 
     // 验证 /profile 宿主页面在零菜单态仍激活并展示「已授权应用」页签
+    solidSlotRegistry.registerModule(extSsoServerDescriptor);
     coreApiMocks.getPersonalProfileApi.mockResolvedValue(
       buildSamplePersonalProfile(),
     );
     ssoApiMocks.getPersonalSsoGrantsApi.mockResolvedValue([]);
     const profileHost = await mountTestComponent(ProfileView, {
+      accessToken: 'tok-zero',
+      hasAccessibleMenus: false,
       initialPath: '/profile?tab=sso-grants',
+      isAccessChecked: true,
+      isInitialized: true,
       profile: buildSampleProfile(),
     });
     try {
-      const authStore = useAuthStore();
-      const accessStore = useAccessStore();
-      authStore.setHasAccessibleMenus(false);
-      accessStore.setAccessToken('tok-zero');
-      accessStore.setIsAccessChecked(true);
       await flushUi(50);
 
       const tabs = [
@@ -1164,7 +1181,11 @@ describe('vben ext-sso-server zero-menu exemption, consent flow, 3-tab console &
     const nginxFence = nginxFenceMatch?.[1] ?? '';
     expect(nginxFence).toContain('location ^~ /.well-known/');
     expect(nginxFence).toContain('location ^~ /oauth2/');
-    expect(nginxFence).not.toContain('/sso/consent');
+    const nginxDirectives = nginxFence
+      .split(/\r?\n/)
+      .filter((line) => !line.trim().startsWith('#'))
+      .join('\n');
+    expect(nginxDirectives).not.toContain('/sso/consent');
 
     // 2. 扫描模块源码严禁 @atengk/*、ant-design-vue、element-plus、solid-ext-* 及在线 PKCE 调试器
     const files = collectSourceFiles(moduleRoot);

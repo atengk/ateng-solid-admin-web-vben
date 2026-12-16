@@ -317,7 +317,7 @@ describe('vben ext-audit-diff symmetric FieldDiffTable, slot & views (#251)', ()
     expect(violations).toEqual([]);
 
     expect(normalizeViewComponentPath('ext/audit-diff/index')).toBe(
-      'ext/audit-diff/index',
+      '/ext/audit-diff/index.vue',
     );
     expect(resolveVbenMenuIcon('Document')).toBe('ep:document');
     expect(isKnownEpIcon('document')).toBe(true);

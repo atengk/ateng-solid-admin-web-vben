@@ -526,8 +526,8 @@ defineExpose({
     <Table
       :bordered="bordered"
       :columns="tableColumns"
-      :custom-row="buildCustomRow"
       :data-source="visibleRows"
+      :on-row="buildCustomRow"
       :pagination="false"
       row-key="rowKey"
       :size="size"

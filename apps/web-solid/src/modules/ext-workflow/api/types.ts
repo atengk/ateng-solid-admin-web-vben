@@ -50,7 +50,10 @@ export type EmptyAssigneePolicy =
   | 'FALLBACK_ASSIGNEE';
 
 /** 撤回策略。 */
-export type WithdrawPolicy = 'ALWAYS' | 'BEFORE_FIRST_APPROVAL' | 'NEVER';
+export type WithdrawPolicy =
+  | 'ANYTIME_RUNNING'
+  | 'BEFORE_FIRST_APPROVAL'
+  | 'DISABLED';
 
 /** 退回范围策略。 */
 export type ReturnScope = 'ANY_PASSED' | 'PREVIOUS' | 'START';

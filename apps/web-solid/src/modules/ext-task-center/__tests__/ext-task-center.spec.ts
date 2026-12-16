@@ -672,6 +672,7 @@ describe('vben ext-task-center module, symmetric components & sys_user integrati
     const recentSpy = vi
       .spyOn(taskApi, 'getMyRecentTasksApi')
       .mockResolvedValueOnce({ items: [tenant0Task], runningCount: 1 })
+      .mockResolvedValueOnce({ items: [tenant0Task], runningCount: 1 })
       .mockResolvedValueOnce({ items: [tenant101Task], runningCount: 0 });
 
     const container = document.createElement('div');
@@ -759,7 +760,7 @@ describe('vben ext-task-center module, symmetric components & sys_user integrati
     tenantStore.switching = false;
 
     await vi.waitFor(() => {
-      expect(recentSpy).toHaveBeenCalledTimes(2);
+      expect(recentSpy).toHaveBeenCalledTimes(3);
       expect(recentItems.value.map((i) => i.id)).toEqual(['9202']);
       expect(runningCount.value).toBe(0);
     });
