@@ -59,7 +59,12 @@ import {
   DYNAMIC_JOB_NAME_PATTERN,
   formatDurationFriendly,
   formatDurationMs,
+  formatLogDetailClipboardText,
   formatTriggerRule,
+  getClusterLockTypeLabel,
+  getJobLogStatusMeta,
+  getWorkerModeLabel,
+  normalizeJobLogSearchQuery,
   splitDurationToUnit,
   validateJsonObjectString,
 } from '../job-local-helper';
@@ -97,6 +102,7 @@ const jobLocalApiMocks = vi.hoisted(() => ({
         cron: string,
         count?: number,
         signal?: AbortSignal,
+        zone?: string,
       ) => Promise<CronPreviewVO>
     >(),
   triggerJobApi:
@@ -224,10 +230,13 @@ async function mountTestComponent(
 function buildSampleJob(overrides: Partial<JobInfoVO> = {}): JobInfoVO {
   return {
     clusterLock: true,
+    clusterLockAutoRenew: null,
     clusterLocked: false,
     createTime: '2026-12-08 08:00:00',
     cronExpression: '0 */5 * * * ?',
     description: '示例定时任务',
+    effectiveClusterLockAutoRenew: false,
+    effectiveZone: 'Asia/Shanghai',
     executing: false,
     fixedDelayMs: null,
     fixedRateMs: null,
@@ -248,6 +257,7 @@ function buildSampleJob(overrides: Partial<JobInfoVO> = {}): JobInfoVO {
     tenantMode: 'IGNORE',
     triggerType: 'CRON',
     updateTime: '2026-12-08 09:00:00',
+    zone: null,
     ...overrides,
   };
 }
@@ -262,14 +272,21 @@ describe('vben ext-job-local module descriptor, i18n, 1440px column budget & vie
     jobLocalApiMocks.getEnumByNameApi.mockResolvedValue([]);
     jobLocalApiMocks.getEnumsBatchApi.mockResolvedValue({});
     jobLocalApiMocks.getJobClusterStatusApi.mockResolvedValue({
+      activeExecutionCount: 1,
       asyncLogDroppedCount: 0,
       asyncLogQueueCapacity: 1024,
       asyncLogQueueSize: 4,
+      clusterLockAutoRenew: true,
+      clusterLockEnabled: true,
       clusterLockType: 'REDIS',
       clusterSyncEnabled: true,
       clusterSyncProvider: 'REDIS_PUBSUB',
       clusterSyncTopic: 'ateng:job-local:sync',
+      namespace: 'ateng-solid',
       nodeId: 'node-01',
+      registeredJobCount: 8,
+      workerMode: 'VIRTUAL',
+      zone: 'Asia/Shanghai',
     });
     jobLocalApiMocks.getJobPageApi.mockResolvedValue(createPageResult([], 0));
     jobLocalApiMocks.getJobHandlersApi.mockResolvedValue([]);
@@ -430,9 +447,50 @@ describe('vben ext-job-local module descriptor, i18n, 1440px column budget & vie
     expect(
       canToggleJobStatus(buildSampleJob({ runtimeState: 'UNREGISTERED' })),
     ).toBe(false);
+    expect(canToggleJobStatus(buildSampleJob({ triggerType: 'MANUAL' }))).toBe(
+      false,
+    );
     expect(
       canTriggerJob(buildSampleJob({ runtimeState: 'MISSING_HANDLER' })),
     ).toBe(false);
+    expect(getJobLogStatusMeta('PARTIAL_SUCCESS').label).toBe('部分成功');
+    expect(getClusterLockTypeLabel('JDBC')).toBe('JDBC 数据库锁');
+    expect(getWorkerModeLabel('VIRTUAL')).toBe('虚拟线程');
+    expect(
+      normalizeJobLogSearchQuery({
+        executionTenantId: ' 10086 ',
+        nodeId: ' node-02 ',
+      }),
+    ).toMatchObject({
+      executionTenantId: '10086',
+      nodeId: 'node-02',
+    });
+    expect(
+      formatLogDetailClipboardText({
+        durationMs: 10,
+        executionTenantId: '10086',
+        id: '1',
+        jobName: 'demo',
+        logs: [],
+        nodeId: 'node-a',
+        retryCount: 0,
+        status: 'PARTIAL_SUCCESS',
+        triggerType: 'MANUAL',
+      }),
+    ).toContain('[NodeId] node-a');
+    expect(
+      formatLogDetailClipboardText({
+        durationMs: 10,
+        executionTenantId: '10086',
+        id: '1',
+        jobName: 'demo',
+        logs: [],
+        nodeId: 'node-a',
+        retryCount: 0,
+        status: 'PARTIAL_SUCCESS',
+        triggerType: 'MANUAL',
+      }),
+    ).toContain('[ExecutionTenantId] 10086');
 
     const logDetailSource = readFileSync(
       resolve(moduleRoot, 'components/job-log-detail-modal.vue'),
@@ -442,15 +500,22 @@ describe('vben ext-job-local module descriptor, i18n, 1440px column budget & vie
     expect(logDetailSource).not.toContain('v-html');
   });
 
-  it('renders cluster status dropped warning, enforces STATIC delete lock, and rolls back status switch on failure', async () => {
+  it('renders cluster status dropped warning, runtime workerMode/zone, MANUAL status tag, enforces STATIC delete lock, and rolls back status switch on failure', async () => {
     jobLocalApiMocks.getJobClusterStatusApi.mockResolvedValue({
+      activeExecutionCount: 2,
       asyncLogDroppedCount: 7,
       asyncLogQueueCapacity: 1024,
       asyncLogQueueSize: 512,
-      clusterLockType: 'REDIS',
+      clusterLockAutoRenew: true,
+      clusterLockEnabled: true,
+      clusterLockType: 'JDBC',
       clusterSyncEnabled: true,
       clusterSyncProvider: 'REDIS_PUBSUB',
+      namespace: 'ateng-solid',
       nodeId: 'node-warn-01',
+      registeredJobCount: 12,
+      workerMode: 'VIRTUAL',
+      zone: 'Asia/Shanghai',
     });
 
     const staticActiveRow = buildSampleJob({
@@ -466,9 +531,20 @@ describe('vben ext-job-local module descriptor, i18n, 1440px column budget & vie
       jobSource: 'DYNAMIC',
       runtimeState: 'REGISTERED',
       status: 'PAUSED',
+      zone: 'UTC',
+    });
+    const manualRow = buildSampleJob({
+      cronExpression: null,
+      id: '203',
+      jobName: 'manual.adhoc-export',
+      jobSource: 'DYNAMIC',
+      nextExecutionTime: null,
+      runtimeState: 'REGISTERED',
+      status: 'RUNNING',
+      triggerType: 'MANUAL',
     });
     jobLocalApiMocks.getJobPageApi.mockResolvedValue(
-      createPageResult([staticActiveRow, dynamicRow], 2),
+      createPageResult([staticActiveRow, dynamicRow, manualRow], 3),
     );
     jobLocalApiMocks.updateJobStatusApi.mockRejectedValue(
       new Error('node status rejected'),
@@ -480,7 +556,21 @@ describe('vben ext-job-local module descriptor, i18n, 1440px column budget & vie
         '[data-testid="job-local-cluster-bar"]',
       );
       expect(clusterBar?.textContent).toContain('node-warn-01');
+      expect(clusterBar?.textContent).toContain('JDBC 数据库锁');
+      expect(clusterBar?.textContent).toContain('虚拟线程');
+      expect(clusterBar?.textContent).toContain('Asia/Shanghai');
+      expect(clusterBar?.textContent).toContain('2');
+      expect(clusterBar?.textContent).toContain('12');
       expect(clusterBar?.textContent).toContain('7');
+
+      const manualTag = mounted.container.querySelector(
+        '[data-testid="job-local-manual-status-manual.adhoc-export"]',
+      );
+      const manualSwitch = mounted.container.querySelector(
+        '[data-testid="job-local-status-switch-manual.adhoc-export"]',
+      );
+      expect(manualTag?.textContent).toContain('仅手动');
+      expect(manualSwitch).toBeNull();
 
       const staticDeleteBtn = mounted.container.querySelector(
         '[data-testid="job-local-delete-btn-static.daily-clean"]',
@@ -598,8 +688,61 @@ describe('vben ext-job-local module descriptor, i18n, 1440px column budget & vie
       expect(submittedPayload).not.toHaveProperty('handlerCode');
       expect(submittedPayload).not.toHaveProperty('defaultParams');
       expect(submittedPayload).not.toHaveProperty('strategy');
+      expect(submittedPayload).not.toHaveProperty('zone');
+      expect(submittedPayload).not.toHaveProperty('clusterLockAutoRenew');
+      expect(submittedPayload).not.toHaveProperty('clearClusterLockAutoRenew');
     } finally {
       editMounted.unmount();
+    }
+
+    jobLocalApiMocks.previewJobCronApi.mockClear();
+    jobLocalApiMocks.previewJobCronApi.mockResolvedValue({
+      nextExecutionTimes: ['2026-12-08 02:00:00'],
+      valid: true,
+      zone: 'UTC',
+    });
+    jobLocalApiMocks.getJobDetailApi.mockResolvedValue({
+      ...buildSampleJob({
+        clusterLockAutoRenew: true,
+        cronExpression: '0 */15 * * * ?',
+        handlerCode: 'reconcileHandler',
+        id: '302',
+        jobName: 'dynamic.zone-job',
+        jobSource: 'DYNAMIC',
+        zone: 'UTC',
+      }),
+      defaultParams: '{"batchSize": 100}',
+      remark: '时区覆写任务',
+      strategy: 'DISCARD',
+    });
+
+    const EditDynamicHost = defineComponent({
+      setup() {
+        const [Drawer, drawerApi] = useVbenDrawer({
+          connectedComponent: JobFormDrawer,
+        });
+        onMounted(() => {
+          drawerApi.setData({ jobId: '302', mode: 'edit' }).open();
+        });
+        return () => h(Drawer);
+      },
+    });
+
+    const dynamicMounted = await mountTestComponent(EditDynamicHost);
+    try {
+      await new Promise((resolveTimer) => setTimeout(resolveTimer, 420));
+      expect(jobLocalApiMocks.previewJobCronApi).toHaveBeenCalledWith(
+        '0 */15 * * * ?',
+        5,
+        expect.anything(),
+        'UTC',
+      );
+      const cronPreview = document.body.querySelector(
+        '[data-testid="job-local-cron-preview-list"]',
+      );
+      expect(cronPreview?.textContent).toContain('UTC');
+    } finally {
+      dynamicMounted.unmount();
     }
   });
 
@@ -671,12 +814,14 @@ describe('vben ext-job-local module descriptor, i18n, 1440px column budget & vie
         [
           {
             durationMs: 88,
+            executionTenantId: '10086',
             fireTime: '2026-12-08 09:30:00',
             finishTime: '2026-12-08 09:30:00',
             id: '9001',
             jobName: 'tenant.bill-push',
+            nodeId: 'node-log-01',
             retryCount: 0,
-            status: 'FAILED',
+            status: 'PARTIAL_SUCCESS',
             traceId: 'trace-9001',
             triggerType: 'MANUAL',
           },
@@ -689,13 +834,15 @@ describe('vben ext-job-local module descriptor, i18n, 1440px column budget & vie
       errorMessage: '模拟超时',
       errorStack:
         'java.lang.RuntimeException: simulated <script>alert(1)</script>',
+      executionTenantId: '10086',
       fireTime: '2026-12-08 09:30:00',
       finishTime: '2026-12-08 09:30:00',
       id: '9001',
       jobName: 'tenant.bill-push',
       logs: ['line-1 <img src=x>', 'line-2'],
+      nodeId: 'node-log-01',
       retryCount: 0,
-      status: 'FAILED',
+      status: 'PARTIAL_SUCCESS',
       traceId: 'trace-9001',
       triggerType: 'MANUAL',
     });
@@ -716,8 +863,19 @@ describe('vben ext-job-local module descriptor, i18n, 1440px column budget & vie
       },
     });
 
-    const logMounted = await mountTestComponent(LogHost);
+    const logMounted = await mountTestComponent(LogHost, {
+      tenantEnabled: true,
+    });
     try {
+      expect(
+        document.body.querySelector('[data-testid="job-local-log-node-input"]'),
+      ).not.toBeNull();
+      expect(
+        document.body.querySelector(
+          '[data-testid="job-local-log-tenant-input"]',
+        ),
+      ).not.toBeNull();
+
       const detailBtn = document.body.querySelector(
         '[data-testid="job-local-log-detail-btn-9001"]',
       ) as HTMLButtonElement | null;
@@ -731,6 +889,9 @@ describe('vben ext-job-local module descriptor, i18n, 1440px column budget & vie
       );
       expect(detailDialog?.querySelector('script')).toBeNull();
       expect(detailDialog?.textContent).toContain('<script>alert(1)</script>');
+      expect(detailDialog?.textContent).toContain('node-log-01');
+      expect(detailDialog?.textContent).toContain('10086');
+      expect(detailDialog?.textContent).toContain('部分成功');
 
       const copyBtn = document.body.querySelector(
         '[data-testid="job-local-log-detail-copy-btn"]',

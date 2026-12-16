@@ -53,10 +53,12 @@ import {
   canTriggerJob,
   formatDurationMs,
   formatTriggerRule,
+  getClusterLockTypeLabel,
   getJobLogStatusMeta,
   getJobRuntimeStateMeta,
   getJobSourceMeta,
   getJobTriggerTypeLabel,
+  getWorkerModeLabel,
   isJobRuntimeUnavailable,
   JOB_LOCAL_ENUM_CODES,
   MAX_BATCH_DELETE_COUNT,
@@ -93,6 +95,20 @@ const [LogDrawer, logDrawerApi] = useVbenDrawer({
 const [TriggerModal, triggerModalApi] = useVbenModal({
   connectedComponent: JobTriggerModal,
 });
+
+function formatClusterTooltip(status: JobClusterStatusVO | null): string {
+  if (!status) {
+    return '';
+  }
+  const parts = [
+    status.namespace
+      ? `${$t('extJobLocal.clusterBar.namespace')}: ${status.namespace}`
+      : '',
+    status.clusterSyncTopic ? `Topic: ${status.clusterSyncTopic}` : '',
+    `${$t('extJobLocal.clusterBar.clusterLock')}: ${status.clusterLockEnabled === false ? $t('extJobLocal.clusterBar.syncDisabled') : $t('extJobLocal.clusterBar.syncEnabled')}`,
+  ].filter(Boolean);
+  return parts.join(' | ');
+}
 
 function formatJobSubtitle(row: JobInfoVO): string {
   const parts = [
@@ -333,21 +349,33 @@ onMounted(() => {
         data-testid="job-local-cluster-bar"
       >
         <div class="flex flex-wrap items-center gap-3">
-          <div class="flex items-center gap-1.5">
-            <span class="text-muted-foreground">
-              {{ $t('extJobLocal.clusterBar.nodeId') }}：
-            </span>
-            <span class="text-foreground font-mono font-medium">
-              {{ clusterStatus?.nodeId || '—' }}
-            </span>
-          </div>
+          <Tooltip :title="formatClusterTooltip(clusterStatus)">
+            <div class="flex items-center gap-1.5">
+              <span class="text-muted-foreground">
+                {{ $t('extJobLocal.clusterBar.nodeId') }}：
+              </span>
+              <span class="text-foreground font-mono font-medium">
+                {{ clusterStatus?.nodeId || '—' }}
+              </span>
+            </div>
+          </Tooltip>
 
           <div class="flex items-center gap-1.5">
             <span class="text-muted-foreground">
               {{ $t('extJobLocal.clusterBar.clusterLock') }}：
             </span>
             <Tag color="blue">
-              {{ clusterStatus?.clusterLockType || '—' }}
+              {{ getClusterLockTypeLabel(clusterStatus?.clusterLockType) }}
+            </Tag>
+            <Tag
+              v-if="clusterStatus?.clusterLockType"
+              :color="clusterStatus?.clusterLockAutoRenew ? 'cyan' : 'default'"
+            >
+              {{
+                clusterStatus?.clusterLockAutoRenew
+                  ? $t('extJobLocal.clusterBar.autoRenewOn')
+                  : $t('extJobLocal.clusterBar.autoRenewOff')
+              }}
             </Tag>
           </div>
 
@@ -364,6 +392,33 @@ onMounted(() => {
                   : $t('extJobLocal.clusterBar.syncDisabled')
               }}
             </Tag>
+          </div>
+
+          <div
+            v-if="clusterStatus?.workerMode"
+            class="flex items-center gap-1.5"
+          >
+            <span class="text-muted-foreground">
+              {{ $t('extJobLocal.clusterBar.workerMode') }}：
+            </span>
+            <Tag color="purple">
+              {{ getWorkerModeLabel(clusterStatus.workerMode) }}
+            </Tag>
+            <span class="text-muted-foreground font-mono tabular-nums">
+              {{ $t('extJobLocal.clusterBar.activeRunning') }}
+              {{ clusterStatus?.activeExecutionCount ?? 0 }} /
+              {{ $t('extJobLocal.clusterBar.registeredTotal') }}
+              {{ clusterStatus?.registeredJobCount ?? 0 }}
+            </span>
+          </div>
+
+          <div v-if="clusterStatus?.zone" class="flex items-center gap-1.5">
+            <span class="text-muted-foreground">
+              {{ $t('extJobLocal.clusterBar.zone') }}：
+            </span>
+            <span class="text-foreground font-mono">
+              {{ clusterStatus.zone }}
+            </span>
           </div>
 
           <div class="flex items-center gap-1.5">
@@ -485,12 +540,37 @@ onMounted(() => {
               >
                 {{ formatTriggerRule(row) }}
               </span>
+              <span
+                v-if="
+                  row.triggerType !== 'MANUAL' &&
+                  (row.effectiveZone || row.zone)
+                "
+                class="max-w-full truncate font-mono text-[11px]"
+                :class="
+                  row.zone
+                    ? 'text-primary font-medium'
+                    : 'text-muted-foreground'
+                "
+              >
+                {{ row.effectiveZone || row.zone }}
+                <template v-if="row.zone">
+                  ({{ $t('extJobLocal.columns.zoneOverride') }})
+                </template>
+              </span>
             </div>
           </template>
 
           <template #status="{ row }">
             <div class="flex flex-col items-center gap-1">
+              <Tag
+                v-if="row.triggerType === 'MANUAL'"
+                color="default"
+                :data-testid="`job-local-manual-status-${row.jobName}`"
+              >
+                {{ $t('extJobLocal.columns.manualOnly') }}
+              </Tag>
               <Switch
+                v-else
                 :checked="row.status === 'RUNNING'"
                 checked-children="开"
                 :data-testid="`job-local-status-switch-${row.jobName}`"

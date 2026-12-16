@@ -10,7 +10,10 @@ import type {
   JobTenantMode,
   JobUpdateRequest,
 } from '../api/job-local';
-import type { DurationUnit } from '../job-local-helper';
+import type {
+  ClusterLockAutoRenewChoice,
+  DurationUnit,
+} from '../job-local-helper';
 
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 
@@ -19,6 +22,7 @@ import { IconifyIcon } from '@vben/icons';
 
 import {
   Alert,
+  AutoComplete,
   Button,
   Input,
   InputNumber,
@@ -42,7 +46,9 @@ import {
   updateJobApi,
 } from '../api/job-local';
 import {
+  CLUSTER_LOCK_AUTO_RENEW_OPTIONS,
   combineDurationFromUnit,
+  COMMON_TIME_ZONE_OPTIONS,
   CRON_PRESETS,
   DURATION_UNIT_OPTIONS,
   DYNAMIC_JOB_NAME_PATTERN,
@@ -74,6 +80,7 @@ export interface JobFormDrawerData {
 
 interface JobFormState {
   clusterLock: boolean;
+  clusterLockAutoRenewChoice: ClusterLockAutoRenewChoice;
   clusterLockLeaseMs: number;
   clusterLockMinHoldMs: number;
   cronExpression: string;
@@ -93,6 +100,7 @@ interface JobFormState {
   tenantMode: JobTenantMode;
   timeoutMs: number | undefined;
   triggerType: JobEditableTriggerType;
+  zone: string;
 }
 
 const CRON_PREVIEW_DEBOUNCE_MS = 300;
@@ -103,6 +111,7 @@ const DEFAULT_PARAMS_PLACEHOLDER =
 function createInitialFormState(): JobFormState {
   return {
     clusterLock: true,
+    clusterLockAutoRenewChoice: 'INHERIT',
     clusterLockLeaseMs: 300_000,
     clusterLockMinHoldMs: 5000,
     cronExpression: '0 */5 * * * ?',
@@ -122,6 +131,7 @@ function createInitialFormState(): JobFormState {
     tenantMode: 'IGNORE',
     timeoutMs: undefined,
     triggerType: 'CRON',
+    zone: '',
   };
 }
 
@@ -145,10 +155,30 @@ let cronPreviewTimer: null | ReturnType<typeof setTimeout> = null;
 let cronPreviewAbortController: AbortController | null = null;
 let lastAutoDescription = '';
 let lastAutoDefaultParams = '';
+let initialTriggerType: JobEditableTriggerType = 'CRON';
+let initialZone = '';
+let initialClusterLockAutoRenew: boolean | null = null;
 
 const isEditMode = computed(() => mode.value === 'edit');
 const isStaticLocked = computed(
   () => isEditMode.value && jobSource.value === 'STATIC',
+);
+const isManualTrigger = computed(() => formState.triggerType === 'MANUAL');
+
+const triggerTypeOptions = computed(() =>
+  EDITABLE_TRIGGER_TYPE_OPTIONS.map((opt) => {
+    let disabled = false;
+    if (isStaticLocked.value) {
+      disabled =
+        initialTriggerType === 'MANUAL'
+          ? opt.value !== 'MANUAL'
+          : opt.value === 'MANUAL';
+    }
+    return {
+      ...opt,
+      disabled,
+    };
+  }),
 );
 
 const handlerSelectOptions = computed(() =>
@@ -186,6 +216,9 @@ function resetState(): void {
   cronPreviewResult.value = null;
   lastAutoDescription = '';
   lastAutoDefaultParams = '';
+  initialTriggerType = 'CRON';
+  initialZone = '';
+  initialClusterLockAutoRenew = null;
 }
 
 async function loadHandlers(): Promise<void> {
@@ -211,12 +244,16 @@ async function executeCronPreview(expr: string): Promise<void> {
   cronPreviewAbortController = controller;
   cronPreviewLoading.value = true;
   cronPreviewError.value = '';
+  const trimmedZone = (formState.zone ?? '').trim();
   try {
-    const preview = await previewJobCronApi(
-      expr,
-      CRON_PREVIEW_COUNT,
-      controller.signal,
-    );
+    const preview = trimmedZone
+      ? await previewJobCronApi(
+          expr,
+          CRON_PREVIEW_COUNT,
+          controller.signal,
+          trimmedZone,
+        )
+      : await previewJobCronApi(expr, CRON_PREVIEW_COUNT, controller.signal);
     if (controller.signal.aborted) {
       return;
     }
@@ -258,7 +295,12 @@ function scheduleCronPreview(): void {
 }
 
 watch(
-  () => [drawerVisible.value, formState.triggerType, formState.cronExpression],
+  () => [
+    drawerVisible.value,
+    formState.triggerType,
+    formState.cronExpression,
+    formState.zone,
+  ],
   () => {
     scheduleCronPreview();
   },
@@ -342,7 +384,8 @@ async function openWithData(data?: JobFormDrawerData): Promise<void> {
     jobSource.value = detail.jobSource;
     const resolvedTriggerType: JobEditableTriggerType =
       detail.triggerType === 'FIXED_RATE' ||
-      detail.triggerType === 'FIXED_DELAY'
+      detail.triggerType === 'FIXED_DELAY' ||
+      detail.triggerType === 'MANUAL'
         ? detail.triggerType
         : 'CRON';
     const rawDuration =
@@ -351,8 +394,20 @@ async function openWithData(data?: JobFormDrawerData): Promise<void> {
         : detail.fixedDelayMs;
     const splitDuration = splitDurationToUnit(rawDuration);
 
+    initialTriggerType = resolvedTriggerType;
+    initialZone = detail.zone ?? '';
+    initialClusterLockAutoRenew = detail.clusterLockAutoRenew ?? null;
+
+    let autoRenewChoice: ClusterLockAutoRenewChoice = 'INHERIT';
+    if (detail.clusterLockAutoRenew === true) {
+      autoRenewChoice = 'ENABLE';
+    } else if (detail.clusterLockAutoRenew === false) {
+      autoRenewChoice = 'DISABLE';
+    }
+
     Object.assign(formState, {
       clusterLock: Boolean(detail.clusterLock),
+      clusterLockAutoRenewChoice: autoRenewChoice,
       clusterLockLeaseMs: detail.clusterLockLeaseMs ?? 300_000,
       clusterLockMinHoldMs: detail.clusterLockMinHoldMs ?? 5000,
       cronExpression: detail.cronExpression ?? '',
@@ -372,6 +427,7 @@ async function openWithData(data?: JobFormDrawerData): Promise<void> {
       tenantMode: detail.tenantMode ?? 'IGNORE',
       timeoutMs: detail.timeoutMs ?? undefined,
       triggerType: resolvedTriggerType,
+      zone: detail.zone ?? '',
     });
     scheduleCronPreview();
   } catch (error) {
@@ -396,6 +452,11 @@ function buildScheduleFields(): {
   fixedRateMs?: number;
   triggerType: JobEditableTriggerType;
 } {
+  if (formState.triggerType === 'MANUAL') {
+    return {
+      triggerType: 'MANUAL',
+    };
+  }
   if (formState.triggerType === 'CRON') {
     return {
       cronExpression: formState.cronExpression.trim(),
@@ -436,7 +497,7 @@ function validateBeforeSubmit(): null | string {
     if (!formState.cronExpression.trim()) {
       return '请输入 Cron 表达式';
     }
-  } else {
+  } else if (formState.triggerType !== 'MANUAL') {
     const durationMs = combineDurationFromUnit(
       formState.intervalAmount,
       formState.intervalUnit,
@@ -481,6 +542,16 @@ async function handleSubmit(): Promise<void> {
   }
 
   const scheduleFields = buildScheduleFields();
+  const trimmedZone = (formState.zone ?? '').trim();
+  const resolveAutoRenewBoolean = (): boolean | undefined => {
+    if (formState.clusterLockAutoRenewChoice === 'ENABLE') {
+      return true;
+    }
+    if (formState.clusterLockAutoRenewChoice === 'DISABLE') {
+      return false;
+    }
+    return undefined;
+  };
   submitting.value = true;
   drawerApi.setState({ submitting: true });
   try {
@@ -488,6 +559,7 @@ async function handleSubmit(): Promise<void> {
       const payload: JobCreateRequest = {
         ...scheduleFields,
         clusterLock: formState.clusterLock,
+        clusterLockAutoRenew: resolveAutoRenewBoolean(),
         clusterLockLeaseMs: formState.clusterLockLeaseMs,
         clusterLockMinHoldMs: formState.clusterLockMinHoldMs,
         defaultParams: formState.defaultParams.trim() || undefined,
@@ -498,25 +570,39 @@ async function handleSubmit(): Promise<void> {
         maxRetries: formState.maxRetries,
         remark: formState.remark.trim() || undefined,
         retryIntervalMs: formState.retryIntervalMs,
-        status: formState.status,
+        status: isManualTrigger.value ? undefined : formState.status,
         strategy: formState.strategy,
         tenantConcurrency: formState.tenantConcurrency,
         tenantMode: formState.tenantMode,
         timeoutMs: formState.timeoutMs ?? undefined,
+        zone: trimmedZone || undefined,
       };
       await createJobApi(payload);
     } else if (isStaticLocked.value) {
-      const staticPayload: JobUpdateRequest = {
-        ...scheduleFields,
-        description: formState.description.trim(),
-        remark: formState.remark.trim(),
-        status: formState.status,
-      };
+      const staticPayload: JobUpdateRequest = isManualTrigger.value
+        ? {
+            description: formState.description.trim(),
+            remark: formState.remark.trim(),
+            triggerType: 'MANUAL',
+          }
+        : {
+            ...scheduleFields,
+            description: formState.description.trim(),
+            remark: formState.remark.trim(),
+            status: formState.status,
+          };
       await updateJobApi(editingId.value, staticPayload);
     } else {
+      const autoRenewVal = resolveAutoRenewBoolean();
+      const shouldClearAutoRenew =
+        formState.clusterLockAutoRenewChoice === 'INHERIT' &&
+        initialClusterLockAutoRenew !== null;
+      const resolvedZoneUpdate = trimmedZone || (initialZone ? '' : undefined);
       const dynamicPayload: JobUpdateRequest = {
         ...scheduleFields,
+        clearClusterLockAutoRenew: shouldClearAutoRenew || undefined,
         clusterLock: formState.clusterLock,
+        clusterLockAutoRenew: autoRenewVal,
         clusterLockLeaseMs: formState.clusterLockLeaseMs,
         clusterLockMinHoldMs: formState.clusterLockMinHoldMs,
         defaultParams: formState.defaultParams.trim(),
@@ -526,11 +612,12 @@ async function handleSubmit(): Promise<void> {
         maxRetries: formState.maxRetries,
         remark: formState.remark.trim(),
         retryIntervalMs: formState.retryIntervalMs,
-        status: formState.status,
+        status: isManualTrigger.value ? undefined : formState.status,
         strategy: formState.strategy,
         tenantConcurrency: formState.tenantConcurrency,
         tenantMode: formState.tenantMode,
         timeoutMs: formState.timeoutMs ?? undefined,
+        zone: resolvedZoneUpdate,
       };
       await updateJobApi(editingId.value, dynamicPayload);
     }
@@ -637,12 +724,19 @@ onBeforeUnmount(() => {
             <RadioGroup
               v-model:value="formState.triggerType"
               button-style="solid"
-              :options="EDITABLE_TRIGGER_TYPE_OPTIONS as any"
-              option-type="button"
-            />
+            >
+              <RadioButton
+                v-for="opt in triggerTypeOptions"
+                :key="opt.value"
+                :disabled="opt.disabled"
+                :value="opt.value"
+              >
+                {{ opt.label }}
+              </RadioButton>
+            </RadioGroup>
           </div>
 
-          <div class="flex flex-col gap-1.5">
+          <div v-if="!isManualTrigger" class="flex flex-col gap-1.5">
             <label class="text-foreground text-xs font-medium">
               {{ $t('extJobLocal.formDrawer.status') }}
             </label>
@@ -651,6 +745,35 @@ onBeforeUnmount(() => {
               <RadioButton value="PAUSED">已暂停</RadioButton>
             </RadioGroup>
           </div>
+        </div>
+
+        <Alert
+          v-if="isManualTrigger"
+          data-testid="job-local-manual-notice"
+          show-icon
+          :title="$t('extJobLocal.formDrawer.manualNotice')"
+          type="info"
+          variant="outlined"
+        />
+
+        <div v-if="!isManualTrigger" class="flex flex-col gap-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <label class="text-foreground text-xs font-medium">
+              {{ $t('extJobLocal.formDrawer.zone') }}
+            </label>
+            <span class="text-muted-foreground text-xs">
+              {{ $t('extJobLocal.formDrawer.zoneHint') }}
+            </span>
+          </div>
+          <AutoComplete
+            v-model:value="formState.zone"
+            allow-clear
+            class="w-full"
+            data-testid="job-local-zone-input"
+            :disabled="isStaticLocked"
+            :options="COMMON_TIME_ZONE_OPTIONS as any"
+            :placeholder="$t('extJobLocal.formDrawer.zonePlaceholder')"
+          />
         </div>
 
         <div
@@ -689,6 +812,9 @@ onBeforeUnmount(() => {
             <div class="flex items-center justify-between text-xs">
               <span class="text-foreground font-medium">
                 {{ $t('extJobLocal.formDrawer.cronPreviewTitle') }}
+                <Tag v-if="cronPreviewResult?.zone" class="ml-1.5" color="blue">
+                  {{ cronPreviewResult.zone }}
+                </Tag>
               </span>
               <span v-if="cronPreviewLoading" class="text-primary">
                 计算中...
@@ -718,7 +844,7 @@ onBeforeUnmount(() => {
         </div>
 
         <div
-          v-else
+          v-else-if="!isManualTrigger"
           class="border-border bg-card flex flex-col gap-1.5 rounded-lg border p-3"
         >
           <label class="text-foreground text-xs font-medium">
@@ -877,6 +1003,18 @@ onBeforeUnmount(() => {
                   :disabled="isStaticLocked"
                 />
               </div>
+            </div>
+
+            <div class="flex flex-col gap-1">
+              <label class="text-muted-foreground text-xs">
+                {{ $t('extJobLocal.formDrawer.clusterLockAutoRenew') }}
+              </label>
+              <Select
+                v-model:value="formState.clusterLockAutoRenewChoice"
+                data-testid="job-local-auto-renew-select"
+                :disabled="isStaticLocked"
+                :options="CLUSTER_LOCK_AUTO_RENEW_OPTIONS as any"
+              />
             </div>
 
             <div class="flex flex-col gap-1">

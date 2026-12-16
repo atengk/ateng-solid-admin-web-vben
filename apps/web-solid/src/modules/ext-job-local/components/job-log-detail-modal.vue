@@ -165,6 +165,16 @@ const [Modal, modalApi] = useVbenModal<JobLogDetailModalData>({
             <DescriptionsItem :label="$t('extJobLocal.logDetail.traceId')">
               <span class="font-mono text-xs">{{ detail.traceId || '—' }}</span>
             </DescriptionsItem>
+            <DescriptionsItem :label="$t('extJobLocal.logDetail.nodeId')">
+              <span class="font-mono text-xs">{{ detail.nodeId || '—' }}</span>
+            </DescriptionsItem>
+            <DescriptionsItem
+              :label="$t('extJobLocal.logDetail.executionTenantId')"
+            >
+              <span class="font-mono text-xs">
+                {{ detail.executionTenantId || '—' }}
+              </span>
+            </DescriptionsItem>
             <DescriptionsItem :label="$t('extJobLocal.logDetail.fireTime')">
               <span class="tabular-nums">{{ detail.fireTime || '—' }}</span>
             </DescriptionsItem>

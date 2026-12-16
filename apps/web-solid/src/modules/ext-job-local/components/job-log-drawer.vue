@@ -34,6 +34,7 @@ import {
 } from '#/adapter/vxe-table';
 import { resolveContextualErrorMessage } from '#/api';
 import { $t } from '#/locales';
+import { useAuthStore } from '#/store';
 
 import { cleanJobLogsApi, getJobLogPageApi } from '../api/job-local';
 import { createJobLogColumns } from '../ext-job-local-config';
@@ -66,6 +67,7 @@ const LOG_STATUS_OPTIONS: ReadonlyArray<{
   value: JobLogStatus;
 }> = [
   { label: '执行成功', value: 'SUCCESS' },
+  { label: '部分成功', value: 'PARTIAL_SUCCESS' },
   { label: '执行失败', value: 'FAILED' },
   { label: '执行超时', value: 'TIMEOUT' },
   { label: '并发丢弃', value: 'DISCARDED' },
@@ -84,6 +86,8 @@ const LOG_TRIGGER_OPTIONS: ReadonlyArray<{
 ];
 
 const { hasAccessByCodes } = useAccess();
+const authStore = useAuthStore();
+const tenantEnabled = computed(() => authStore.tenantEnabled);
 const canDeleteLogs = computed(() =>
   hasAccessByCodes(['ext:job-local:delete']),
 );
@@ -94,14 +98,18 @@ const retainDays = ref(30);
 let queriedForCurrentOpen = false;
 
 const filters = reactive<{
+  executionTenantId: string;
   fireTimeRange: [Dayjs | string, Dayjs | string] | undefined;
   jobName: string;
+  nodeId: string;
   status: JobLogStatus | undefined;
   traceId: string;
   triggerType: JobLogTriggerType | undefined;
 }>({
+  executionTenantId: '',
   fireTimeRange: undefined,
   jobName: '',
+  nodeId: '',
   status: undefined,
   traceId: '',
   triggerType: undefined,
@@ -134,8 +142,12 @@ const [Grid, gridApi] = useVbenVxeGrid<JobLogVO, JobLogPageQuery>({
         query: async (params: VxeProxyQueryParams) => {
           queriedForCurrentOpen = true;
           const normalized = normalizeJobLogSearchQuery({
+            executionTenantId: tenantEnabled.value
+              ? filters.executionTenantId
+              : undefined,
             fireTimeRange: filters.fireTimeRange,
             jobName: filters.jobName,
+            nodeId: filters.nodeId,
             status: filters.status,
             traceId: filters.traceId,
             triggerType: filters.triggerType,
@@ -176,6 +188,8 @@ const [Drawer, drawerApi] = useVbenDrawer<JobLogDrawerData>({
     filters.status = undefined;
     filters.triggerType = undefined;
     filters.traceId = '';
+    filters.nodeId = '';
+    filters.executionTenantId = '';
     filters.fireTimeRange = undefined;
     queriedForCurrentOpen = false;
   },
@@ -199,6 +213,8 @@ function handleReset(): void {
   filters.status = undefined;
   filters.triggerType = undefined;
   filters.traceId = '';
+  filters.nodeId = '';
+  filters.executionTenantId = '';
   filters.fireTimeRange = undefined;
   void gridApi.query();
 }
@@ -284,7 +300,7 @@ async function handleConfirmClean(): Promise<void> {
         </Button>
       </div>
 
-      <div class="grid shrink-0 grid-cols-1 gap-2.5 md:grid-cols-4">
+      <div class="grid shrink-0 grid-cols-1 gap-2.5 md:grid-cols-3">
         <Input
           v-model:value="filters.jobName"
           allow-clear
@@ -307,6 +323,23 @@ async function handleConfirmClean(): Promise<void> {
           v-model:value="filters.traceId"
           allow-clear
           :placeholder="$t('extJobLocal.logDrawer.traceIdPlaceholder')"
+          @press-enter="handleQuery"
+        />
+        <Input
+          v-model:value="filters.nodeId"
+          allow-clear
+          data-testid="job-local-log-node-input"
+          :placeholder="$t('extJobLocal.logDrawer.nodeIdPlaceholder')"
+          @press-enter="handleQuery"
+        />
+        <Input
+          v-if="tenantEnabled"
+          v-model:value="filters.executionTenantId"
+          allow-clear
+          data-testid="job-local-log-tenant-input"
+          :placeholder="
+            $t('extJobLocal.logDrawer.executionTenantIdPlaceholder')
+          "
           @press-enter="handleQuery"
         />
       </div>
@@ -359,6 +392,20 @@ async function handleConfirmClean(): Promise<void> {
             <span class="font-mono text-xs tabular-nums">
               {{ formatDurationMs(row.durationMs) }}
             </span>
+          </template>
+
+          <template #nodeId="{ row }">
+            <div class="flex flex-col gap-0.5 text-left text-xs">
+              <span class="truncate font-mono" :title="row.nodeId || ''">
+                {{ row.nodeId || '—' }}
+              </span>
+              <span
+                v-if="row.executionTenantId"
+                class="text-muted-foreground truncate font-mono text-[11px]"
+              >
+                {{ row.executionTenantId }}
+              </span>
+            </div>
           </template>
 
           <template #actions="{ row }">

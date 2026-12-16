@@ -22,7 +22,11 @@ export type JobRuntimeState = 'MISSING_HANDLER' | 'REGISTERED' | 'UNREGISTERED';
 export type JobTriggerType = 'CRON' | 'FIXED_DELAY' | 'FIXED_RATE' | 'MANUAL';
 
 /** 页面可编辑触发方式 */
-export type JobEditableTriggerType = 'CRON' | 'FIXED_DELAY' | 'FIXED_RATE';
+export type JobEditableTriggerType =
+  | 'CRON'
+  | 'FIXED_DELAY'
+  | 'FIXED_RATE'
+  | 'MANUAL';
 
 /** 并发重叠防卫策略 */
 export type JobStrategy = 'CONCURRENT' | 'DISCARD' | 'INTERRUPT' | 'QUEUE';
@@ -35,6 +39,7 @@ export type JobLogStatus =
   | 'CLUSTER_LOCK_ERROR'
   | 'DISCARDED'
   | 'FAILED'
+  | 'PARTIAL_SUCCESS'
   | 'SKIPPED_CLUSTER_LOCKED'
   | 'SUCCESS'
   | 'TIMEOUT';
@@ -49,10 +54,13 @@ export type JobLogTriggerType =
 /** 任务列表项视图对象 */
 export interface JobInfoVO {
   clusterLock: boolean;
+  clusterLockAutoRenew?: boolean | null;
   clusterLocked: boolean;
   createTime?: string;
   cronExpression?: null | string;
   description?: null | string;
+  effectiveClusterLockAutoRenew?: boolean | null;
+  effectiveZone?: null | string;
   executing: boolean;
   fixedDelayMs?: null | number;
   fixedRateMs?: null | number;
@@ -73,6 +81,7 @@ export interface JobInfoVO {
   tenantMode: JobTenantMode;
   triggerType: JobTriggerType;
   updateTime?: string;
+  zone?: null | string;
 }
 
 /** 任务详情视图对象 */
@@ -103,6 +112,7 @@ export interface JobPageQuery extends PageQuery {
 /** 新增动态任务请求体 */
 export interface JobCreateRequest {
   clusterLock?: boolean;
+  clusterLockAutoRenew?: boolean | null;
   clusterLockLeaseMs?: number;
   clusterLockMinHoldMs?: number;
   cronExpression?: string;
@@ -122,11 +132,14 @@ export interface JobCreateRequest {
   tenantMode?: JobTenantMode;
   timeoutMs?: number;
   triggerType: JobEditableTriggerType;
+  zone?: null | string;
 }
 
 /** 更新任务请求体（静态任务仅提交后端允许字段） */
 export interface JobUpdateRequest {
+  clearClusterLockAutoRenew?: boolean;
   clusterLock?: boolean;
+  clusterLockAutoRenew?: boolean | null;
   clusterLockLeaseMs?: number;
   clusterLockMinHoldMs?: number;
   cronExpression?: string;
@@ -145,6 +158,7 @@ export interface JobUpdateRequest {
   tenantMode?: JobTenantMode;
   timeoutMs?: number;
   triggerType?: JobEditableTriggerType;
+  zone?: null | string;
 }
 
 /** 启停任务状态请求体 */
@@ -178,18 +192,26 @@ export interface JobHandlerOptionVO {
 export interface CronPreviewVO {
   nextExecutionTimes: string[];
   valid: boolean;
+  zone?: string;
 }
 
 /** 集群同步与异步日志队列状态 */
 export interface JobClusterStatusVO {
+  activeExecutionCount?: number;
   asyncLogDroppedCount: number;
   asyncLogQueueCapacity: number;
   asyncLogQueueSize: number;
+  clusterLockAutoRenew?: boolean;
+  clusterLockEnabled?: boolean;
   clusterLockType: string;
   clusterSyncEnabled: boolean;
   clusterSyncProvider: string;
   clusterSyncTopic?: null | string;
+  namespace?: string;
   nodeId: string;
+  registeredJobCount?: number;
+  workerMode?: string;
+  zone?: string;
 }
 
 /** 执行日志列表项 */
@@ -197,10 +219,12 @@ export interface JobLogVO {
   createTime?: string;
   durationMs?: null | number;
   errorMessage?: null | string;
+  executionTenantId?: null | string;
   fireTime?: string;
   finishTime?: null | string;
   id: string;
   jobName: string;
+  nodeId?: null | string;
   resultMsg?: null | string;
   retryCount: number;
   status: JobLogStatus;
@@ -216,9 +240,11 @@ export interface JobLogDetailVO extends JobLogVO {
 
 /** 执行日志分页查询参数 */
 export interface JobLogPageQuery extends PageQuery {
+  executionTenantId?: string;
   fireTimeEnd?: string;
   fireTimeStart?: string;
   jobName?: string;
+  nodeId?: string;
   status?: JobLogStatus;
   traceId?: string;
   triggerType?: JobLogTriggerType;
@@ -261,16 +287,29 @@ function toNullableNumber(value: unknown): null | number {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+function toNullableBoolean(value: unknown): boolean | null {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  return Boolean(value);
+}
+
 function normalizeJobInfoVO(item: JobInfoVO): JobInfoVO {
   return {
     ...item,
     clusterLock: item.clusterLock ?? false,
+    clusterLockAutoRenew: toNullableBoolean(item.clusterLockAutoRenew),
     clusterLocked: item.clusterLocked ?? false,
+    effectiveClusterLockAutoRenew: toNullableBoolean(
+      item.effectiveClusterLockAutoRenew,
+    ),
+    effectiveZone: item.effectiveZone ?? null,
     executing: item.executing ?? false,
     fixedDelayMs: toNullableNumber(item.fixedDelayMs),
     fixedRateMs: toNullableNumber(item.fixedRateMs),
     id: toStringId(item.id),
     lastDurationMs: toNullableNumber(item.lastDurationMs),
+    zone: item.zone ?? null,
   };
 }
 
@@ -422,11 +461,20 @@ export async function previewJobCronApi(
   cron: string,
   count = 5,
   signal?: AbortSignal,
+  zone?: string,
 ): Promise<CronPreviewVO> {
+  const trimmedZone = zone?.trim();
+  const params: { count: number; cron: string; zone?: string } = {
+    count,
+    cron,
+  };
+  if (trimmedZone) {
+    params.zone = trimmedZone;
+  }
   const result = await requestClient.get<CronPreviewVO>(
     `${JOB_LOCAL_BASE_URL}/cron-preview`,
     {
-      params: { count, cron },
+      params,
       signal,
     },
   );
@@ -435,11 +483,12 @@ export async function previewJobCronApi(
       ? result.nextExecutionTimes
       : [],
     valid: result?.valid ?? false,
+    zone: result?.zone,
   };
 }
 
 /**
- * 查询集群同步、分布式锁及异步日志队列状态。
+ * 查询集群同步、分布式锁、运行态执行器及异步日志队列状态。
  */
 export async function getJobClusterStatusApi(): Promise<JobClusterStatusVO> {
   const status = await requestClient.get<JobClusterStatusVO>(
@@ -447,10 +496,17 @@ export async function getJobClusterStatusApi(): Promise<JobClusterStatusVO> {
   );
   return {
     ...status,
+    activeExecutionCount: toSafeNumber(status?.activeExecutionCount, 0),
     asyncLogDroppedCount: toSafeNumber(status?.asyncLogDroppedCount, 0),
     asyncLogQueueCapacity: toSafeNumber(status?.asyncLogQueueCapacity, 0),
     asyncLogQueueSize: toSafeNumber(status?.asyncLogQueueSize, 0),
+    clusterLockAutoRenew: status?.clusterLockAutoRenew ?? false,
+    clusterLockEnabled: status?.clusterLockEnabled ?? false,
     clusterSyncEnabled: status?.clusterSyncEnabled ?? false,
+    namespace: status?.namespace ?? '',
+    registeredJobCount: toSafeNumber(status?.registeredJobCount, 0),
+    workerMode: status?.workerMode ?? '',
+    zone: status?.zone ?? '',
   };
 }
 

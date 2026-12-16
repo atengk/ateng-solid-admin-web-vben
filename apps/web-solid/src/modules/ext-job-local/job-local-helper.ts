@@ -93,6 +93,32 @@ export const EDITABLE_TRIGGER_TYPE_OPTIONS: ReadonlyArray<{
   { label: 'Cron 表达式', value: 'CRON' },
   { label: '固定速率', value: 'FIXED_RATE' },
   { label: '固定延迟', value: 'FIXED_DELAY' },
+  { label: '纯手动', value: 'MANUAL' },
+];
+
+/** 常用调度时区预设选项 */
+export const COMMON_TIME_ZONE_OPTIONS: ReadonlyArray<{
+  label: string;
+  value: string;
+}> = [
+  { label: 'Asia/Shanghai (UTC+8 中国标准时间)', value: 'Asia/Shanghai' },
+  { label: 'UTC (协调世界时)', value: 'UTC' },
+  { label: 'Asia/Tokyo (UTC+9 东京时间)', value: 'Asia/Tokyo' },
+  { label: 'Asia/Singapore (UTC+8 新加坡时间)', value: 'Asia/Singapore' },
+  { label: 'Europe/London (伦敦时间)', value: 'Europe/London' },
+  { label: 'America/New_York (美东时间)', value: 'America/New_York' },
+];
+
+/** 分布式锁自动续期覆盖选项 */
+export type ClusterLockAutoRenewChoice = 'DISABLE' | 'ENABLE' | 'INHERIT';
+
+export const CLUSTER_LOCK_AUTO_RENEW_OPTIONS: ReadonlyArray<{
+  label: string;
+  value: ClusterLockAutoRenewChoice;
+}> = [
+  { label: '沿用引擎全局设置', value: 'INHERIT' },
+  { label: '强制开启自动续期', value: 'ENABLE' },
+  { label: '强制关闭自动续期', value: 'DISABLE' },
 ];
 
 /** 并发执行策略选项 */
@@ -155,6 +181,7 @@ const JOB_LOG_STATUS_META: Record<JobLogStatus, JobEnumMeta> = {
   CLUSTER_LOCK_ERROR: { color: 'warning', label: '锁异常' },
   DISCARDED: { color: 'warning', label: '并发丢弃' },
   FAILED: { color: 'error', label: '执行失败' },
+  PARTIAL_SUCCESS: { color: 'warning', label: '部分成功' },
   SKIPPED_CLUSTER_LOCKED: { color: 'default', label: '抢锁跳过' },
   SUCCESS: { color: 'success', label: '执行成功' },
   TIMEOUT: { color: 'error', label: '执行超时' },
@@ -178,6 +205,21 @@ const JOB_TENANT_MODE_LABELS: Record<JobTenantMode, string> = {
   IGNORE: '平台全局 (IGNORE)',
   ITERATE: '全租户轮询 (ITERATE)',
   PARAM: '入参指定 (PARAM)',
+};
+
+const CLUSTER_LOCK_TYPE_LABELS: Record<string, string> = {
+  CUSTOM: '自定义集群锁',
+  JDBC: 'JDBC 数据库锁',
+  LOCAL: '单机内存锁',
+  NONE: '未启用集群锁',
+  NOOP: '无锁直跑',
+  REDIS: 'Redis 分布式锁',
+};
+
+const WORKER_MODE_LABELS: Record<string, string> = {
+  AUTO: '自动推导',
+  PLATFORM: '平台线程池',
+  VIRTUAL: '虚拟线程',
 };
 
 export interface JsonObjectValidationResult {
@@ -264,6 +306,28 @@ export function getJobTenantModeLabel(mode?: JobTenantMode | null): string {
 }
 
 /**
+ * 解析分布式集群锁类型展示标签。
+ */
+export function getClusterLockTypeLabel(lockType?: null | string): string {
+  const raw = lockType?.trim();
+  if (!raw) {
+    return '—';
+  }
+  return CLUSTER_LOCK_TYPE_LABELS[raw.toUpperCase()] ?? raw;
+}
+
+/**
+ * 解析执行器线程模式展示标签。
+ */
+export function getWorkerModeLabel(workerMode?: null | string): string {
+  const raw = workerMode?.trim();
+  if (!raw) {
+    return '—';
+  }
+  return WORKER_MODE_LABELS[raw.toUpperCase()] ?? raw;
+}
+
+/**
  * 判断运行态是否处于未注册或处理器缺失异常不可运行态。
  */
 export function isJobRuntimeUnavailable(
@@ -273,10 +337,12 @@ export function isJobRuntimeUnavailable(
 }
 
 /**
- * 判断是否允许切换任务启停状态。
+ * 判断是否允许切换任务启停状态（纯手动任务及运行态异常任务禁止切换）。
  */
 export function canToggleJobStatus(job: JobInfoVO): boolean {
-  return !isJobRuntimeUnavailable(job.runtimeState);
+  return (
+    job.triggerType !== 'MANUAL' && !isJobRuntimeUnavailable(job.runtimeState)
+  );
 }
 
 /**
@@ -478,11 +544,19 @@ export function normalizeJobLogSearchQuery(
     typeof raw.jobName === 'string' ? raw.jobName.trim() : undefined;
   const trimmedTraceId =
     typeof raw.traceId === 'string' ? raw.traceId.trim() : undefined;
+  const trimmedNodeId =
+    typeof raw.nodeId === 'string' ? raw.nodeId.trim() : undefined;
+  const trimmedExecutionTenantId =
+    typeof raw.executionTenantId === 'string'
+      ? raw.executionTenantId.trim()
+      : undefined;
 
   return {
+    executionTenantId: trimmedExecutionTenantId || undefined,
     fireTimeEnd: fireTimeEnd || undefined,
     fireTimeStart: fireTimeStart || undefined,
     jobName: trimmedJobName || undefined,
+    nodeId: trimmedNodeId || undefined,
     status: (raw.status as JobLogStatus | undefined) || undefined,
     traceId: trimmedTraceId || undefined,
     triggerType:
@@ -518,6 +592,8 @@ export function formatLogDetailClipboardText(detail: JobLogDetailVO): string {
     `[JobName] ${detail.jobName}`,
     `[LogId] ${detail.id}`,
     `[TraceId] ${detail.traceId || '—'}`,
+    `[NodeId] ${detail.nodeId || '—'}`,
+    `[ExecutionTenantId] ${detail.executionTenantId || '—'}`,
     `[Status] ${detail.status}`,
     `[TriggerType] ${detail.triggerType}`,
     `[FireTime] ${detail.fireTime || '—'}`,
