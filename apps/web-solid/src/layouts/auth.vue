@@ -1,10 +1,16 @@
 <script lang="ts" setup>
 import { computed } from 'vue';
 
-import { AuthPageLayout } from '@vben/layouts';
+import {
+  AuthenticationColorToggle,
+  AuthenticationLayoutToggle,
+  AuthPageLayout,
+  ThemeToggle,
+} from '@vben/layouts';
 import { preferences } from '@vben/preferences';
 
 import { LoginSloganIllustration } from '#/components';
+import { SolidSlotOutlet } from '#/extensions';
 import { $t } from '#/locales';
 
 import { version as packageVersion } from '../../package.json';
@@ -33,6 +39,19 @@ const appVersion = rawVersion.startsWith('v') ? rawVersion : `v${rawVersion}`;
     :page-description="$t('authentication.pageDesc')"
     :page-title="$t('authentication.pageTitle')"
   >
+    <template #toolbar>
+      <div
+        class="flex-center bg-accent absolute top-4 right-2 z-10 gap-1 rounded-3xl px-3 py-1"
+        data-testid="auth-toolbar"
+      >
+        <div class="hidden md:flex">
+          <AuthenticationColorToggle />
+          <AuthenticationLayoutToggle />
+        </div>
+        <SolidSlotOutlet target="login-header-right" />
+        <ThemeToggle v-if="preferences.widget.themeToggle" />
+      </div>
+    </template>
     <template #slogan>
       <LoginSloganIllustration
         class="h-72 w-[340px] max-w-[80%] animate-float"

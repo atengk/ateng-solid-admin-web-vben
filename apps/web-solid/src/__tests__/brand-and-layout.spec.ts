@@ -29,6 +29,16 @@ const capturedProps = vi.hoisted(() => ({
 }));
 
 vi.mock('@vben/layouts', () => {
+  const AuthenticationColorToggle = defineComponent({
+    name: 'AuthenticationColorToggleStub',
+    setup: () => () => h('div'),
+  });
+
+  const AuthenticationLayoutToggle = defineComponent({
+    name: 'AuthenticationLayoutToggleStub',
+    setup: () => () => h('div'),
+  });
+
   const AuthPageLayout = defineComponent({
     name: 'AuthPageLayoutStub',
     inheritAttrs: false,
@@ -36,11 +46,17 @@ vi.mock('@vben/layouts', () => {
       capturedProps.authLayout = { ...attrs };
       return () =>
         h('div', { 'data-testid': 'auth-page-layout-stub' }, [
+          slots.toolbar?.(),
           slots.slogan?.(),
           slots.default?.(),
           slots.copyright?.(),
         ]);
     },
+  });
+
+  const ThemeToggle = defineComponent({
+    name: 'ThemeToggleStub',
+    setup: () => () => h('div'),
   });
 
   const BasicLayout = defineComponent({
@@ -94,9 +110,12 @@ vi.mock('@vben/layouts', () => {
   });
 
   return {
+    AuthenticationColorToggle,
+    AuthenticationLayoutToggle,
     AuthPageLayout,
     BasicLayout,
     LockScreen,
+    ThemeToggle,
     UserDropdown,
   };
 });
@@ -170,6 +189,9 @@ describe('brand lockup, transparent favicon, auth slogan, and user dropdown menu
         capturedProps.authLayout?.['page-title'] ??
           capturedProps.authLayout?.pageTitle,
       ).toBe('稳固底座 · 精密治理');
+      expect(
+        container.querySelector('[data-testid="auth-toolbar"]'),
+      ).not.toBeNull();
       expect(
         container.querySelector('[data-testid="login-slogan-illustration"]'),
       ).not.toBeNull();

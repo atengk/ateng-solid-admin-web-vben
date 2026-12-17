@@ -15,6 +15,7 @@ import {
 } from 'vue';
 
 import {
+  DICT_INVALIDATION_ALL,
   findDictOption,
   getDictLabel,
   getEnumOptions,
@@ -134,7 +135,11 @@ function createReactiveDictState(
   if (options.subscribeInvalidation && getCurrentScope()) {
     const unsubscribe = subscribeDictInvalidation((invalidatedCode) => {
       const currentCode = toValue(codeSource).trim();
-      if (currentCode && currentCode === invalidatedCode) {
+      if (
+        currentCode &&
+        (invalidatedCode === DICT_INVALIDATION_ALL ||
+          currentCode === invalidatedCode)
+      ) {
         void refresh();
       }
     });
@@ -186,6 +191,9 @@ export function useEnum(
       return list.map((item) => mapOptionItemToDictOption(item, name));
     },
     enumName,
-    options,
+    {
+      ...options,
+      subscribeInvalidation: true,
+    },
   );
 }

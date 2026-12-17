@@ -1,6 +1,6 @@
 import type { DictDataOptionVO, OptionItem } from '#/api';
 
-import { defineComponent, nextTick, ref } from 'vue';
+import { defineComponent, effectScope, nextTick, ref } from 'vue';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -232,5 +232,73 @@ describe('dict & enum cache utils', () => {
     });
     expect(Demo).toBeDefined();
     await nextTick();
+  });
+
+  it('broadcasts full invalidation on parameterless clearDictCache and refreshes both useDict and useEnum immediately', async () => {
+    apiMocks.getDictDataByTypeApi.mockResolvedValueOnce([
+      {
+        dictLabel: '男',
+        dictType: 'sys_user_gender',
+        dictValue: '0',
+        id: '1',
+        isDefault: 1,
+        sort: 1,
+        status: 0,
+        tagType: 'primary',
+      },
+    ]);
+    apiMocks.getEnumByNameApi.mockResolvedValueOnce([
+      { code: 0, label: '正常' },
+      { code: 1, label: '停用' },
+    ]);
+
+    const listenerEvents: string[] = [];
+    const unsubscribeListener = dictUtils.subscribeDictInvalidation((code) => {
+      listenerEvents.push(code);
+    });
+
+    const scope = effectScope();
+    let scopedDict!: ReturnType<typeof useDict>;
+    let scopedEnum!: ReturnType<typeof useEnum>;
+    scope.run(() => {
+      scopedDict = useDict('sys_user_gender');
+      scopedEnum = useEnum('commonStatus', { valueType: 'number' });
+    });
+
+    try {
+      await vi.waitFor(() => {
+        expect(scopedDict.getLabel('0')).toBe('男');
+        expect(scopedEnum.getLabel(0)).toBe('正常');
+      });
+
+      apiMocks.getDictDataByTypeApi.mockResolvedValueOnce([
+        {
+          dictLabel: 'Male',
+          dictType: 'sys_user_gender',
+          dictValue: '0',
+          id: '1',
+          isDefault: 1,
+          sort: 1,
+          status: 0,
+          tagType: 'primary',
+        },
+      ]);
+      apiMocks.getEnumByNameApi.mockResolvedValueOnce([
+        { code: 0, label: 'Enabled' },
+        { code: 1, label: 'Disabled' },
+      ]);
+
+      // 无参全量清空（切语/切租户场景）必须触发全量广播，驱动同屏 useDict 与 useEnum 即时重拉
+      dictUtils.clearDictCache();
+      expect(listenerEvents).toContain(dictUtils.DICT_INVALIDATION_ALL);
+
+      await vi.waitFor(() => {
+        expect(scopedDict.getLabel('0')).toBe('Male');
+        expect(scopedEnum.getLabel(0)).toBe('Enabled');
+      });
+    } finally {
+      unsubscribeListener();
+      scope.stop();
+    }
   });
 });

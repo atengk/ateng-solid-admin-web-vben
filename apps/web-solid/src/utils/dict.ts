@@ -35,11 +35,20 @@ interface EpochCacheBucket<T> {
 
 type DictInvalidationListener = (dictType: string) => void;
 
+/** 全量字典/枚举缓存失效广播通配标识 */
+export const DICT_INVALIDATION_ALL = '*';
+
 const dictCacheMap = new Map<string, DictDataOptionVO[]>();
 const inFlightMap = new Map<string, Promise<DictDataOptionVO[]>>();
 const typeEpochMap = new Map<string, number>();
 const dictInvalidationListeners = new Set<DictInvalidationListener>();
 let globalEpoch = 0;
+
+function notifyDictInvalidation(dictType: string): void {
+  for (const listener of [...dictInvalidationListeners]) {
+    listener(dictType);
+  }
+}
 
 /**
  * 订阅指定字典编码精准缓存失效事件（用于同屏消费控件实时刷新），返回取消订阅清理函数。
@@ -121,27 +130,32 @@ async function loadWithEpochCache<T>(
 /**
  * 清除全部或指定静态枚举内存缓存，并递增失效代次阻断旧在途响应回写。
  *
- * @param enumName 可选静态枚举别名；不传时清空全部枚举缓存
+ * @param enumName 可选静态枚举别名；不传时清空全部枚举缓存并广播全量失效事件
+ * @param silentAll 内部联动标志（为 `true` 时由上层统一触发全量广播，避免重复通知）
  */
-export function clearEnumCache(enumName?: string): void {
+export function clearEnumCache(enumName?: string, silentAll = false): void {
   const trimmed = enumName?.trim();
   if (trimmed) {
     enumEpochMap.set(trimmed, (enumEpochMap.get(trimmed) ?? 0) + 1);
     enumCacheMap.delete(trimmed);
     enumInFlightMap.delete(trimmed);
+    notifyDictInvalidation(trimmed);
     return;
   }
   globalEnumEpoch += 1;
   enumEpochMap.clear();
   enumCacheMap.clear();
   enumInFlightMap.clear();
+  if (!silentAll) {
+    notifyDictInvalidation(DICT_INVALIDATION_ALL);
+  }
 }
 
 /**
  * 清除全部或指定类型的字典/枚举内存缓存，并精准递增失效代次以阻断在途旧请求回写污染；
- * 指定具体动态字典编码清理时同时广播失效通知，驱动同屏挂载消费控件自动刷新。
+ * 无论指定具体编码还是无参全量清空，均会广播失效通知驱动同屏已挂载消费控件自动重拉刷新。
  *
- * @param dictType 可选字典类型或枚举别名；不传时仅静默清空全部内存缓存而不广播刷新
+ * @param dictType 可选字典类型或枚举别名；不传时清空全部字典与枚举缓存并广播 `DICT_INVALIDATION_ALL`
  */
 export function clearDictCache(dictType?: string): void {
   const trimmed = dictType?.trim();
@@ -153,16 +167,15 @@ export function clearDictCache(dictType?: string): void {
     typeEpochMap.set(trimmed, (typeEpochMap.get(trimmed) ?? 0) + 1);
     dictCacheMap.delete(trimmed);
     inFlightMap.delete(trimmed);
-    for (const listener of [...dictInvalidationListeners]) {
-      listener(trimmed);
-    }
+    notifyDictInvalidation(trimmed);
     return;
   }
   globalEpoch += 1;
   typeEpochMap.clear();
   dictCacheMap.clear();
   inFlightMap.clear();
-  clearEnumCache();
+  clearEnumCache(undefined, true);
+  notifyDictInvalidation(DICT_INVALIDATION_ALL);
 }
 
 /**

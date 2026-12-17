@@ -118,16 +118,28 @@ vi.mock('@vben/layouts', () => {
   });
 
   return {
+    AuthenticationColorToggle: defineComponent({
+      name: 'AuthenticationColorToggleStub',
+      setup: () => () => h('div'),
+    }),
+    AuthenticationLayoutToggle: defineComponent({
+      name: 'AuthenticationLayoutToggleStub',
+      setup: () => () => h('div'),
+    }),
     AuthPageLayout: defineComponent({
       name: 'AuthPageLayoutStub',
       setup:
         (_, { slots }) =>
         () =>
-          h('div', slots.default?.()),
+          h('div', [slots.toolbar?.(), slots.default?.()]),
     }),
     BasicLayout,
     IFrameView: { render: () => h('div') },
     LockScreen,
+    ThemeToggle: defineComponent({
+      name: 'ThemeToggleStub',
+      setup: () => () => h('div'),
+    }),
     UserDropdown,
   };
 });
@@ -1037,7 +1049,7 @@ describe('vben pluggable extension architecture, view resolver, slots & guards',
     expect(forbiddenImports).toEqual([]);
   });
 
-  it('enforces zero @atengk/*, zero ant-design-vue, zero @logicflow/* across all app sources including modules and preserves 6 slot targets', () => {
+  it('enforces zero banned stack tokens across all app sources including modules and preserves 7 slot targets', () => {
     const walkAll = (dirPath: string): string[] => {
       const collected: string[] = [];
       for (const entry of readdirSync(dirPath)) {
@@ -1064,18 +1076,22 @@ describe('vben pluggable extension architecture, view resolver, slots & guards',
       }
     }
     expect(violations).toEqual([]);
-    expect(SOLID_SLOT_TARGETS).toHaveLength(6);
+    expect(SOLID_SLOT_TARGETS).toHaveLength(7);
   });
 
-  it('registers oper-log-detail as 6th slot target with authenticated dual-gate fail-closed semantics', () => {
+  it('registers oper-log-detail and login-header-right with fail-closed semantics and resolves ext/i18n/index', async () => {
     expect(SOLID_SLOT_TARGETS).toEqual([
       'login-tab',
       'login-extra',
       'login-challenge',
+      'login-header-right',
       'header-right',
       'profile-tab',
       'oper-log-detail',
     ]);
+    expect(normalizeViewComponentPath('ext/i18n/index')).toBe(
+      '/ext/i18n/index.vue',
+    );
 
     const panelLoader = vi.fn().mockResolvedValue({
       default: defineComponent({ setup: () => () => h('div') }),
@@ -1137,5 +1153,62 @@ describe('vben pluggable extension architecture, view resolver, slots & guards',
         .map((slot) => `${slot.moduleId}:${slot.key}:${slot.order}`),
     ).toEqual(['audit-diff:oper-log-audit-diff:10']);
     expect(panelLoader).not.toHaveBeenCalled();
+
+    // 第 7 核心壳位 login-header-right 归属 login 前哨上下文并经 AuthLayout #toolbar 按需挂载
+    const toolbarLoader = vi.fn().mockResolvedValue({
+      default: defineComponent({
+        setup: () => () =>
+          h('span', { 'data-testid': 'demo-toolbar-widget' }, '多语言'),
+      }),
+    });
+    solidSlotRegistry.registerModule({
+      id: 'i18n-test',
+      slots: [
+        {
+          key: 'toolbar-btn',
+          loader: toolbarLoader,
+          order: 10,
+          target: 'login-header-right',
+        },
+      ],
+    });
+    const { default: AuthLayoutView } = await import('#/layouts/auth.vue');
+    const toolbarRouter = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ component: { render: () => h('div') }, path: '/auth/login' }],
+    });
+    await toolbarRouter.push('/auth/login');
+    await toolbarRouter.isReady();
+    const toolbarApp = createApp(AuthLayoutView);
+    const toolbarPinia = createPinia();
+    toolbarApp.use(toolbarPinia);
+    setActivePinia(toolbarPinia);
+    toolbarApp.use(toolbarRouter);
+    const toolbarContainer = document.createElement('div');
+    document.body.append(toolbarContainer);
+    toolbarApp.mount(toolbarContainer);
+    await nextTick();
+    // 未返回 loginExtensions['i18n-test'] 时零节点零请求
+    expect(toolbarLoader).not.toHaveBeenCalled();
+    expect(
+      toolbarContainer.querySelector(
+        '[data-testid="extension-slot-login-header-right"]',
+      ),
+    ).toBeNull();
+
+    useAuthStore().setLoginConfig({
+      captchaEnabled: false,
+      enabledGrantTypes: ['password'],
+      loginExtensions: [{ id: 'i18n-test', metadata: {} }],
+      tenantEnabled: false,
+    });
+    await vi.waitFor(() => {
+      expect(
+        toolbarContainer.querySelector('[data-testid="demo-toolbar-widget"]'),
+      ).not.toBeNull();
+    });
+    expect(toolbarLoader).toHaveBeenCalledTimes(1);
+    toolbarApp.unmount();
+    toolbarContainer.remove();
   });
 });

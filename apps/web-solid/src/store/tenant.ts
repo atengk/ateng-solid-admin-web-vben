@@ -17,6 +17,7 @@ import {
   getTenantOptionsApi,
   isInvalidTenantSwitchError,
 } from '#/api';
+import { notifyLocaleContextChanged } from '#/locales';
 import { clearDictCache } from '#/utils';
 
 import { useAuthSessionStore } from './auth-session';
@@ -399,6 +400,7 @@ export const useTenantStore = defineStore('solid-tenant', () => {
         DEFAULT_TENANT_ID,
         resolveFallbackNameFromProfile(profile, DEFAULT_TENANT_ID),
       );
+      void notifyLocaleContextChanged('tenant-switch');
       const shouldRedirect =
         !options?.skipRedirect &&
         guardInitDepth.value.length === 0 &&
@@ -461,11 +463,12 @@ export const useTenantStore = defineStore('solid-tenant', () => {
       // 6. 校验当前所在路由在目标租户视角下是否仍然可达
       await ensureValidPostSwitchLocation(router);
 
-      // 7. 刷新目标租户展示名称
+      // 7. 刷新目标租户展示名称并通知语言包上下文刷新
       setActiveTenant(
         nextTenantId,
         resolveFallbackNameFromProfile(profile, nextTenantId),
       );
+      void notifyLocaleContextChanged('tenant-switch');
       return true;
     } catch (error) {
       if (!sessionStore.isAuthenticated) {

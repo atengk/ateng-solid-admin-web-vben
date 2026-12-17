@@ -116,7 +116,8 @@ export function useResolvedExtensionSlots(
     const resolvedTarget = toValue(target);
     return resolvedTarget === 'login-tab' ||
       resolvedTarget === 'login-extra' ||
-      resolvedTarget === 'login-challenge'
+      resolvedTarget === 'login-challenge' ||
+      resolvedTarget === 'login-header-right'
       ? 'login'
       : 'authenticated';
   });

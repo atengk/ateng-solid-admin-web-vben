@@ -22,6 +22,7 @@ import {
   logoutApi,
   resetSessionExpiredCooldown,
 } from '#/api';
+import { notifyLocaleContextChanged } from '#/locales';
 import { buildLoginRedirectQuery } from '#/router/redirect';
 import { clearDictCache } from '#/utils';
 
@@ -180,6 +181,7 @@ export const useAuthStore = defineStore('auth', () => {
     clearPasswordReminderDismissals();
     clearDictCache();
     useTenantStore().resetLocalTenant();
+    void notifyLocaleContextChanged('logout');
 
     tabbarStore.tabs = tabbarStore.tabs.filter((tab) =>
       Boolean(tab.meta?.affixTab),
@@ -244,6 +246,7 @@ export const useAuthStore = defineStore('auth', () => {
       }
 
       const profile = await fetchUserInfo();
+      void notifyLocaleContextChanged('login');
       return {
         challengeRequired: false,
         profile,
