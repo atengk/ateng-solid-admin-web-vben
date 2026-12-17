@@ -58,6 +58,15 @@ export default defineConfig(async (config) => {
       ws: false,
     },
     // === EXT:SCREEN_PROXY:END ===
+    // === EXT:AI_PROXY:START ===
+    '/admin/ext/ai/chat/stream': {
+      changeOrigin: shouldChangeProxyOrigin(proxyTarget),
+      proxyTimeout: 300_000,
+      target: proxyTarget,
+      timeout: 300_000,
+      ws: false,
+    },
+    // === EXT:AI_PROXY:END ===
     '/admin': {
       changeOrigin: shouldChangeProxyOrigin(proxyTarget),
       proxyTimeout: 120_000,

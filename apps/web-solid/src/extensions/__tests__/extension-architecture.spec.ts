@@ -315,6 +315,24 @@ describe('vben pluggable extension architecture, view resolver, slots & guards',
       '/ext/document/index.vue',
     );
     expect(
+      normalizeViewComponentPath('../modules/ext-ai/views/chat/index.vue'),
+    ).toBe('/ext/ai/chat/index.vue');
+    expect(normalizeViewComponentPath('ext/ai/chat/index')).toBe(
+      '/ext/ai/chat/index.vue',
+    );
+    expect(normalizeViewComponentPath('ext/ai/kb/index')).toBe(
+      '/ext/ai/kb/index.vue',
+    );
+    expect(normalizeViewComponentPath('ext/ai/assistant/index')).toBe(
+      '/ext/ai/assistant/index.vue',
+    );
+    expect(normalizeViewComponentPath('ext/ai/model/index')).toBe(
+      '/ext/ai/model/index.vue',
+    );
+    expect(normalizeViewComponentPath('ext/ai/quota/index')).toBe(
+      '/ext/ai/quota/index.vue',
+    );
+    expect(
       normalizeViewComponentPath('../modules/ext-auth-mfa/views/index.vue'),
     ).toBe('/ext/auth-mfa/index.vue');
     expect(normalizeViewComponentPath('ext/auth-mfa/index')).toBe(
@@ -344,6 +362,11 @@ describe('vben pluggable extension architecture, view resolver, slots & guards',
     const pageMap = buildMergedPageMap(
       { '../views/system/user/index.vue': coreView },
       {
+        '../modules/ext-ai/views/assistant/index.vue': stubView,
+        '../modules/ext-ai/views/chat/index.vue': stubView,
+        '../modules/ext-ai/views/kb/index.vue': stubView,
+        '../modules/ext-ai/views/model/index.vue': stubView,
+        '../modules/ext-ai/views/quota/index.vue': stubView,
         '../modules/ext-auth-mfa/views/index.vue': stubView,
         '../modules/ext-demo/views/item/index.vue': stubView,
         '../modules/ext-document/views/index.vue': stubView,
@@ -355,6 +378,11 @@ describe('vben pluggable extension architecture, view resolver, slots & guards',
     );
 
     expect(pageMap['/system/user/index.vue']).toBe(coreView);
+    expect(pageMap['/ext/ai/assistant/index.vue']).toBe(stubView);
+    expect(pageMap['/ext/ai/chat/index.vue']).toBe(stubView);
+    expect(pageMap['/ext/ai/kb/index.vue']).toBe(stubView);
+    expect(pageMap['/ext/ai/model/index.vue']).toBe(stubView);
+    expect(pageMap['/ext/ai/quota/index.vue']).toBe(stubView);
     expect(pageMap['/ext/auth-mfa/index.vue']).toBe(stubView);
     expect(pageMap['/ext/demo/item/index.vue']).toBe(stubView);
     expect(pageMap['/ext/demo/no-dot/index.vue']).toBe(stubView);
@@ -1071,7 +1099,11 @@ describe('vben pluggable extension architecture, view resolver, slots & guards',
     for (const filePath of walkAll(webSolidSrcRoot)) {
       const content = readFileSync(filePath, 'utf8');
       const rel = relative(webSolidSrcRoot, filePath).replaceAll('\\', '/');
-      if (/(?:@atengk\/|['"]ant-design-vue['"]|@logicflow\/)/.test(content)) {
+      if (
+        /(?:@atengk\/|['"]ant-design-vue['"]|@logicflow\/|['"](?:katex|mermaid|prismjs)['"])/.test(
+          content,
+        )
+      ) {
         violations.push(`${rel}: forbidden dependency token detected`);
       }
     }
