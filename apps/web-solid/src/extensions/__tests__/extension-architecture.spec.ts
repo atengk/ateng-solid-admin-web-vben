@@ -297,6 +297,12 @@ describe('vben pluggable extension architecture, view resolver, slots & guards',
       '/ext/pay/index.vue',
     );
     expect(
+      normalizeViewComponentPath('../modules/ext-document/views/index.vue'),
+    ).toBe('/ext/document/index.vue');
+    expect(normalizeViewComponentPath('ext/document/index')).toBe(
+      '/ext/document/index.vue',
+    );
+    expect(
       normalizeViewComponentPath('../modules/ext-auth-mfa/views/index.vue'),
     ).toBe('/ext/auth-mfa/index.vue');
     expect(normalizeViewComponentPath('ext/auth-mfa/index')).toBe(
@@ -328,6 +334,7 @@ describe('vben pluggable extension architecture, view resolver, slots & guards',
       {
         '../modules/ext-auth-mfa/views/index.vue': stubView,
         '../modules/ext-demo/views/item/index.vue': stubView,
+        '../modules/ext-document/views/index.vue': stubView,
         '../modules/ext-file/views/index.vue': stubView,
         '../modules/ext-pay/views/index.vue': stubView,
         '../modules/legacy-ignored/views/bad/index.vue': stubView,
@@ -339,6 +346,7 @@ describe('vben pluggable extension architecture, view resolver, slots & guards',
     expect(pageMap['/ext/auth-mfa/index.vue']).toBe(stubView);
     expect(pageMap['/ext/demo/item/index.vue']).toBe(stubView);
     expect(pageMap['/ext/demo/no-dot/index.vue']).toBe(stubView);
+    expect(pageMap['/ext/document/index.vue']).toBe(stubView);
     expect(pageMap['/ext/file/index.vue']).toBe(stubView);
     expect(pageMap['/ext/pay/index.vue']).toBe(stubView);
     expect(pageMap['/ext/legacy-ignored/bad/index.vue']).toBeUndefined();
