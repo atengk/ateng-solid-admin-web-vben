@@ -23,7 +23,6 @@ import {
   RadioButton,
   RadioGroup,
   Select,
-  SelectOption,
   Switch,
   Table,
   TabPane,
@@ -105,6 +104,19 @@ const searchTopK = ref(5);
 const searchRerankModelId = ref<string | undefined>(undefined);
 const searchLoading = ref(false);
 const searchResult = ref<AiKbSearchTestVO | null>(null);
+
+const docSelectOptions = computed(() =>
+  docs.value.map((doc) => ({
+    label: `${doc.docName} (${doc.chunkCount})`,
+    value: doc.id,
+  })),
+);
+const rerankModelSelectOptions = computed(() =>
+  rerankModels.value.map((m) => ({
+    label: m.modelName,
+    value: m.id,
+  })),
+);
 
 const docColumns = [
   { dataIndex: 'docName', ellipsis: true, key: 'docName', title: '文档名称' },
@@ -501,13 +513,10 @@ watch(
               id="ai-kb-chunk-doc-select"
               v-model:value="selectedDocId"
               class="w-72"
+              :options="docSelectOptions"
               placeholder="选择文档检视切片"
               @change="loadChunks"
-            >
-              <SelectOption v-for="doc in docs" :key="doc.id" :value="doc.id">
-                {{ doc.docName }} ({{ doc.chunkCount }})
-              </SelectOption>
-            </Select>
+            />
             <Button size="small" @click="loadChunks">刷新切片</Button>
           </div>
 
@@ -563,12 +572,9 @@ watch(
               v-model:value="searchRerankModelId"
               allow-clear
               class="w-44"
+              :options="rerankModelSelectOptions"
               placeholder="可选重排模型"
-            >
-              <SelectOption v-for="m in rerankModels" :key="m.id" :value="m.id">
-                {{ m.modelName }}
-              </SelectOption>
-            </Select>
+            />
             <Button
               data-testid="ai-kb-search-test-btn"
               :loading="searchLoading"

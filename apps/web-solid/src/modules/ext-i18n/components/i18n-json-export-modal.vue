@@ -6,7 +6,7 @@ import type {
   I18nMessageCategory,
 } from '../i18n-helper';
 
-import { reactive, ref, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 
 import {
   Button,
@@ -17,13 +17,13 @@ import {
   Radio,
   RadioGroup,
   Select,
-  SelectOption,
 } from 'antdv-next';
 
 import { exportI18nJsonApi } from '../api/i18n';
 import {
   I18N_CATEGORY_OPTIONS,
   resolveUnhandledI18nErrorMessage,
+  toI18nLanguageSelectOptions,
 } from '../i18n-helper';
 
 /**
@@ -46,6 +46,10 @@ const props = defineProps<{
 const open = defineModel<boolean>('open', { default: false });
 
 const exporting = ref<boolean>(false);
+const languageSelectOptions = computed(() =>
+  toI18nLanguageSelectOptions(props.languages),
+);
+const categorySelectOptions = [...I18N_CATEGORY_OPTIONS];
 
 const form = reactive({
   category: undefined as I18nMessageCategory | undefined,
@@ -105,15 +109,11 @@ async function handleExport(): Promise<void> {
     <div class="flex flex-col gap-3 pt-1">
       <Form :model="form" layout="vertical">
         <FormItem label="导出语种">
-          <Select v-model:value="form.localeCode" class="w-full">
-            <SelectOption
-              v-for="lang in languages"
-              :key="lang.localeCode"
-              :value="lang.localeCode"
-            >
-              {{ lang.displayName }} ({{ lang.localeCode }})
-            </SelectOption>
-          </Select>
+          <Select
+            v-model:value="form.localeCode"
+            class="w-full"
+            :options="languageSelectOptions"
+          />
         </FormItem>
 
         <FormItem label="筛选分类（可选）">
@@ -121,16 +121,9 @@ async function handleExport(): Promise<void> {
             v-model:value="form.category"
             allow-clear
             class="w-full"
+            :options="categorySelectOptions"
             placeholder="全部分类"
-          >
-            <SelectOption
-              v-for="cat in I18N_CATEGORY_OPTIONS"
-              :key="cat.value"
-              :value="cat.value"
-            >
-              {{ cat.label }}
-            </SelectOption>
-          </Select>
+          />
         </FormItem>
 
         <FormItem label="输出结构格式">

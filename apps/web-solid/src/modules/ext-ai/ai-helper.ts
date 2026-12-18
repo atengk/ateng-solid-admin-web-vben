@@ -21,7 +21,7 @@ import { DEFAULT_TENANT_ID, isAdminApiError } from '#/api';
 
 /**
  * VBen AI 中心共享常量、错误码映射、表单选项、增量命名 SSE 帧解析器
- * 与懒加载安全 Markdown + DOMPurify 清洗引擎（零 `v-html`、零 `innerHTML`、零 `@atengk/*`）。
+ * 与懒加载安全 Markdown + DOMPurify 清洗引擎（零 `v-html`、零 `innerHTML`、零外部私有组件库依赖）。
  *
  * @author Ateng
  * @since 2026-12-17

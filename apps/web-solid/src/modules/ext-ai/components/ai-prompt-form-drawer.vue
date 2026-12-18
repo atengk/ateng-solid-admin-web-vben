@@ -3,15 +3,7 @@ import type { AiPromptLabel, AiPromptVersionVO } from '../api/types';
 
 import { computed, reactive, ref, watch } from 'vue';
 
-import {
-  Drawer,
-  Input,
-  message,
-  Select,
-  SelectOption,
-  Switch,
-  TextArea,
-} from 'antdv-next';
+import { Drawer, Input, message, Select, Switch, TextArea } from 'antdv-next';
 
 import { useAuthStore, useTenantStore } from '#/store';
 
@@ -45,6 +37,7 @@ const emit = defineEmits<{
 const authStore = useAuthStore();
 const tenantStore = useTenantStore();
 const saving = ref(false);
+const promptLabelSelectOptions = [...AI_PROMPT_LABEL_OPTIONS];
 
 const canShare = computed(() =>
   isPlatformNonObserving(
@@ -183,15 +176,11 @@ watch(
           <label class="text-xs font-medium" for="ai-prompt-label">
             初始标签
           </label>
-          <Select id="ai-prompt-label" v-model:value="form.label">
-            <SelectOption
-              v-for="opt in AI_PROMPT_LABEL_OPTIONS"
-              :key="opt.value"
-              :value="opt.value"
-            >
-              {{ opt.label }}
-            </SelectOption>
-          </Select>
+          <Select
+            id="ai-prompt-label"
+            v-model:value="form.label"
+            :options="promptLabelSelectOptions"
+          />
         </div>
       </div>
 

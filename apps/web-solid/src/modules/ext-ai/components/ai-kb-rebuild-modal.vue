@@ -6,7 +6,7 @@ import type {
   AiModelOptionVO,
 } from '../api/types';
 
-import { reactive, ref, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 
 import {
   Alert,
@@ -16,7 +16,6 @@ import {
   RadioButton,
   RadioGroup,
   Select,
-  SelectOption,
 } from 'antdv-next';
 
 import { AI_KB_SPLITTER_OPTIONS, resolveAiErrorMessage } from '../ai-helper';
@@ -43,6 +42,13 @@ const emit = defineEmits<{
 
 const submitting = ref(false);
 const embeddingModels = ref<AiModelOptionVO[]>([]);
+const embeddingModelSelectOptions = computed(() =>
+  embeddingModels.value.map((m) => ({
+    label: `${m.modelName} (${m.embeddingDimension || '-'} 维)`,
+    value: m.id,
+  })),
+);
+const splitterSelectOptions = [...AI_KB_SPLITTER_OPTIONS];
 
 const form = reactive<{
   chunkOverlap: number;
@@ -147,12 +153,9 @@ watch(
         <Select
           id="ai-kb-rebuild-model"
           v-model:value="form.targetEmbeddingModelId"
+          :options="embeddingModelSelectOptions"
           placeholder="选择目标嵌入模型"
-        >
-          <SelectOption v-for="m in embeddingModels" :key="m.id" :value="m.id">
-            {{ m.modelName }} ({{ m.embeddingDimension || '-' }} 维)
-          </SelectOption>
-        </Select>
+        />
       </div>
       <div class="grid grid-cols-3 gap-3">
         <div class="flex flex-col gap-1">
@@ -162,15 +165,11 @@ watch(
           >
             分块策略
           </label>
-          <Select id="ai-kb-rebuild-splitter" v-model:value="form.splitterType">
-            <SelectOption
-              v-for="opt in AI_KB_SPLITTER_OPTIONS"
-              :key="opt.value"
-              :value="opt.value"
-            >
-              {{ opt.label }}
-            </SelectOption>
-          </Select>
+          <Select
+            id="ai-kb-rebuild-splitter"
+            v-model:value="form.splitterType"
+            :options="splitterSelectOptions"
+          />
         </div>
         <div class="flex flex-col gap-1">
           <label

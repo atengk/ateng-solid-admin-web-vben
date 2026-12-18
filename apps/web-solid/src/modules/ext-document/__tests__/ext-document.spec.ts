@@ -312,8 +312,8 @@ async function mountTestComponent(
 describe('vben ext-document 63000 workbench, blob iframe preview & pure vben guards (#295)', () => {
   const currentDir = dirname(fileURLToPath(import.meta.url));
   const moduleRoot = resolve(currentDir, '..');
-  const vbenRepoRoot = resolve(currentDir, '../../../../..');
-  const webSolidRoot = resolve(currentDir, '../../..');
+  const vbenRepoRoot = resolve(currentDir, '../../../../../..');
+  const webSolidRoot = resolve(currentDir, '../../../..');
 
   beforeEach(() => {
     vi.clearAllMocks();

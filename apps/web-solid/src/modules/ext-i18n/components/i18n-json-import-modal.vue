@@ -11,7 +11,7 @@ import type {
   I18nMessageCategory,
 } from '../i18n-helper';
 
-import { reactive, ref, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 
 import { IconifyIcon } from '@vben/icons';
 
@@ -25,7 +25,6 @@ import {
   Radio,
   RadioGroup,
   Select,
-  SelectOption,
   Table,
   TextArea,
   Upload,
@@ -38,6 +37,7 @@ import {
   I18N_CONFLICT_STRATEGY_OPTIONS,
   MAX_JSON_IMPORT_BYTES,
   resolveUnhandledI18nErrorMessage,
+  toI18nLanguageSelectOptions,
 } from '../i18n-helper';
 
 /**
@@ -62,6 +62,12 @@ const emit = defineEmits<{
 }>();
 
 const open = defineModel<boolean>('open', { default: false });
+
+const languageSelectOptions = computed(() =>
+  toI18nLanguageSelectOptions(props.languages, true),
+);
+const categorySelectOptions = [...I18N_CATEGORY_OPTIONS];
+const conflictStrategyOptions = [...I18N_CONFLICT_STRATEGY_OPTIONS];
 
 const inputMode = ref<'file' | 'text'>('file');
 const importing = ref<boolean>(false);
@@ -236,40 +242,27 @@ async function handleTextConfirm(): Promise<void> {
       <Form :model="form" layout="vertical">
         <div class="grid grid-cols-3 gap-3">
           <FormItem label="目标语种">
-            <Select v-model:value="form.localeCode" class="w-full">
-              <SelectOption
-                v-for="lang in languages"
-                :key="lang.localeCode"
-                :disabled="lang.status !== 0"
-                :value="lang.localeCode"
-              >
-                {{ lang.displayName }} ({{ lang.localeCode }})
-              </SelectOption>
-            </Select>
+            <Select
+              v-model:value="form.localeCode"
+              class="w-full"
+              :options="languageSelectOptions"
+            />
           </FormItem>
 
           <FormItem label="目标分类">
-            <Select v-model:value="form.category" class="w-full">
-              <SelectOption
-                v-for="cat in I18N_CATEGORY_OPTIONS"
-                :key="cat.value"
-                :value="cat.value"
-              >
-                {{ cat.label }}
-              </SelectOption>
-            </Select>
+            <Select
+              v-model:value="form.category"
+              class="w-full"
+              :options="categorySelectOptions"
+            />
           </FormItem>
 
           <FormItem label="冲突策略">
-            <Select v-model:value="form.conflictStrategy" class="w-full">
-              <SelectOption
-                v-for="item in I18N_CONFLICT_STRATEGY_OPTIONS"
-                :key="item.value"
-                :value="item.value"
-              >
-                {{ item.label }}
-              </SelectOption>
-            </Select>
+            <Select
+              v-model:value="form.conflictStrategy"
+              class="w-full"
+              :options="conflictStrategyOptions"
+            />
           </FormItem>
         </div>
 

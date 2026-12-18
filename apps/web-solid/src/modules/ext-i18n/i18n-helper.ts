@@ -272,3 +272,25 @@ export function resolveCategoryMeta(category: string): {
     ? { label: matched.label, tagColor: matched.tagColor }
     : { label: category, tagColor: 'default' };
 }
+
+/**
+ * 将平台语种清单转换为 AntdvNext `<Select :options="...">` 数据源（避免 `<SelectOption>` 子插槽在 1.5.x 不渲染）。
+ *
+ * @param languages       平台语种数组
+ * @param disableInactive 是否将停用语种标记为禁用
+ * @returns 可直接绑定 `:options` 的下拉选项数组
+ */
+export function toI18nLanguageSelectOptions(
+  languages: ReadonlyArray<{
+    displayName: string;
+    localeCode: string;
+    status: number;
+  }>,
+  disableInactive = false,
+): Array<{ disabled?: boolean; label: string; value: string }> {
+  return languages.map((lang) => ({
+    ...(disableInactive ? { disabled: lang.status !== 0 } : {}),
+    label: `${lang.displayName} (${lang.localeCode})`,
+    value: lang.localeCode,
+  }));
+}

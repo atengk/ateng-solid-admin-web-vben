@@ -437,8 +437,7 @@ describe('ext-i18n VBen module architecture, 7th slot, ETag/304, hot switch & 64
             tenantId: '0',
           },
           status: 'ok',
-        })
-        .mockResolvedValueOnce({ status: 'not-modified' });
+        });
 
       authStore.setLoginConfig({
         captchaEnabled: false,
@@ -492,7 +491,22 @@ describe('ext-i18n VBen module architecture, 7th slot, ETag/304, hot switch & 64
       );
       expect($t('ui.i18n.page.title')).toBe('テナント100専用');
 
+      // 登出后回退平台包（携带平台 ja-JP ETag 命中 304）
+      accessStore.setAccessToken(null);
+      tenantStore.resetLocalTenant();
+      mockedI18nApi.fetchPublicI18nBundleApi.mockResolvedValueOnce({
+        status: 'not-modified',
+      });
+      await notifyLocaleContextChanged('logout');
+      expect(mockedI18nApi.fetchPublicI18nBundleApi).toHaveBeenLastCalledWith(
+        expect.objectContaining({ ifNoneMatch: '"etag-ja-0"', lang: 'ja-JP' }),
+      );
+      expect($t('ui.i18n.page.title')).toBe('多言語ガバナンス');
+
       // 再次切换回 zh-CN 时携带缓存 If-None-Match 命中 304 复用快照
+      mockedI18nApi.fetchPublicI18nBundleApi.mockResolvedValueOnce({
+        status: 'not-modified',
+      });
       await switchLocale('zh-CN', router);
       expect(mockedI18nApi.fetchPublicI18nBundleApi).toHaveBeenCalledWith(
         expect.objectContaining({ ifNoneMatch: '"etag-zh-0"', lang: 'zh-CN' }),
@@ -734,17 +748,17 @@ describe('ext-i18n VBen module architecture, 7th slot, ETag/304, hot switch & 64
             '[data-testid="i18n-lang-create-btn"]',
           ),
         ).not.toBeNull();
+        expect(
+          platformContainer.querySelector(
+            '[data-testid="i18n-lang-status-switch-zh-CN"]',
+          ),
+        ).not.toBeNull();
       });
       expect(
         platformContainer.querySelector(
           '[data-testid="i18n-lang-readonly-banner"]',
         ),
       ).toBeNull();
-      expect(
-        platformContainer.querySelector(
-          '[data-testid="i18n-lang-status-switch-zh-CN"]',
-        ),
-      ).not.toBeNull();
       expect(
         platformContainer.querySelector(
           '[data-testid="i18n-lang-default-btn-en-US"]',

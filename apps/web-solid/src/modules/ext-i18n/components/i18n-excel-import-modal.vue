@@ -6,7 +6,7 @@ import type { I18nImportConflictStrategy } from '../i18n-helper';
 
 import type { ImportResultVO } from '#/api';
 
-import { reactive, ref, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 
 import { IconifyIcon } from '@vben/icons';
 
@@ -18,7 +18,6 @@ import {
   message,
   Modal,
   Select,
-  SelectOption,
   Upload,
   UploadDragger,
 } from 'antdv-next';
@@ -35,6 +34,7 @@ import {
   MAX_EXCEL_IMPORT_BYTES,
   MAX_IMPORT_ROWS,
   resolveUnhandledI18nErrorMessage,
+  toI18nLanguageSelectOptions,
 } from '../i18n-helper';
 
 /**
@@ -63,6 +63,10 @@ const open = defineModel<boolean>('open', { default: false });
 
 const uploading = ref<boolean>(false);
 const templateDownloading = ref<boolean>(false);
+const languageSelectOptions = computed(() =>
+  toI18nLanguageSelectOptions(props.languages, true),
+);
+const conflictStrategyOptions = [...I18N_CONFLICT_STRATEGY_OPTIONS];
 const uploadError = ref<string>('');
 
 const feedbackOpen = ref<boolean>(false);
@@ -236,28 +240,19 @@ const handleImportRequest: NonNullable<UploadProps['customRequest']> = async (
       <Form :model="form" layout="vertical">
         <div class="grid grid-cols-2 gap-3">
           <FormItem label="缺省目标语种兜底">
-            <Select v-model:value="form.defaultLocale" class="w-full">
-              <SelectOption
-                v-for="lang in languages"
-                :key="lang.localeCode"
-                :disabled="lang.status !== 0"
-                :value="lang.localeCode"
-              >
-                {{ lang.displayName }} ({{ lang.localeCode }})
-              </SelectOption>
-            </Select>
+            <Select
+              v-model:value="form.defaultLocale"
+              class="w-full"
+              :options="languageSelectOptions"
+            />
           </FormItem>
 
           <FormItem label="冲突策略">
-            <Select v-model:value="form.conflictStrategy" class="w-full">
-              <SelectOption
-                v-for="item in I18N_CONFLICT_STRATEGY_OPTIONS"
-                :key="item.value"
-                :value="item.value"
-              >
-                {{ item.label }}
-              </SelectOption>
-            </Select>
+            <Select
+              v-model:value="form.conflictStrategy"
+              class="w-full"
+              :options="conflictStrategyOptions"
+            />
           </FormItem>
         </div>
       </Form>

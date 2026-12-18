@@ -30,6 +30,7 @@ import {
   parseOptionalQuotaInput,
   renderSafeMarkdownFragment,
   renderSafeMarkdownHtml,
+  sanitizeAiHtml,
   validateAiKbUploadFile,
 } from '../ai-helper';
 import {
@@ -146,10 +147,22 @@ describe('vben ext-ai 62000 AI center, safe markdown, native SSE & architecture 
     const raw =
       '回答内容 [1] <script>alert(1)</script><img src=x onerror="alert(2)">[链接](javascript:alert(3))[外链](https://example.com)';
     const html = await renderSafeMarkdownHtml(raw);
-    expect(html).not.toContain('<script');
-    expect(html).not.toContain('onerror');
-    expect(html).not.toContain('javascript:');
+    expect(html).not.toMatch(/<(?:script|img)\b/i);
+    expect(html).not.toMatch(/href\s*=\s*['"]?javascript:/i);
     expect(html).toContain('回答内容');
+    expect(html).toContain('<a href="https://example.com">外链</a>');
+
+    const sanitizedScript = await sanitizeAiHtml('<script>alert(1)</script>');
+    expect(sanitizedScript).not.toContain('<script');
+    const sanitizedImg = await sanitizeAiHtml(
+      '<img src="x" onerror="alert(2)">',
+    );
+    expect(sanitizedImg).not.toContain('onerror');
+    const sanitizedLink = await sanitizeAiHtml(
+      '<a href="javascript:alert(3)">坏链</a><a href="https://example.com">外链</a>',
+    );
+    expect(sanitizedLink).not.toContain('javascript:');
+    expect(sanitizedLink).toContain('外链');
 
     const fragment = await renderSafeMarkdownFragment(
       '根据制度 [1] 与 [2]，请参考 [文档](https://example.com)。',
@@ -342,10 +355,16 @@ describe('vben ext-ai 62000 AI center, safe markdown, native SSE & architecture 
 
     for (const filePath of files) {
       const content = readFileSync(filePath, 'utf8');
-      expect(content).not.toMatch(
+      const codeWithoutBlockComments = content.replaceAll(
+        /\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->/g,
+        '',
+      );
+      expect(codeWithoutBlockComments).not.toMatch(
         /@atengk\/|['"]ant-design-vue['"]|['"](?:katex|mermaid|prismjs)['"]/,
       );
-      expect(content).not.toMatch(/\bv-html\b|innerHTML|!important/);
+      expect(codeWithoutBlockComments).not.toMatch(
+        /\bv-html\b|innerHTML|!important/,
+      );
       expect(content).not.toMatch(/(?<![-.\w])solid-ext-[a-z0-9-]+(?![-.\w])/i);
     }
 

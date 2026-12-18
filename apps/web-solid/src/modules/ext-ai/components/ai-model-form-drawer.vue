@@ -17,7 +17,6 @@ import {
   InputPassword,
   message,
   Select,
-  SelectOption,
   Spin,
   Switch,
   TextArea,
@@ -65,6 +64,9 @@ const tenantStore = useTenantStore();
 const loading = ref(false);
 const saving = ref(false);
 const existingApiKeyMasked = ref('');
+const modelTypeSelectOptions = [...AI_MODEL_TYPE_OPTIONS];
+const providerCodeSelectOptions = [...AI_PROVIDER_CODE_OPTIONS];
+const rerankProtocolSelectOptions = [...AI_RERANK_PROTOCOL_OPTIONS];
 
 const canShare = computed(() =>
   isPlatformNonObserving(
@@ -305,29 +307,18 @@ watch(
               id="ai-model-type"
               v-model:value="form.modelType"
               :disabled="mode === 'edit'"
-            >
-              <SelectOption
-                v-for="opt in AI_MODEL_TYPE_OPTIONS"
-                :key="opt.value"
-                :value="opt.value"
-              >
-                {{ opt.label }}
-              </SelectOption>
-            </Select>
+              :options="modelTypeSelectOptions"
+            />
           </div>
           <div class="flex flex-col gap-1">
             <label class="text-xs font-medium" for="ai-model-provider">
               厂商协议
             </label>
-            <Select id="ai-model-provider" v-model:value="form.providerCode">
-              <SelectOption
-                v-for="opt in AI_PROVIDER_CODE_OPTIONS"
-                :key="opt.value"
-                :value="opt.value"
-              >
-                {{ opt.label }}
-              </SelectOption>
-            </Select>
+            <Select
+              id="ai-model-provider"
+              v-model:value="form.providerCode"
+              :options="providerCodeSelectOptions"
+            />
           </div>
         </div>
 
@@ -385,15 +376,11 @@ watch(
           <label class="text-xs font-medium" for="ai-model-rerank">
             重排协议
           </label>
-          <Select id="ai-model-rerank" v-model:value="form.rerankProtocol">
-            <SelectOption
-              v-for="opt in AI_RERANK_PROTOCOL_OPTIONS"
-              :key="opt.value"
-              :value="opt.value"
-            >
-              {{ opt.label }}
-            </SelectOption>
-          </Select>
+          <Select
+            id="ai-model-rerank"
+            v-model:value="form.rerankProtocol"
+            :options="rerankProtocolSelectOptions"
+          />
         </div>
 
         <div

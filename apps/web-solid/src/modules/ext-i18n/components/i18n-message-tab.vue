@@ -27,7 +27,6 @@ import {
   message,
   Modal,
   Select,
-  SelectOption,
   Switch,
   Table,
   Tag,
@@ -52,6 +51,7 @@ import {
   I18N_SOURCE_OPTIONS,
   resolveCategoryMeta,
   resolveUnhandledI18nErrorMessage,
+  toI18nLanguageSelectOptions,
   translateI18n,
 } from '../i18n-helper';
 import I18nExcelImportModal from './i18n-excel-import-modal.vue';
@@ -109,6 +109,12 @@ const excelImportOpen = ref<boolean>(false);
 const enabledLanguages = computed<I18nLanguageVO[]>(() =>
   props.languages.filter((item) => item.status === 0),
 );
+
+const languageSelectOptions = computed(() =>
+  toI18nLanguageSelectOptions(props.languages),
+);
+const categorySelectOptions = [...I18N_CATEGORY_OPTIONS];
+const sourceSelectOptions = [...I18N_SOURCE_OPTIONS];
 
 const initialBaseLocale = computed<string>(() => {
   const defaultItem =
@@ -624,17 +630,10 @@ defineExpose({
           v-model:value="query.targetLocale"
           class="w-44"
           data-testid="i18n-target-locale-select"
+          :options="languageSelectOptions"
           placeholder="选择目标语种"
           size="small"
-        >
-          <SelectOption
-            v-for="lang in languages"
-            :key="lang.localeCode"
-            :value="lang.localeCode"
-          >
-            {{ lang.displayName }} ({{ lang.localeCode }})
-          </SelectOption>
-        </Select>
+        />
       </label>
 
       <label class="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -643,50 +642,29 @@ defineExpose({
           v-model:value="query.baseLocale"
           class="w-44"
           data-testid="i18n-base-locale-select"
+          :options="languageSelectOptions"
           placeholder="选择基准语种"
           size="small"
-        >
-          <SelectOption
-            v-for="lang in languages"
-            :key="lang.localeCode"
-            :value="lang.localeCode"
-          >
-            {{ lang.displayName }} ({{ lang.localeCode }})
-          </SelectOption>
-        </Select>
+        />
       </label>
 
       <Select
         v-model:value="query.category"
         allow-clear
         class="w-36"
+        :options="categorySelectOptions"
         placeholder="全部分类"
         size="small"
-      >
-        <SelectOption
-          v-for="cat in I18N_CATEGORY_OPTIONS"
-          :key="cat.value"
-          :value="cat.value"
-        >
-          {{ cat.label }}
-        </SelectOption>
-      </Select>
+      />
 
       <Select
         v-model:value="query.source"
         allow-clear
         class="w-32"
+        :options="sourceSelectOptions"
         placeholder="全部来源"
         size="small"
-      >
-        <SelectOption
-          v-for="item in I18N_SOURCE_OPTIONS"
-          :key="item.value"
-          :value="item.value"
-        >
-          {{ item.label }}
-        </SelectOption>
-      </Select>
+      />
 
       <Input
         v-model:value="query.keyword"

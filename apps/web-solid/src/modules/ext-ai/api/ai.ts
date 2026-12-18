@@ -64,7 +64,7 @@ import { sanitizeAiDirectUploadHeaders } from '../ai-helper';
 export * from './types';
 
 /**
- * VBen AI 知识库与企业助手后端 `/admin/ext/ai/**` 强类型 REST API 封装（零 `@atengk/*`）。
+ * VBen AI 知识库与企业助手后端 `/admin/ext/ai/**` 强类型 REST API 封装（零外部私有组件库依赖）。
  * 所有集合与分页响应均保底空数组，重型操作（分片上传、探活、索引重建、召回测试）采用 60s 局部超时。
  *
  * @author Ateng

@@ -29,7 +29,6 @@ import {
   message,
   Modal,
   Select,
-  SelectOption,
   Spin,
   Tag,
 } from 'antdv-next';
@@ -58,7 +57,7 @@ import { useAiChatStream } from '../../composables/use-ai-stream';
 
 /**
  * VBen 智能对话工作台（ext/ai/chat/index · 菜单 62100）：
- * 严守零 `@atengk/*` 红线，基于原生 `fetch + ReadableStream` 命名 SSE 驱动流式输出，
+ * 严守 VBen 生态纯正依赖红线，基于原生 `fetch + ReadableStream` 命名 SSE 驱动流式输出，
  * 采用 `markdown-it + dompurify` 懒加载安全渲染（零 `v-html` / `innerHTML`），
  * 会话历史唯一以服务端 REST 为真源；首期对话输入区不开放本地临时文件上传。
  *
@@ -117,6 +116,19 @@ const lastAssistantMessage = computed<AiLocalChatMessage | null>(() => {
   }
   return null;
 });
+
+const assistantSelectOptions = computed(() =>
+  assistants.value.map((item) => ({
+    label: item.assistantName,
+    value: item.id,
+  })),
+);
+const chatModelSelectOptions = computed(() =>
+  chatModels.value.map((model) => ({
+    label: model.modelName,
+    value: model.id,
+  })),
+);
 
 const quotaBadgeText = computed(() => {
   const summary = quotaSummary.value;
@@ -670,17 +682,10 @@ onBeforeUnmount(() => {
                 class="w-48"
                 data-testid="ai-chat-assistant-select"
                 :disabled="!canChat || stream.isStreaming.value"
+                :options="assistantSelectOptions"
                 placeholder="选择企业助手"
                 size="small"
-              >
-                <SelectOption
-                  v-for="item in assistants"
-                  :key="item.id"
-                  :value="item.id"
-                >
-                  {{ item.assistantName }}
-                </SelectOption>
-              </Select>
+              />
 
               <label
                 class="text-muted-foreground text-xs"
@@ -694,17 +699,10 @@ onBeforeUnmount(() => {
                 allow-clear
                 class="w-48"
                 :disabled="!canChat || stream.isStreaming.value"
+                :options="chatModelSelectOptions"
                 placeholder="跟随助手默认"
                 size="small"
-              >
-                <SelectOption
-                  v-for="model in chatModels"
-                  :key="model.id"
-                  :value="model.id"
-                >
-                  {{ model.modelName }}
-                </SelectOption>
-              </Select>
+              />
             </div>
 
             <Tag color="blue" data-testid="ai-chat-quota-badge">

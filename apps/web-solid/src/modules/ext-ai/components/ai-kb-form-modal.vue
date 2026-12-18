@@ -20,7 +20,6 @@ import {
   RadioButton,
   RadioGroup,
   Select,
-  SelectOption,
   Spin,
   TextArea,
 } from 'antdv-next';
@@ -90,6 +89,9 @@ const form = reactive<{
   visibilityRoleIds: [],
   visibilityScope: 'ALL_TENANT',
 });
+
+const splitterSelectOptions = [...AI_KB_SPLITTER_OPTIONS];
+const visibilityScopeSelectOptions = [...AI_VISIBILITY_SCOPE_OPTIONS];
 
 function flattenDepts(
   nodes: DeptTreeVO[],
@@ -294,16 +296,14 @@ watch(
             id="ai-kb-embedding"
             v-model:value="form.embeddingModelId"
             :disabled="mode === 'edit'"
+            :options="
+              embeddingModels.map((m) => ({
+                label: `${m.modelName} (${m.embeddingDimension || '-'} 维)`,
+                value: m.id,
+              }))
+            "
             placeholder="请选择嵌入模型"
-          >
-            <SelectOption
-              v-for="m in embeddingModels"
-              :key="m.id"
-              :value="m.id"
-            >
-              {{ m.modelName }} ({{ m.embeddingDimension || '-' }} 维)
-            </SelectOption>
-          </Select>
+          />
         </div>
 
         <div class="grid grid-cols-3 gap-3">
@@ -314,15 +314,11 @@ watch(
             >
               分块策略
             </label>
-            <Select id="ai-kb-splitter" v-model:value="form.splitterType">
-              <SelectOption
-                v-for="opt in AI_KB_SPLITTER_OPTIONS"
-                :key="opt.value"
-                :value="opt.value"
-              >
-                {{ opt.label }}
-              </SelectOption>
-            </Select>
+            <Select
+              id="ai-kb-splitter"
+              v-model:value="form.splitterType"
+              :options="splitterSelectOptions"
+            />
           </div>
           <div class="flex flex-col gap-1">
             <label
@@ -363,15 +359,11 @@ watch(
           >
             可见范围
           </label>
-          <Select id="ai-kb-visibility" v-model:value="form.visibilityScope">
-            <SelectOption
-              v-for="opt in AI_VISIBILITY_SCOPE_OPTIONS"
-              :key="opt.value"
-              :value="opt.value"
-            >
-              {{ opt.label }}
-            </SelectOption>
-          </Select>
+          <Select
+            id="ai-kb-visibility"
+            v-model:value="form.visibilityScope"
+            :options="visibilityScopeSelectOptions"
+          />
         </div>
 
         <div
@@ -389,12 +381,11 @@ watch(
               id="ai-kb-depts"
               v-model:value="form.visibilityDeptIds"
               mode="multiple"
+              :options="
+                deptOptions.map((d) => ({ label: d.label, value: d.id }))
+              "
               placeholder="选择授权部门"
-            >
-              <SelectOption v-for="d in deptOptions" :key="d.id" :value="d.id">
-                {{ d.label }}
-              </SelectOption>
-            </Select>
+            />
           </div>
           <div class="flex flex-col gap-1">
             <label
@@ -407,12 +398,11 @@ watch(
               id="ai-kb-roles"
               v-model:value="form.visibilityRoleIds"
               mode="multiple"
+              :options="
+                roleOptions.map((r) => ({ label: r.roleName, value: r.id }))
+              "
               placeholder="选择授权角色"
-            >
-              <SelectOption v-for="r in roleOptions" :key="r.id" :value="r.id">
-                {{ r.roleName }}
-              </SelectOption>
-            </Select>
+            />
           </div>
         </div>
 

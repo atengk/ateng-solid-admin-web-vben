@@ -727,7 +727,7 @@ export interface AiRetrievedDocPayload {
   snippet?: string;
 }
 
-/** VBen 对话工作台本地受控消息视图模型（零 `@atengk/*` 类型耦合）。 */
+/** VBen 对话工作台本地受控消息视图模型（零外部私有组件库类型耦合）。 */
 export interface AiLocalChatMessage {
   citations: AiCitationVO[];
   content: string;

@@ -23,7 +23,7 @@ import { createAiSseFrameParser } from '../ai-helper';
 import { cancelAiChatStreamApi } from '../api/ai';
 
 /**
- * VBen 原生 `fetch + ReadableStream + TextDecoder` 命名 SSE 流式对话组合式适配器（零 `@atengk/*`）。
+ * VBen 原生 `fetch + ReadableStream + TextDecoder` 命名 SSE 流式对话组合式适配器（零外部私有组件库依赖）。
  * 精确分流 8 类命名事件（`meta` / `rag_retrieved` / `reasoning` / `text` / `citation` /
  * `guardrail_replaced` / `done` / `error`），拦截 HTTP 200 JSON 错误信封并支持 `AbortController` 联调取消接口。
  *

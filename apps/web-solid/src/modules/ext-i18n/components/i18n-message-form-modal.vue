@@ -19,7 +19,6 @@ import {
   Radio,
   RadioGroup,
   Select,
-  SelectOption,
   TextArea,
 } from 'antdv-next';
 
@@ -32,6 +31,7 @@ import {
   I18N_CATEGORY_OPTIONS,
   MAX_MESSAGE_VALUE_LENGTH,
   resolveUnhandledI18nErrorMessage,
+  toI18nLanguageSelectOptions,
   validateMessageKeyAndPrefix,
 } from '../i18n-helper';
 
@@ -63,6 +63,10 @@ const emit = defineEmits<{
 const open = defineModel<boolean>('open', { default: false });
 
 const isCreate = computed<boolean>(() => props.mode === 'create');
+const languageSelectOptions = computed(() =>
+  toI18nLanguageSelectOptions(props.languages, true),
+);
+const categorySelectOptions = [...I18N_CATEGORY_OPTIONS];
 const isOverride = computed<boolean>(() => props.mode === 'override');
 const modalTitle = computed<string>(() => {
   if (props.mode === 'override') {
@@ -271,16 +275,8 @@ async function handleConfirm(): Promise<void> {
               v-model:value="form.localeCode"
               class="w-full"
               :disabled="!isCreate"
-            >
-              <SelectOption
-                v-for="lang in languages"
-                :key="lang.localeCode"
-                :disabled="lang.status !== 0"
-                :value="lang.localeCode"
-              >
-                {{ lang.displayName }} ({{ lang.localeCode }})
-              </SelectOption>
-            </Select>
+              :options="languageSelectOptions"
+            />
           </FormItem>
 
           <FormItem label="词条分类" name="category">
@@ -288,15 +284,8 @@ async function handleConfirm(): Promise<void> {
               v-model:value="form.category"
               class="w-full"
               :disabled="!isCreate"
-            >
-              <SelectOption
-                v-for="cat in I18N_CATEGORY_OPTIONS"
-                :key="cat.value"
-                :value="cat.value"
-              >
-                {{ cat.label }}
-              </SelectOption>
-            </Select>
+              :options="categorySelectOptions"
+            />
           </FormItem>
         </div>
 

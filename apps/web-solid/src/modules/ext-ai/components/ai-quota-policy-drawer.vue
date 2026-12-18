@@ -7,17 +7,9 @@ import type {
 
 import type { UserOptionVO } from '#/api';
 
-import { reactive, ref, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 
-import {
-  Alert,
-  Drawer,
-  Input,
-  message,
-  Select,
-  SelectOption,
-  Spin,
-} from 'antdv-next';
+import { Alert, Drawer, Input, message, Select, Spin } from 'antdv-next';
 
 import { getUserOptionsApi } from '#/api';
 
@@ -80,6 +72,21 @@ const form = reactive<{
   userDefaultMonthlyRequestLimit: '',
   userDefaultMonthlyTokenLimit: '',
 });
+
+const scopeSelectOptions = [...AI_QUOTA_SCOPE_OPTIONS];
+const modelSelectOptions = computed(() => [
+  { label: '全局汇总（全部模型）', value: '0' },
+  ...modelOptions.value.map((m) => ({
+    label: `${m.modelName} (${m.modelType})`,
+    value: m.id,
+  })),
+]);
+const userSelectOptions = computed(() =>
+  userOptions.value.map((u) => ({
+    label: `${u.nickname || u.username} (${u.username})`,
+    value: u.userId,
+  })),
+);
 
 async function loadOptions(): Promise<void> {
   loading.value = true;
@@ -234,15 +241,8 @@ watch(
               id="ai-q-scope"
               v-model:value="form.scopeType"
               :disabled="Boolean(policy)"
-            >
-              <SelectOption
-                v-for="opt in AI_QUOTA_SCOPE_OPTIONS"
-                :key="opt.value"
-                :value="opt.value"
-              >
-                {{ opt.label }}
-              </SelectOption>
-            </Select>
+              :options="scopeSelectOptions"
+            />
           </div>
           <div class="flex flex-col gap-1">
             <label class="text-xs font-medium" for="ai-q-model">适用模型</label>
@@ -250,12 +250,8 @@ watch(
               id="ai-q-model"
               v-model:value="form.modelId"
               :disabled="Boolean(policy)"
-            >
-              <SelectOption value="0">全局汇总（全部模型）</SelectOption>
-              <SelectOption v-for="m in modelOptions" :key="m.id" :value="m.id">
-                {{ m.modelName }} ({{ m.modelType }})
-              </SelectOption>
-            </Select>
+              :options="modelSelectOptions"
+            />
           </div>
         </div>
 
@@ -268,17 +264,10 @@ watch(
             id="ai-q-user"
             v-model:value="form.targetUserId"
             :disabled="Boolean(policy)"
+            :options="userSelectOptions"
             placeholder="选择需覆写配额的用户"
             show-search
-          >
-            <SelectOption
-              v-for="u in userOptions"
-              :key="u.userId"
-              :value="u.userId"
-            >
-              {{ u.nickname || u.username }} ({{ u.username }})
-            </SelectOption>
-          </Select>
+          />
         </div>
 
         <div class="grid grid-cols-2 gap-3">

@@ -20,7 +20,6 @@ import {
   InputNumber,
   message,
   Select,
-  SelectOption,
   Spin,
   TextArea,
 } from 'antdv-next';
@@ -70,6 +69,12 @@ const prompts = ref<AiPromptOptionVO[]>([]);
 const kbs = ref<AiKbOptionVO[]>([]);
 const deptOptions = ref<Array<{ id: string; label: string }>>([]);
 const roleOptions = ref<RoleOptionVO[]>([]);
+
+const visibilityScopeSelectOptions = [...AI_VISIBILITY_SCOPE_OPTIONS];
+const promptVersionLabelOptions = [
+  { label: '生产 (PROD)', value: 'PROD' },
+  { label: '灰度 (CANARY)', value: 'CANARY' },
+];
 
 const form = reactive<{
   assistantCode: string;
@@ -387,15 +392,8 @@ watch(
             <Select
               id="ai-assistant-visibility"
               v-model:value="form.visibilityScope"
-            >
-              <SelectOption
-                v-for="opt in AI_VISIBILITY_SCOPE_OPTIONS"
-                :key="opt.value"
-                :value="opt.value"
-              >
-                {{ opt.label }}
-              </SelectOption>
-            </Select>
+              :options="visibilityScopeSelectOptions"
+            />
           </div>
           <div class="flex flex-col gap-1">
             <label
@@ -408,12 +406,11 @@ watch(
               id="ai-assistant-model"
               v-model:value="form.chatModelId"
               allow-clear
+              :options="
+                chatModels.map((m) => ({ label: m.modelName, value: m.id }))
+              "
               placeholder="跟随租户默认"
-            >
-              <SelectOption v-for="m in chatModels" :key="m.id" :value="m.id">
-                {{ m.modelName }}
-              </SelectOption>
-            </Select>
+            />
           </div>
         </div>
 
@@ -425,22 +422,18 @@ watch(
             v-model:value="form.visibilityDeptIds"
             aria-label="可见部门"
             mode="multiple"
+            :options="deptOptions.map((d) => ({ label: d.label, value: d.id }))"
             placeholder="选择可见部门"
-          >
-            <SelectOption v-for="d in deptOptions" :key="d.id" :value="d.id">
-              {{ d.label }}
-            </SelectOption>
-          </Select>
+          />
           <Select
             v-model:value="form.visibilityRoleIds"
             aria-label="可见角色"
             mode="multiple"
+            :options="
+              roleOptions.map((r) => ({ label: r.roleName, value: r.id }))
+            "
             placeholder="选择可见角色"
-          >
-            <SelectOption v-for="r in roleOptions" :key="r.id" :value="r.id">
-              {{ r.roleName }}
-            </SelectOption>
-          </Select>
+          />
         </div>
 
         <div class="grid grid-cols-2 gap-3">
@@ -455,16 +448,14 @@ watch(
               id="ai-assistant-prompt"
               v-model:value="form.promptCode"
               allow-clear
+              :options="
+                prompts.map((p) => ({
+                  label: `${p.promptName} (${p.promptCode})`,
+                  value: p.promptCode,
+                }))
+              "
               placeholder="可选版本化提示词"
-            >
-              <SelectOption
-                v-for="p in prompts"
-                :key="p.promptCode"
-                :value="p.promptCode"
-              >
-                {{ p.promptName }} ({{ p.promptCode }})
-              </SelectOption>
-            </Select>
+            />
           </div>
           <div class="flex flex-col gap-1">
             <label
@@ -476,10 +467,8 @@ watch(
             <Select
               id="ai-assistant-prompt-label"
               v-model:value="form.promptVersionLabel"
-            >
-              <SelectOption value="PROD">生产 (PROD)</SelectOption>
-              <SelectOption value="CANARY">灰度 (CANARY)</SelectOption>
-            </Select>
+              :options="promptVersionLabelOptions"
+            />
           </div>
         </div>
 
@@ -494,18 +483,15 @@ watch(
             id="ai-assistant-kbs"
             v-model:value="form.kbIds"
             mode="multiple"
+            :options="
+              kbs.map((kb) => ({
+                disabled: isNonPrivate && kb.visibilityScope === 'PRIVATE',
+                label: `${kb.kbName}${kb.visibilityScope === 'PRIVATE' ? '（私有禁绑）' : ''}`,
+                value: kb.id,
+              }))
+            "
             placeholder="非私有助手将自动禁用私有知识库"
-          >
-            <SelectOption
-              v-for="kb in kbs"
-              :key="kb.id"
-              :disabled="isNonPrivate && kb.visibilityScope === 'PRIVATE'"
-              :value="kb.id"
-            >
-              {{ kb.kbName }}
-              {{ kb.visibilityScope === 'PRIVATE' ? '（私有禁绑）' : '' }}
-            </SelectOption>
-          </Select>
+          />
         </div>
 
         <div class="flex flex-col gap-1">
@@ -519,12 +505,11 @@ watch(
             id="ai-assistant-rerank"
             v-model:value="form.rerankModelId"
             allow-clear
+            :options="
+              rerankModels.map((m) => ({ label: m.modelName, value: m.id }))
+            "
             placeholder="可选 Rerank 精排模型"
-          >
-            <SelectOption v-for="m in rerankModels" :key="m.id" :value="m.id">
-              {{ m.modelName }}
-            </SelectOption>
-          </Select>
+          />
         </div>
 
         <div class="grid grid-cols-4 gap-2">

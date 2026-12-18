@@ -67,6 +67,15 @@ export default defineConfig(async (config) => {
       ws: false,
     },
     // === EXT:AI_PROXY:END ===
+    // === EXT:I18N_PROXY:START ===
+    '/public/ext/i18n': {
+      changeOrigin: shouldChangeProxyOrigin(proxyTarget),
+      proxyTimeout: 30_000,
+      target: proxyTarget,
+      timeout: 30_000,
+      ws: false,
+    },
+    // === EXT:I18N_PROXY:END ===
     '/admin': {
       changeOrigin: shouldChangeProxyOrigin(proxyTarget),
       proxyTimeout: 120_000,
