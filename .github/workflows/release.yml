@@ -36,8 +36,12 @@ jobs:
 
       - name: 校验生态隔离与依赖锁定（禁止 @atengk/* 与本地路径依赖）
         run: |
-          if grep -rnE '@atengk/' package.json pnpm-workspace.yaml pnpm-lock.yaml apps packages internal 2>/dev/null; then
+          if grep -rnE --exclude-dir=__tests__ --exclude-dir=node_modules --exclude-dir=dist '@atengk/' package.json pnpm-workspace.yaml pnpm-lock.yaml apps packages internal 2>/dev/null; then
             echo "::error::发版前禁止存在 @atengk/* 依赖！"
+            exit 1
+          fi
+          if grep -rnE --include='*.spec.ts' --include='*.test.ts' --exclude-dir=node_modules --exclude-dir=dist "(from|import|require)[[:space:]\(]+['\"]@atengk/" apps packages internal 2>/dev/null; then
+            echo "::error::发版前测试文件严禁导入 @atengk/* 底座包！"
             exit 1
           fi
           while IFS= read -r -d '' manifest; do
