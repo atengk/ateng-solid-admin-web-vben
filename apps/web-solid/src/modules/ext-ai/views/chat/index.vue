@@ -92,8 +92,17 @@ const inputDraft = ref('');
 const isComposing = ref(false);
 const scrollContainerRef = ref<HTMLElement | null>(null);
 
+interface FocusableInputInstance {
+  focus?: () => void;
+  select?: () => void;
+}
+
 const renamingSessionId = ref('');
 const renameDraft = ref('');
+const isCommittingRename = ref(false);
+const renameInputRef = ref<
+  FocusableInputInstance | FocusableInputInstance[] | null
+>(null);
 const citationDrawerOpen = ref(false);
 const activeCitation = ref<AiCitationVO | null>(null);
 const copiedMessageId = ref('');
@@ -372,6 +381,7 @@ async function loadMetadata(): Promise<void> {
 }
 
 async function selectSession(session: AiSessionVO): Promise<void> {
+  renamingSessionId.value = '';
   if (!canChat.value || isGenerating.value) {
     return;
   }
@@ -391,6 +401,7 @@ async function selectSession(session: AiSessionVO): Promise<void> {
 }
 
 async function handleNewSession(): Promise<void> {
+  renamingSessionId.value = '';
   if (!canChat.value) {
     return;
   }
@@ -409,22 +420,44 @@ async function handleNewSession(): Promise<void> {
   }
 }
 
+function focusRenameInput(): void {
+  void nextTick(() => {
+    const raw = renameInputRef.value;
+    const instance = Array.isArray(raw) ? raw[0] : raw;
+    instance?.focus?.();
+    instance?.select?.();
+  });
+}
+
 function startRenameSession(session: AiSessionVO): void {
   renamingSessionId.value = session.id;
   renameDraft.value = session.title;
+  focusRenameInput();
+}
+
+function cancelRenameSession(): void {
+  renamingSessionId.value = '';
+  renameDraft.value = '';
 }
 
 async function commitRenameSession(session: AiSessionVO): Promise<void> {
+  if (isCommittingRename.value || renamingSessionId.value !== session.id) {
+    return;
+  }
   const title = renameDraft.value.trim();
   renamingSessionId.value = '';
   if (!title || title === session.title) {
     return;
   }
+  isCommittingRename.value = true;
   try {
     await updateAiSessionApi(session.id, { title });
+    session.title = title;
     await refreshSessions();
   } catch (error) {
     message.error(resolveAiErrorMessage(error, '重命名会话失败'));
+  } finally {
+    isCommittingRename.value = false;
   }
 }
 
@@ -735,11 +768,11 @@ onBeforeUnmount(() => {
               <li
                 v-for="item in sessions"
                 :key="item.id"
-                class="group relative flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-2 text-[13px] transition-colors"
+                class="group relative flex h-9 cursor-pointer items-center gap-1.5 overflow-hidden rounded-lg px-2.5 text-[13px] transition-colors"
                 :class="[
                   activeSessionId === item.id
                     ? 'bg-primary/10 text-primary font-medium'
-                    : 'text-foreground hover:bg-muted/80',
+                    : 'text-foreground hover:bg-muted',
                 ]"
                 @click="selectSession(item)"
               >
@@ -758,44 +791,51 @@ onBeforeUnmount(() => {
                 <div class="min-w-0 flex-1">
                   <Input
                     v-if="renamingSessionId === item.id"
+                    ref="renameInputRef"
                     v-model:value="renameDraft"
                     size="small"
                     @blur="commitRenameSession(item)"
                     @click.stop
                     @keydown.enter="commitRenameSession(item)"
+                    @keydown.esc="cancelRenameSession"
                   />
-                  <div v-else class="truncate">
+                  <div v-else class="truncate pr-1">
                     {{ item.title || '新对话' }}
                   </div>
                 </div>
                 <div
                   v-if="renamingSessionId !== item.id"
-                  class="hidden shrink-0 items-center gap-0.5 group-hover:flex"
+                  class="pointer-events-none absolute top-1/2 right-1 flex -translate-y-1/2 items-center gap-0.5 rounded-md pl-4 opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100"
+                  :class="
+                    activeSessionId === item.id
+                      ? 'bg-gradient-to-l from-[hsl(var(--primary)/0.1)] via-[hsl(var(--primary)/0.1)] to-transparent'
+                      : 'bg-gradient-to-l from-[hsl(var(--muted))] via-[hsl(var(--muted))] to-transparent'
+                  "
                   @click.stop
                 >
                   <button
                     aria-label="置顶或取消置顶会话"
-                    class="text-muted-foreground hover:bg-background hover:text-primary cursor-pointer rounded border-0 bg-transparent p-1 transition-colors"
+                    class="text-muted-foreground hover:bg-background hover:text-primary flex size-6 cursor-pointer items-center justify-center rounded border-0 bg-transparent p-0 transition-colors"
                     type="button"
                     @click="togglePinSession(item)"
                   >
-                    <IconifyIcon class="size-3" icon="ep:top" />
+                    <IconifyIcon class="size-3.5" icon="ep:top" />
                   </button>
                   <button
                     aria-label="重命名会话"
-                    class="text-muted-foreground hover:bg-background hover:text-primary cursor-pointer rounded border-0 bg-transparent p-1 transition-colors"
+                    class="text-muted-foreground hover:bg-background hover:text-primary flex size-6 cursor-pointer items-center justify-center rounded border-0 bg-transparent p-0 transition-colors"
                     type="button"
                     @click="startRenameSession(item)"
                   >
-                    <IconifyIcon class="size-3" icon="ep:edit" />
+                    <IconifyIcon class="size-3.5" icon="ep:edit" />
                   </button>
                   <button
                     aria-label="删除会话"
-                    class="text-muted-foreground hover:bg-background hover:text-destructive cursor-pointer rounded border-0 bg-transparent p-1 transition-colors"
+                    class="text-muted-foreground hover:bg-background hover:text-destructive flex size-6 cursor-pointer items-center justify-center rounded border-0 bg-transparent p-0 transition-colors"
                     type="button"
                     @click="handleDeleteSession(item)"
                   >
-                    <IconifyIcon class="size-3" icon="ep:delete" />
+                    <IconifyIcon class="size-3.5" icon="ep:delete" />
                   </button>
                 </div>
               </li>

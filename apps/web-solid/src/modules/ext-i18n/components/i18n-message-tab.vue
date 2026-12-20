@@ -248,7 +248,7 @@ const tableColumns = computed<TableColumnsType<I18nMessageMergedVO>>(() => [
     fixed: 'right',
     key: 'actions',
     title: translateI18n('ui.i18n.common.actions', '操作'),
-    width: 196,
+    width: 168,
   },
 ]);
 
@@ -363,14 +363,22 @@ watch(
 );
 
 watch(
-  [() => query.targetLocale, () => query.baseLocale, () => query.missingOnly],
-  () => {
+  [
+    () => query.targetLocale,
+    () => query.baseLocale,
+    () => query.category,
+    () => query.source,
+    () => query.missingOnly,
+  ],
+  (nextVals, prevVals) => {
     if (!queryFiltersReady.value) {
       return;
     }
     query.current = 1;
     void fetchMessagePage();
-    void loadMissingSummary();
+    if (nextVals[0] !== prevVals[0] || nextVals[1] !== prevVals[1]) {
+      void loadMissingSummary();
+    }
   },
 );
 
@@ -645,116 +653,127 @@ defineExpose({
 <template>
   <div class="bg-card flex h-full min-h-0 flex-col gap-3 rounded-md p-4">
     <div
-      class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-border bg-muted/30 px-3 py-2.5"
+      class="grid shrink-0 grid-cols-1 gap-x-4 gap-y-3 rounded-md border border-border bg-muted/20 p-4 sm:grid-cols-2 lg:grid-cols-4"
     >
-      <label class="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <span class="shrink-0">{{
+      <div class="flex items-center gap-2">
+        <span class="w-24 shrink-0 text-right text-xs text-muted-foreground">{{
           translateI18n('ui.i18n.msg.targetLocale', '目标语种')
         }}</span>
         <Select
           v-model:value="query.targetLocale"
-          class="w-44"
+          class="min-w-0 flex-1"
           data-testid="i18n-target-locale-select"
           :options="languageSelectOptions"
           :placeholder="
             translateI18n('ui.i18n.msg.targetLocalePlaceholder', '选择目标语种')
           "
-          size="small"
         />
-      </label>
+      </div>
 
-      <label class="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <span class="shrink-0">{{
+      <div class="flex items-center gap-2">
+        <span class="w-24 shrink-0 text-right text-xs text-muted-foreground">{{
           translateI18n('ui.i18n.msg.baseLocale', '基准对照语种')
         }}</span>
         <Select
           v-model:value="query.baseLocale"
-          class="w-44"
+          class="min-w-0 flex-1"
           data-testid="i18n-base-locale-select"
           :options="languageSelectOptions"
           :placeholder="
             translateI18n('ui.i18n.msg.baseLocalePlaceholder', '选择基准语种')
           "
-          size="small"
         />
-      </label>
-
-      <Select
-        v-model:value="query.category"
-        allow-clear
-        class="w-36"
-        :options="categorySelectOptions"
-        :placeholder="translateI18n('ui.i18n.msg.categoryAll', '全部分类')"
-        size="small"
-      />
-
-      <Select
-        v-model:value="query.source"
-        allow-clear
-        class="w-32"
-        :options="sourceSelectOptions"
-        :placeholder="translateI18n('ui.i18n.msg.sourceAll', '全部来源')"
-        size="small"
-      />
-
-      <Input
-        v-model:value="query.keyword"
-        allow-clear
-        class="w-48"
-        :placeholder="
-          translateI18n('ui.i18n.msg.keywordPlaceholder', '匹配键名或译文')
-        "
-        size="small"
-        @press-enter="handleSearch"
-      />
-
-      <div class="flex items-center gap-2 text-xs text-muted-foreground">
-        <span>{{ translateI18n('ui.i18n.msg.missingOnly', '仅看缺失') }}</span>
-        <Switch
-          v-model:checked="query.missingOnly"
-          :checked-children="translateI18n('ui.i18n.common.yes', '是')"
-          data-testid="i18n-missing-only-switch"
-          size="small"
-          :un-checked-children="translateI18n('ui.i18n.common.no', '否')"
-        />
-        <Badge
-          class="tabular-nums"
-          :count="missingCount"
-          :overflow-count="999"
-          size="small"
-        >
-          <Tag
-            class="tabular-nums"
-            :color="missingCount > 0 ? 'warning' : 'success'"
-          >
-            {{
-              missingCount > 0
-                ? translateI18n('ui.i18n.msg.missingCount', '未译 {count}', {
-                    count: missingCount,
-                  })
-                : translateI18n('ui.i18n.msg.allTranslated', '已译齐')
-            }}
-          </Tag>
-        </Badge>
       </div>
 
-      <div class="ml-auto flex items-center gap-1.5">
+      <div class="flex items-center gap-2">
+        <span class="w-20 shrink-0 text-right text-xs text-muted-foreground">{{
+          translateI18n('ui.i18n.msg.category', '词条分类')
+        }}</span>
+        <Select
+          v-model:value="query.category"
+          allow-clear
+          class="min-w-0 flex-1"
+          :options="categorySelectOptions"
+          :placeholder="translateI18n('ui.i18n.msg.categoryAll', '全部分类')"
+        />
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span class="w-20 shrink-0 text-right text-xs text-muted-foreground">{{
+          translateI18n('ui.i18n.msg.source', '词条来源')
+        }}</span>
+        <Select
+          v-model:value="query.source"
+          allow-clear
+          class="min-w-0 flex-1"
+          :options="sourceSelectOptions"
+          :placeholder="translateI18n('ui.i18n.msg.sourceAll', '全部来源')"
+        />
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span class="w-24 shrink-0 text-right text-xs text-muted-foreground">{{
+          translateI18n('ui.i18n.msg.keyword', '关键字')
+        }}</span>
+        <Input
+          v-model:value="query.keyword"
+          allow-clear
+          class="min-w-0 flex-1"
+          :placeholder="
+            translateI18n('ui.i18n.msg.keywordPlaceholder', '匹配键名或译文')
+          "
+          @press-enter="handleSearch"
+        />
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span class="w-24 shrink-0 text-right text-xs text-muted-foreground">{{
+          translateI18n('ui.i18n.msg.missingOnly', '仅看缺失')
+        }}</span>
+        <div class="flex items-center gap-2">
+          <Switch
+            v-model:checked="query.missingOnly"
+            :checked-children="translateI18n('ui.i18n.common.yes', '是')"
+            data-testid="i18n-missing-only-switch"
+            :un-checked-children="translateI18n('ui.i18n.common.no', '否')"
+          />
+          <Badge
+            class="tabular-nums"
+            :count="missingCount"
+            :overflow-count="999"
+            size="small"
+          >
+            <Tag
+              class="tabular-nums"
+              :color="missingCount > 0 ? 'warning' : 'success'"
+            >
+              {{
+                missingCount > 0
+                  ? translateI18n('ui.i18n.msg.missingCount', '未译 {count}', {
+                      count: missingCount,
+                    })
+                  : translateI18n('ui.i18n.msg.allTranslated', '已译齐')
+              }}
+            </Tag>
+          </Badge>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 sm:col-span-2">
+        <Button
+          data-testid="i18n-msg-reset-btn"
+          html-type="button"
+          @click="handleReset"
+        >
+          {{ translateI18n('ui.i18n.common.reset', '重置') }}
+        </Button>
         <Button
           data-testid="i18n-msg-search-btn"
           html-type="button"
-          size="small"
           type="primary"
           @click="handleSearch"
         >
           {{ translateI18n('ui.i18n.common.search', '查询') }}
-        </Button>
-        <Button
-          data-testid="i18n-msg-reset-btn"
-          html-type="button"
-          size="small"
-          @click="handleReset"
-        >
-          {{ translateI18n('ui.i18n.common.reset', '重置') }}
         </Button>
       </div>
     </div>
@@ -845,6 +864,7 @@ defineExpose({
         :loading="loading"
         :pagination="tablePagination"
         row-key="messageKey"
+        :scroll="{ x: 'max-content' }"
         size="small"
         @change="handleTableChange"
       >

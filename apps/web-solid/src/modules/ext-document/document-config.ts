@@ -107,12 +107,12 @@ export function createDocTemplateColumns(): VxeGridPropTypes.Columns<DocTemplate
       field: 'templateCode',
       slots: { default: 'templateCode' },
       title: '模板编码',
-      width: 128,
+      width: 120,
     },
     {
       align: 'left',
       field: 'templateName',
-      minWidth: 168,
+      minWidth: 156,
       slots: { default: 'templateName' },
       title: '模板名称',
     },
@@ -183,7 +183,7 @@ export function createDocTemplateColumns(): VxeGridPropTypes.Columns<DocTemplate
       showOverflow: false,
       slots: { default: 'actions' },
       title: '操作',
-      width: 248,
+      width: 292,
     },
   ];
 }
@@ -392,7 +392,7 @@ export function createDocRecordColumns(
       field: 'recordNo',
       slots: { default: 'recordNo' },
       title: '记录编号',
-      width: 168,
+      width: 162,
     },
     {
       align: 'center',
@@ -405,7 +405,7 @@ export function createDocRecordColumns(
     {
       align: 'left',
       field: 'artifactFilename',
-      minWidth: 166,
+      minWidth: 160,
       slots: { default: 'artifactFilename' },
       title: '产物 / 源文件名',
     },
@@ -472,7 +472,7 @@ export function createDocRecordColumns(
       field: 'createTime',
       slots: { default: 'createTime' },
       title: '创建时间',
-      width: 142,
+      width: 138,
     },
     {
       align: 'center',
@@ -480,7 +480,7 @@ export function createDocRecordColumns(
       showOverflow: false,
       slots: { default: 'actions' },
       title: '操作',
-      width: 184,
+      width: 216,
     },
   ];
 }

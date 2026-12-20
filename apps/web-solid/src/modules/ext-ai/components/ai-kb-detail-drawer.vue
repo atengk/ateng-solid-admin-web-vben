@@ -29,6 +29,7 @@ import {
   Tabs,
   Tag,
   TextArea,
+  Tooltip,
 } from 'antdv-next';
 
 import {
@@ -453,7 +454,20 @@ watch(
                 }}</span>
               </template>
               <template v-else-if="column.key === 'parseStatus'">
+                <Tooltip
+                  v-if="
+                    asDocRow(record).parseStatus === 'FAILED' &&
+                    asDocRow(record).errorMessage
+                  "
+                  placement="top"
+                  :title="asDocRow(record).errorMessage ?? undefined"
+                >
+                  <Tag class="cursor-help" color="error">
+                    {{ AI_KB_DOC_STATUS_META.FAILED?.label ?? '解析失败' }} ?
+                  </Tag>
+                </Tooltip>
                 <Tag
+                  v-else
                   :color="
                     AI_KB_DOC_STATUS_META[asDocRow(record).parseStatus]
                       ?.color ?? 'default'
