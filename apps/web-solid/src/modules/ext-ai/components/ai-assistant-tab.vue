@@ -129,69 +129,73 @@ function handleDelete(row: AiAssistantPageItemVO): void {
 
 <template>
   <div class="flex h-full min-h-0 flex-col">
-    <Grid data-testid="ai-assistant-table">
-      <template #toolbar-actions>
-        <Button
-          v-if="canManage"
-          data-testid="ai-assistant-add-btn"
-          type="primary"
-          @click="openCreate"
-        >
-          <template #icon>
-            <IconifyIcon class="size-4" icon="ep:plus" />
-          </template>
-          新建助手
-        </Button>
-      </template>
-
-      <template #assistantName="{ row }">
-        <div class="flex items-center gap-1.5">
-          <span class="truncate">{{ row.assistantName }}</span>
-          <Tag v-if="row.builtIn" color="blue">内置</Tag>
-        </div>
-      </template>
-
-      <template #kbCount="{ row }">
-        <span class="tabular-nums">{{ row.kbIds?.length ?? 0 }}</span>
-      </template>
-
-      <template #visibilityScope="{ row }">
-        <Tag :color="resolveVisibilityMeta(row.visibilityScope).color">
-          {{ resolveVisibilityMeta(row.visibilityScope).label }}
-        </Tag>
-      </template>
-
-      <template #status="{ row }">
-        <Switch
-          :checked="row.status === 0"
-          :disabled="!canManage"
-          size="small"
-          @change="(val) => handleToggleStatus(row, Boolean(val))"
-        />
-      </template>
-
-      <template #action="{ row }">
-        <div class="flex items-center gap-1">
+    <div class="min-h-0 flex-1 overflow-hidden">
+      <Grid data-testid="ai-assistant-table">
+        <template #toolbar-actions>
           <Button
             v-if="canManage"
-            size="small"
-            type="link"
-            @click="openEdit(row)"
+            data-testid="ai-assistant-add-btn"
+            type="primary"
+            @click="openCreate"
           >
-            编辑
+            <template #icon>
+              <IconifyIcon class="size-4" icon="ep:plus" />
+            </template>
+            新建助手
           </Button>
-          <Button
-            v-if="canManage && !row.builtIn"
-            danger
+        </template>
+
+        <template #assistantName="{ row }">
+          <div class="flex items-center gap-1.5">
+            <span class="truncate">{{ row.assistantName }}</span>
+            <Tag v-if="row.builtIn" color="blue">内置</Tag>
+          </div>
+        </template>
+
+        <template #kbCount="{ row }">
+          <span class="tabular-nums">{{ row.kbIds?.length ?? 0 }}</span>
+        </template>
+
+        <template #visibilityScope="{ row }">
+          <Tag :color="resolveVisibilityMeta(row.visibilityScope).color">
+            {{ resolveVisibilityMeta(row.visibilityScope).label }}
+          </Tag>
+        </template>
+
+        <template #status="{ row }">
+          <Switch
+            :checked="row.status === 0"
+            :disabled="!canManage"
             size="small"
-            type="link"
-            @click="handleDelete(row)"
+            @change="(val) => handleToggleStatus(row, Boolean(val))"
+          />
+        </template>
+
+        <template #action="{ row }">
+          <div
+            class="inline-flex items-center justify-center gap-1 whitespace-nowrap"
           >
-            删除
-          </Button>
-        </div>
-      </template>
-    </Grid>
+            <Button
+              v-if="canManage"
+              size="small"
+              type="link"
+              @click="openEdit(row)"
+            >
+              编辑
+            </Button>
+            <Button
+              v-if="canManage && !row.builtIn"
+              danger
+              size="small"
+              type="link"
+              @click="handleDelete(row)"
+            >
+              删除
+            </Button>
+          </div>
+        </template>
+      </Grid>
+    </div>
 
     <AiAssistantFormDrawer
       v-model:open="drawerOpen"

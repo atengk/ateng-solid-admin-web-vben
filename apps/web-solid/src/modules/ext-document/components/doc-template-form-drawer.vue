@@ -21,7 +21,6 @@ import {
   RadioButton,
   RadioGroup,
   Select,
-  SelectOption,
   Skeleton,
   Switch,
   Tag,
@@ -79,6 +78,17 @@ let loadSeq = 0;
 const canUsePermanent = computed(() =>
   hasAccessByCodes([DOC_PERMS.RECORD_PERMANENT]),
 );
+const retentionPolicySelectOptions = computed(() =>
+  RETENTION_POLICY_OPTIONS.map((item) => ({
+    disabled: item.value === 'PERMANENT' && !canUsePermanent.value,
+    label: item.label,
+    value: item.value,
+  })),
+);
+const fieldRenderKindSelectOptions = FIELD_RENDER_KIND_OPTIONS.map((opt) => ({
+  label: opt.label,
+  value: opt.value,
+}));
 const canTogglePlatformShared = computed(
   () => authStore.profile?.tenantId === '0',
 );
@@ -440,16 +450,8 @@ const [Drawer, drawerApi] = useVbenDrawer<DocTemplateFormDrawerData>({
               <Select
                 v-model:value="form.defaultRetentionPolicy"
                 class="w-full"
-              >
-                <SelectOption
-                  v-for="item in RETENTION_POLICY_OPTIONS"
-                  :key="item.value"
-                  :disabled="item.value === 'PERMANENT' && !canUsePermanent"
-                  :value="item.value"
-                >
-                  {{ item.label }}
-                </SelectOption>
-              </Select>
+                :options="retentionPolicySelectOptions"
+              />
             </div>
 
             <div v-if="canTogglePlatformShared" class="flex flex-col gap-1">
@@ -526,17 +528,10 @@ const [Drawer, drawerApi] = useVbenDrawer<DocTemplateFormDrawerData>({
               />
               <Select
                 v-model:value="field.renderKind"
+                :options="fieldRenderKindSelectOptions"
                 placeholder="渲染策略"
                 size="small"
-              >
-                <SelectOption
-                  v-for="opt in FIELD_RENDER_KIND_OPTIONS"
-                  :key="opt.value"
-                  :value="opt.value"
-                >
-                  {{ opt.label }}
-                </SelectOption>
-              </Select>
+              />
               <Input
                 v-model:value="field.defaultValue"
                 :disabled="

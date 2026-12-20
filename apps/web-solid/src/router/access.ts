@@ -622,6 +622,23 @@ export async function refreshAccessAndRoutes(routerInstance: Router) {
       roleDenied
     ) {
       await routerInstance.replace(preferences.app.defaultHomePath);
+    } else {
+      // 若语种切换或菜单更新导致当前路由/父级标题变化，原地刷新匹配元数据以同步面包屑与标签页标题
+      const freshTitle = resolved.meta?.title;
+      const matchedTitleChanged =
+        resolved.matched.length !== currentRoute.matched.length ||
+        resolved.matched.some(
+          (record, idx) =>
+            record.meta?.title !== currentRoute.matched[idx]?.meta?.title,
+        );
+      if (freshTitle !== currentRoute.meta?.title || matchedTitleChanged) {
+        await routerInstance.replace({
+          force: true,
+          hash: currentRoute.hash,
+          path: currentRoute.path,
+          query: currentRoute.query,
+        });
+      }
     }
   }
 

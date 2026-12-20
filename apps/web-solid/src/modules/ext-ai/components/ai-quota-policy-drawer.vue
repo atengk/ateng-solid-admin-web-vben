@@ -9,7 +9,15 @@ import type { UserOptionVO } from '#/api';
 
 import { computed, reactive, ref, watch } from 'vue';
 
-import { Alert, Drawer, Input, message, Select, Spin } from 'antdv-next';
+import {
+  Alert,
+  Button,
+  Drawer,
+  Input,
+  message,
+  Select,
+  Spin,
+} from 'antdv-next';
 
 import { getUserOptionsApi } from '#/api';
 
@@ -223,7 +231,7 @@ watch(
   <Drawer
     :open="open"
     :title="policy ? '编辑 AI 配额策略' : '新增 / 覆写 AI 配额策略'"
-    :width="540"
+    :size="540"
     @close="emit('update:open', false)"
   >
     <Spin :spinning="loading">
@@ -363,25 +371,18 @@ watch(
           <label class="text-xs font-medium" for="ai-q-remark">备注</label>
           <Input id="ai-q-remark" v-model:value="form.remark" />
         </div>
-
-        <div class="flex justify-end gap-2 pt-2">
-          <button
-            class="border-border bg-card text-foreground cursor-pointer rounded border px-4 py-1.5 text-sm"
-            type="button"
-            @click="emit('update:open', false)"
-          >
-            取消
-          </button>
-          <button
-            class="bg-primary text-primary-foreground cursor-pointer rounded border-0 px-4 py-1.5 text-sm disabled:opacity-60"
-            :disabled="saving"
-            type="button"
-            @click="handleSubmit"
-          >
-            {{ saving ? '保存中...' : '保存策略' }}
-          </button>
-        </div>
       </div>
     </Spin>
+
+    <template #footer>
+      <div class="flex justify-end gap-2">
+        <Button :disabled="saving" @click="emit('update:open', false)">
+          取消
+        </Button>
+        <Button :loading="saving" type="primary" @click="handleSubmit">
+          保存策略
+        </Button>
+      </div>
+    </template>
   </Drawer>
 </template>

@@ -113,8 +113,28 @@ const enabledLanguages = computed<I18nLanguageVO[]>(() =>
 const languageSelectOptions = computed(() =>
   toI18nLanguageSelectOptions(props.languages),
 );
-const categorySelectOptions = [...I18N_CATEGORY_OPTIONS];
-const sourceSelectOptions = [...I18N_SOURCE_OPTIONS];
+const categorySelectOptions = computed(() =>
+  I18N_CATEGORY_OPTIONS.map((item) => {
+    const keyMap: Record<I18nMessageCategory, string> = {
+      DICT: 'ui.i18n.msg.catDict',
+      ENUM: 'ui.i18n.msg.catEnum',
+      ERROR: 'ui.i18n.msg.catError',
+      MENU: 'ui.i18n.msg.catMenu',
+      UI: 'ui.i18n.msg.catUi',
+    };
+    return { ...item, label: translateI18n(keyMap[item.value], item.label) };
+  }),
+);
+const sourceSelectOptions = computed(() =>
+  I18N_SOURCE_OPTIONS.map((item) => {
+    const keyMap: Record<I18nMessageSource, string> = {
+      OVERRIDE: 'ui.i18n.msg.sourceOverride',
+      PLATFORM: 'ui.i18n.msg.sourcePlatform',
+      TENANT_ONLY: 'ui.i18n.msg.sourceTenantOnly',
+    };
+    return { ...item, label: translateI18n(keyMap[item.value], item.label) };
+  }),
+);
 
 const initialBaseLocale = computed<string>(() => {
   const defaultItem =
@@ -179,55 +199,58 @@ const missingCount = computed<number>(
   () => missingSummary.value?.totalMissing ?? 0,
 );
 
-const tableColumns: TableColumnsType<I18nMessageMergedVO> = [
+const tableColumns = computed<TableColumnsType<I18nMessageMergedVO>>(() => [
   {
     dataIndex: 'messageKey',
     ellipsis: true,
     key: 'messageKey',
-    title: '词条键名',
+    title: translateI18n('ui.i18n.msg.colMessageKey', '词条键名'),
     width: 220,
   },
   {
     align: 'center',
     dataIndex: 'category',
     key: 'category',
-    title: '分类',
+    title: translateI18n('ui.i18n.msg.colCategory', '分类'),
     width: 112,
   },
   {
     align: 'center',
     dataIndex: 'source',
     key: 'source',
-    title: '来源',
+    title: translateI18n('ui.i18n.msg.colSource', '来源'),
     width: 108,
   },
   {
     dataIndex: 'baselineValue',
     ellipsis: true,
     key: 'baselineValue',
-    title: '基准对照原文',
+    title: translateI18n('ui.i18n.msg.colBaselineValue', '基准对照原文'),
     width: 180,
   },
   {
     dataIndex: 'effectiveValue',
     key: 'effectiveValue',
-    title: '目标语种译文（行内补译）',
+    title: translateI18n(
+      'ui.i18n.msg.colEffectiveValue',
+      '目标语种译文（行内补译）',
+    ),
     width: 320,
   },
   {
     dataIndex: 'updateTime',
     key: 'updateTime',
-    title: '更新时间',
+    title: translateI18n('ui.i18n.msg.colUpdateTime', '更新时间'),
     width: 156,
   },
   {
     align: 'center',
     fixed: 'right',
     key: 'actions',
-    title: '操作',
+    title: translateI18n('ui.i18n.common.actions', '操作'),
     width: 196,
   },
-];
+]);
 
 const tablePagination = computed<TablePaginationConfig>(() => ({
   current: query.current,
@@ -414,9 +437,9 @@ function getInlinePlaceholder(row: I18nMessageMergedVO): string {
     return `继承平台：${row.platformValue}（输入后保存即覆写）`;
   }
   if (row.baselineValue) {
-    return `对照基准：${row.baselineValue}`;
+    return row.baselineValue;
   }
-  return '输入译文后点击保存';
+  return translateI18n('ui.i18n.msg.inlinePlaceholder', '输入译文后点击保存');
 }
 
 async function syncAfterMessageMutation(
@@ -625,25 +648,33 @@ defineExpose({
       class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-border bg-muted/30 px-3 py-2.5"
     >
       <label class="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <span class="shrink-0">目标语种</span>
+        <span class="shrink-0">{{
+          translateI18n('ui.i18n.msg.targetLocale', '目标语种')
+        }}</span>
         <Select
           v-model:value="query.targetLocale"
           class="w-44"
           data-testid="i18n-target-locale-select"
           :options="languageSelectOptions"
-          placeholder="选择目标语种"
+          :placeholder="
+            translateI18n('ui.i18n.msg.targetLocalePlaceholder', '选择目标语种')
+          "
           size="small"
         />
       </label>
 
       <label class="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <span class="shrink-0">基准对照语种</span>
+        <span class="shrink-0">{{
+          translateI18n('ui.i18n.msg.baseLocale', '基准对照语种')
+        }}</span>
         <Select
           v-model:value="query.baseLocale"
           class="w-44"
           data-testid="i18n-base-locale-select"
           :options="languageSelectOptions"
-          placeholder="选择基准语种"
+          :placeholder="
+            translateI18n('ui.i18n.msg.baseLocalePlaceholder', '选择基准语种')
+          "
           size="small"
         />
       </label>
@@ -653,7 +684,7 @@ defineExpose({
         allow-clear
         class="w-36"
         :options="categorySelectOptions"
-        placeholder="全部分类"
+        :placeholder="translateI18n('ui.i18n.msg.categoryAll', '全部分类')"
         size="small"
       />
 
@@ -662,7 +693,7 @@ defineExpose({
         allow-clear
         class="w-32"
         :options="sourceSelectOptions"
-        placeholder="全部来源"
+        :placeholder="translateI18n('ui.i18n.msg.sourceAll', '全部来源')"
         size="small"
       />
 
@@ -670,7 +701,9 @@ defineExpose({
         v-model:value="query.keyword"
         allow-clear
         class="w-48"
-        placeholder="匹配键名或译文"
+        :placeholder="
+          translateI18n('ui.i18n.msg.keywordPlaceholder', '匹配键名或译文')
+        "
         size="small"
         @press-enter="handleSearch"
       />
@@ -679,10 +712,10 @@ defineExpose({
         <span>{{ translateI18n('ui.i18n.msg.missingOnly', '仅看缺失') }}</span>
         <Switch
           v-model:checked="query.missingOnly"
-          checked-children="是"
+          :checked-children="translateI18n('ui.i18n.common.yes', '是')"
           data-testid="i18n-missing-only-switch"
           size="small"
-          un-checked-children="否"
+          :un-checked-children="translateI18n('ui.i18n.common.no', '否')"
         />
         <Badge
           class="tabular-nums"
@@ -694,7 +727,13 @@ defineExpose({
             class="tabular-nums"
             :color="missingCount > 0 ? 'warning' : 'success'"
           >
-            {{ missingCount > 0 ? `未译 ${missingCount}` : '已译齐' }}
+            {{
+              missingCount > 0
+                ? translateI18n('ui.i18n.msg.missingCount', '未译 {count}', {
+                    count: missingCount,
+                  })
+                : translateI18n('ui.i18n.msg.allTranslated', '已译齐')
+            }}
           </Tag>
         </Badge>
       </div>
@@ -707,7 +746,7 @@ defineExpose({
           type="primary"
           @click="handleSearch"
         >
-          查询
+          {{ translateI18n('ui.i18n.common.search', '查询') }}
         </Button>
         <Button
           data-testid="i18n-msg-reset-btn"
@@ -715,7 +754,7 @@ defineExpose({
           size="small"
           @click="handleReset"
         >
-          重置
+          {{ translateI18n('ui.i18n.common.reset', '重置') }}
         </Button>
       </div>
     </div>
@@ -810,7 +849,11 @@ defineExpose({
         @change="handleTableChange"
       >
         <template #emptyText>
-          <Empty description="暂无多语言词条数据" />
+          <Empty
+            :description="
+              translateI18n('ui.i18n.msg.empty', '暂无多语言词条数据')
+            "
+          />
         </template>
 
         <template #bodyCell="{ column, record }">
@@ -826,7 +869,7 @@ defineExpose({
                 class="shrink-0"
                 color="warning"
               >
-                缺失
+                {{ translateI18n('ui.i18n.msg.missingTag', '缺失') }}
               </Tag>
             </div>
           </template>
@@ -875,7 +918,7 @@ defineExpose({
                   type="primary"
                   @click="handleInlineSave(asMessageRow(record))"
                 >
-                  保存
+                  {{ translateI18n('ui.i18n.common.save', '保存') }}
                 </Button>
               </div>
               <div
@@ -886,7 +929,7 @@ defineExpose({
                 "
                 class="truncate text-[11px] text-muted-foreground"
               >
-                当前继承平台：{{ asMessageRow(record).platformValue }}
+                {{ asMessageRow(record).platformValue }}
               </div>
             </div>
           </template>
@@ -927,7 +970,7 @@ defineExpose({
                 type="link"
                 @click="openEditModal(asMessageRow(record))"
               >
-                编辑
+                {{ translateI18n('ui.i18n.common.edit', '编辑') }}
               </Button>
 
               <Button
@@ -960,7 +1003,7 @@ defineExpose({
                 type="link"
                 @click="handleDeleteMessage(asMessageRow(record))"
               >
-                删除
+                {{ translateI18n('ui.i18n.common.delete', '删除') }}
               </Button>
             </div>
           </template>

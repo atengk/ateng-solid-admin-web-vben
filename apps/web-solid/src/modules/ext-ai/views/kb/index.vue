@@ -170,7 +170,7 @@ function handleDelete(row: AiKbPageItemVO): void {
         </template>
 
         <template #indexVersion="{ row }">
-          <div class="flex items-center gap-1">
+          <div class="inline-flex items-center justify-center gap-1">
             <span class="tabular-nums text-xs">
               v{{ row.activeIndexVersion }}
             </span>
@@ -181,7 +181,9 @@ function handleDelete(row: AiKbPageItemVO): void {
         </template>
 
         <template #action="{ row }">
-          <div class="flex items-center gap-1">
+          <div
+            class="inline-flex items-center justify-center gap-1 whitespace-nowrap"
+          >
             <Button size="small" type="link" @click="openDetail(row)">
               详情
             </Button>

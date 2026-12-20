@@ -84,6 +84,9 @@ const [Grid, gridApi] = useVbenVxeGrid<PayOrderPageItemVO, PayOrderPageQuery>({
     submitOnEnter: true,
   },
   gridOptions: {
+    cellConfig: {
+      height: 60,
+    },
     columns: createPayOrderColumns(),
     height: 'auto',
     proxyConfig: {
@@ -217,19 +220,28 @@ defineExpose({
         </template>
 
         <template #bizOrderNo="{ row }">
-          <div class="flex flex-col leading-tight">
-            <span class="text-foreground font-mono text-xs">
+          <div class="flex min-w-0 flex-col gap-0.5 leading-tight">
+            <span
+              class="text-foreground truncate font-mono text-xs"
+              :title="row.bizOrderNo"
+            >
               {{ row.bizOrderNo }}
             </span>
-            <span class="text-muted-foreground font-mono text-[11px]">
+            <span
+              class="text-muted-foreground truncate font-mono text-[11px]"
+              :title="row.bizType"
+            >
               {{ row.bizType }}
             </span>
           </div>
         </template>
 
         <template #merchantCode="{ row }">
-          <div class="flex flex-col gap-0.5 leading-tight">
-            <span class="text-foreground font-mono text-xs">
+          <div class="flex min-w-0 flex-col gap-0.5 leading-tight">
+            <span
+              class="text-foreground truncate font-mono text-xs"
+              :title="row.merchantCode"
+            >
               {{ row.merchantCode }}
             </span>
             <Tag

@@ -1,0 +1,109 @@
+{
+  "title": "Notices",
+  "inboxTitle": "My Notices",
+  "bell": {
+    "title": "Notifications",
+    "unreadTag": "{count} unread",
+    "empty": "No recent notifications",
+    "openInbox": "Open Inbox",
+    "viewAll": "View All Notices",
+    "footerHint": "Showing latest 8 visible notifications",
+    "markAllRead": "Mark All Read",
+    "markAllReadSuccess": "All visible notifications marked as read"
+  },
+  "actions": {
+    "create": "New Notice",
+    "batchDelete": "Batch Delete",
+    "detail": "Details",
+    "edit": "Edit",
+    "publish": "Publish",
+    "cancelSchedule": "Revert to Draft",
+    "revoke": "Revoke",
+    "receipts": "Receipts",
+    "copy": "Duplicate",
+    "delete": "Delete",
+    "more": "More",
+    "close": "Close",
+    "view": "View",
+    "markRead": "Mark Read",
+    "hide": "Remove",
+    "markAllRead": "Mark All Read",
+    "goBizUrl": "Open Related Page"
+  },
+  "search": {
+    "title": "Title",
+    "titlePlaceholder": "Enter notice title",
+    "noticeType": "Type",
+    "noticeTypePlaceholder": "All types",
+    "level": "Priority",
+    "levelPlaceholder": "All priorities",
+    "status": "Status",
+    "statusPlaceholder": "All statuses",
+    "targetType": "Audience",
+    "targetTypePlaceholder": "All audiences",
+    "createTime": "Created At",
+    "isRead": "Read Status",
+    "isReadPlaceholder": "All statuses"
+  },
+  "columns": {
+    "id": "Notice ID",
+    "title": "Title",
+    "noticeType": "Type",
+    "level": "Priority",
+    "status": "Status",
+    "targetType": "Audience",
+    "readCount": "Read Stats",
+    "publishUserName": "Publisher",
+    "publishTime": "Published At",
+    "createTime": "Created At",
+    "isRead": "Read Status",
+    "actions": "Actions",
+    "nickname": "Name",
+    "username": "Username",
+    "deptName": "Department",
+    "readTime": "First Read At",
+    "isHidden": "Inbox Status"
+  },
+  "detailDrawer": {
+    "title": "Notice Details",
+    "id": "Notice ID",
+    "noticeTitle": "Title",
+    "noticeType": "Type",
+    "level": "Priority",
+    "status": "Status",
+    "targetType": "Audience",
+    "readCount": "Read Stats",
+    "publishUserName": "Publisher",
+    "publishTime": "Published At",
+    "revokeTime": "Revoked At",
+    "bizUrl": "Internal Link",
+    "createTime": "Created At",
+    "updateTime": "Updated At",
+    "targetsTitle": "Target Recipients",
+    "contentTitle": "Content (Plain Text)",
+    "viewReceipts": "View Read Receipts"
+  },
+  "formDrawer": {
+    "createTitle": "New Notice",
+    "editTitle": "Edit Notice",
+    "copyTitle": "Duplicate Notice",
+    "saveDraft": "Save Draft",
+    "publishNow": "Publish Now",
+    "schedulePublish": "Schedule"
+  },
+  "publishModal": {
+    "title": "Publish Notice",
+    "immediate": "Immediate",
+    "schedule": "Scheduled",
+    "confirmImmediate": "Publish Now",
+    "confirmSchedule": "Confirm Schedule"
+  },
+  "receiptsModal": {
+    "title": "Read Receipts",
+    "allHint": "Company-wide announcements lazily record receipts when read or hidden; showing read users below."
+  },
+  "messages": {
+    "batchDeleteLimit": "Up to {max} notices can be deleted at once (currently {count} selected).",
+    "batchDeleteStatusForbidden": "Only draft or revoked notices can be deleted."
+  }
+}

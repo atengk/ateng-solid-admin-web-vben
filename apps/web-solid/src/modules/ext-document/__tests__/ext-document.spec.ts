@@ -392,6 +392,8 @@ describe('vben ext-document 63000 workbench, blob iframe preview & pure vben gua
     expect(DOC_RESULT_CODE_MESSAGES[124_001]).toBeDefined();
     expect(DOC_RESULT_CODE_MESSAGES[124_022]).toBeDefined();
     expect(formatDocFileSize(1536)).toBe('1.5 KB');
+    expect(formatDocFileSize('2603')).toBe('2.5 KB');
+    expect(formatDocFileSize('')).toBe('--');
     expect(validateTemplateUploadFile({ name: 'a.docx', size: 100 })).toBe('');
     expect(validateTemplateUploadFile({ name: 'a.txt', size: 100 })).toContain(
       '.docx',
@@ -456,6 +458,20 @@ describe('vben ext-document 63000 workbench, blob iframe preview & pure vben gua
   });
 
   it('renders 4-tab console lazily with symmetric data-testid markers and gates decrypt action', async () => {
+    docApiMocks.getDocTemplatePageApi.mockResolvedValueOnce(
+      createPageResult(
+        [
+          createTemplateItem(),
+          createTemplateItem({
+            enabled: false,
+            id: '90071992547410002',
+            status: 1,
+            templateCode: 'contract_disabled',
+          }),
+        ],
+        2,
+      ),
+    );
     const mounted = await mountTestComponent(ExtDocumentView);
     try {
       expect(
@@ -475,6 +491,20 @@ describe('vben ext-document 63000 workbench, blob iframe preview & pure vben gua
       expect(
         mounted.container.querySelector('[data-testid="doc-tpl-add-btn"]'),
       ).not.toBeNull();
+      expect(
+        mounted.container
+          .querySelector<HTMLButtonElement>(
+            '[data-testid="doc-tpl-clone-btn-90071992547410001"]',
+          )
+          ?.hasAttribute('disabled'),
+      ).toBe(false);
+      expect(
+        mounted.container
+          .querySelector<HTMLButtonElement>(
+            '[data-testid="doc-tpl-clone-btn-90071992547410002"]',
+          )
+          ?.hasAttribute('disabled'),
+      ).toBe(true);
 
       mounted.container
         .querySelector<HTMLElement>('[data-testid="ext-document-tab-seals"]')

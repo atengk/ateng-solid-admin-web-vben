@@ -581,6 +581,36 @@ describe('vben ext-pay module, 5-tab workbench, masked drawer & sandbox modal', 
     expect(
       sumVisibleColumnWidths(createPayReconcileBatchColumns()),
     ).toBeLessThanOrEqual(1146);
+
+    const findShowOverflow = (
+      cols: ReadonlyArray<{ field?: string; showOverflow?: unknown }>,
+      field: string,
+    ) => cols.find((col) => col.field === field)?.showOverflow;
+    expect(findShowOverflow(createPayMerchantColumns(), 'appId')).toBe(false);
+    for (const field of ['bizOrderNo', 'merchantCode', 'totalAmount']) {
+      expect(findShowOverflow(createPayOrderColumns(), field)).toBe(false);
+    }
+    expect(findShowOverflow(createPayNotifyLogColumns(), 'merchantCode')).toBe(
+      false,
+    );
+    for (const field of [
+      'merchantCode',
+      'channelTotalAmount',
+      'localTotalAmount',
+    ]) {
+      expect(findShowOverflow(createPayReconcileBatchColumns(), field)).toBe(
+        false,
+      );
+    }
+    for (const tabFile of [
+      'components/pay-merchant-tab.vue',
+      'components/pay-order-tab.vue',
+      'components/pay-notify-log-tab.vue',
+      'components/pay-reconcile-tab.vue',
+    ]) {
+      const tabSource = readFileSync(resolve(moduleRoot, tabFile), 'utf8');
+      expect(tabSource).toMatch(/cellConfig\s*:\s*\{[\s\S]*?height\s*:/);
+    }
   });
 
   it('validates integer-cent money math, upload bounds, notify replay & reconcile sync-fix predicates, and search normalizers', () => {

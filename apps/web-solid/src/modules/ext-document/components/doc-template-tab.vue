@@ -387,6 +387,7 @@ function openBatchModal(row: DocTemplatePageItemVO): void {
               v-if="canManageTemplate"
               class="px-1"
               :data-testid="`doc-tpl-clone-btn-${row.id}`"
+              :disabled="!row.enabled"
               html-type="button"
               size="small"
               type="link"

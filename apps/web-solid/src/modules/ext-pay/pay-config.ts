@@ -135,6 +135,7 @@ export function createPayMerchantColumns(): VxeGridPropTypes.Columns<PayMerchant
       align: 'left',
       field: 'appId',
       minWidth: 136,
+      showOverflow: false,
       slots: { default: 'appId' },
       title: 'AppId / 商户号',
     },
@@ -284,7 +285,7 @@ export function createPayOrderSearchSchema(
   ];
 }
 
-/** Tab 2：支付订单台账列配置（默认可见列宽总和 986px <= 1146px）。 */
+/** Tab 2：支付订单台账列配置（默认可见列宽总和 1000px <= 1146px）。 */
 export function createPayOrderColumns(): VxeGridPropTypes.Columns<PayOrderPageItemVO> {
   return [
     { field: 'id', minWidth: 168, title: '订单 ID', visible: false },
@@ -299,15 +300,17 @@ export function createPayOrderColumns(): VxeGridPropTypes.Columns<PayOrderPageIt
       align: 'left',
       field: 'bizOrderNo',
       minWidth: 126,
+      showOverflow: false,
       slots: { default: 'bizOrderNo' },
       title: '业务单号 / 类型',
     },
     {
       align: 'left',
       field: 'merchantCode',
+      showOverflow: false,
       slots: { default: 'merchantCode' },
       title: '商户 / 渠道',
-      width: 118,
+      width: 132,
     },
     {
       align: 'center',
@@ -319,6 +322,7 @@ export function createPayOrderColumns(): VxeGridPropTypes.Columns<PayOrderPageIt
     {
       align: 'right',
       field: 'totalAmount',
+      showOverflow: false,
       slots: { default: 'totalAmount' },
       title: '金额(元)',
       width: 102,
@@ -618,7 +622,7 @@ export function createPayNotifyLogSearchSchema(
   ];
 }
 
-/** Tab 4：异步通知日志列配置（默认可见列宽总和 1022px <= 1146px）。 */
+/** Tab 4：异步通知日志列配置（默认可见列宽总和 1030px <= 1146px）。 */
 export function createPayNotifyLogColumns(): VxeGridPropTypes.Columns<PayNotifyLogPageItemVO> {
   return [
     { field: 'id', minWidth: 168, title: '日志 ID', visible: false },
@@ -639,9 +643,10 @@ export function createPayNotifyLogColumns(): VxeGridPropTypes.Columns<PayNotifyL
     {
       align: 'left',
       field: 'merchantCode',
+      showOverflow: false,
       slots: { default: 'merchantCode' },
       title: '商户 / 渠道',
-      width: 124,
+      width: 132,
     },
     {
       align: 'center',
@@ -778,7 +783,7 @@ export function createPayReconcileBatchSearchSchema(
   ];
 }
 
-/** Tab 5：日终对账批次列配置（默认可见列宽总和 1040px <= 1146px）。 */
+/** Tab 5：日终对账批次列配置（默认可见列宽总和 1052px <= 1146px）。 */
 export function createPayReconcileBatchColumns(): VxeGridPropTypes.Columns<PayReconcileBatchVO> {
   return [
     { field: 'id', minWidth: 168, title: '批次 ID', visible: false },
@@ -799,9 +804,10 @@ export function createPayReconcileBatchColumns(): VxeGridPropTypes.Columns<PayRe
     {
       align: 'left',
       field: 'merchantCode',
+      showOverflow: false,
       slots: { default: 'merchantCode' },
       title: '商户 / 渠道',
-      width: 120,
+      width: 132,
     },
     {
       align: 'center',
@@ -820,6 +826,7 @@ export function createPayReconcileBatchColumns(): VxeGridPropTypes.Columns<PayRe
     {
       align: 'right',
       field: 'channelTotalAmount',
+      showOverflow: false,
       slots: { default: 'channelSummary' },
       title: '渠道笔数 / 金额',
       width: 140,
@@ -827,6 +834,7 @@ export function createPayReconcileBatchColumns(): VxeGridPropTypes.Columns<PayRe
     {
       align: 'right',
       field: 'localTotalAmount',
+      showOverflow: false,
       slots: { default: 'localSummary' },
       title: '本地笔数 / 金额',
       width: 140,

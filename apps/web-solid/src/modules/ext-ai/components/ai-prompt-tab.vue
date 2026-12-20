@@ -52,6 +52,8 @@ const canManage = computed(() => hasAccessByCodes([AI_PERMS.PROMPT_MANAGE]));
 const formOpen = ref(false);
 const formMode = ref<'create' | 'edit'>('create');
 const activeVersion = ref<AiPromptVersionVO | null>(null);
+const presetCode = ref('');
+const presetName = ref('');
 
 const versionsOpen = ref(false);
 const activePrompt = ref<AiPromptPageItemVO | null>(null);
@@ -85,6 +87,16 @@ const [Grid, gridApi] = useVbenVxeGrid<AiPromptPageItemVO, AiPromptPageQuery>({
 function openCreate(): void {
   formMode.value = 'create';
   activeVersion.value = null;
+  presetCode.value = '';
+  presetName.value = '';
+  formOpen.value = true;
+}
+
+function openAppendVersion(row: AiPromptPageItemVO): void {
+  formMode.value = 'create';
+  activeVersion.value = null;
+  presetCode.value = row.promptCode;
+  presetName.value = row.promptName;
   formOpen.value = true;
 }
 
@@ -97,6 +109,8 @@ function handleEditVersion(version: AiPromptVersionVO): void {
   versionsOpen.value = false;
   formMode.value = 'edit';
   activeVersion.value = version;
+  presetCode.value = version.promptCode;
+  presetName.value = version.promptName;
   formOpen.value = true;
 }
 
@@ -123,67 +137,81 @@ async function handleQuickClone(row: AiPromptPageItemVO): Promise<void> {
 
 <template>
   <div class="flex h-full min-h-0 flex-col">
-    <Grid data-testid="ai-prompt-table">
-      <template #toolbar-actions>
-        <Button
-          v-if="canManage"
-          data-testid="ai-prompt-add-btn"
-          type="primary"
-          @click="openCreate"
-        >
-          <template #icon>
-            <IconifyIcon class="size-4" icon="ep:plus" />
-          </template>
-          新建提示词
-        </Button>
-      </template>
-
-      <template #promptName="{ row }">
-        <div class="flex items-center gap-1.5">
-          <span class="truncate">{{ row.promptName }}</span>
-          <Tag v-if="row.shared" color="default">平台只读</Tag>
-        </div>
-      </template>
-
-      <template #activeVersion="{ row }">
-        <div class="flex items-center gap-1">
-          <span class="tabular-nums text-xs">v{{ row.activeVersionNo }}</span>
-          <Tag :color="resolvePromptLabelMeta(row.activeLabel).color">
-            {{ resolvePromptLabelMeta(row.activeLabel).label }}
-          </Tag>
-        </div>
-      </template>
-
-      <template #action="{ row }">
-        <div class="flex items-center gap-1">
-          <Button size="small" type="link" @click="openVersions(row)">
-            版本历史
-          </Button>
+    <div class="min-h-0 flex-1 overflow-hidden">
+      <Grid data-testid="ai-prompt-table">
+        <template #toolbar-actions>
           <Button
-            v-if="canManage && row.canManage && row.activeLabel !== 'PROD'"
-            :data-testid="`ai-prompt-promote-btn-${row.id}`"
-            size="small"
-            type="link"
-            @click="handleQuickPromote(row)"
+            v-if="canManage"
+            data-testid="ai-prompt-add-btn"
+            type="primary"
+            @click="openCreate"
           >
-            发布
+            <template #icon>
+              <IconifyIcon class="size-4" icon="ep:plus" />
+            </template>
+            新建提示词
           </Button>
-          <Button
-            v-if="canManage && row.shared"
-            :data-testid="`ai-prompt-clone-btn-${row.id}`"
-            size="small"
-            type="link"
-            @click="handleQuickClone(row)"
+        </template>
+
+        <template #promptName="{ row }">
+          <div class="flex items-center gap-1.5">
+            <span class="truncate">{{ row.promptName }}</span>
+            <Tag v-if="row.shared" color="default">平台只读</Tag>
+          </div>
+        </template>
+
+        <template #activeVersion="{ row }">
+          <div class="inline-flex items-center justify-center gap-1">
+            <span class="tabular-nums text-xs">v{{ row.activeVersionNo }}</span>
+            <Tag :color="resolvePromptLabelMeta(row.activeLabel).color">
+              {{ resolvePromptLabelMeta(row.activeLabel).label }}
+            </Tag>
+          </div>
+        </template>
+
+        <template #action="{ row }">
+          <div
+            class="inline-flex items-center justify-center gap-1 whitespace-nowrap"
           >
-            克隆
-          </Button>
-        </div>
-      </template>
-    </Grid>
+            <Button size="small" type="link" @click="openVersions(row)">
+              版本历史
+            </Button>
+            <Button
+              v-if="canManage && row.canManage"
+              size="small"
+              type="link"
+              @click="openAppendVersion(row)"
+            >
+              追加版本
+            </Button>
+            <Button
+              v-if="canManage && row.canManage && row.activeLabel !== 'PROD'"
+              :data-testid="`ai-prompt-promote-btn-${row.id}`"
+              size="small"
+              type="link"
+              @click="handleQuickPromote(row)"
+            >
+              发布
+            </Button>
+            <Button
+              v-if="canManage && row.shared"
+              :data-testid="`ai-prompt-clone-btn-${row.id}`"
+              size="small"
+              type="link"
+              @click="handleQuickClone(row)"
+            >
+              克隆
+            </Button>
+          </div>
+        </template>
+      </Grid>
+    </div>
 
     <AiPromptFormDrawer
       v-model:open="formOpen"
       :mode="formMode"
+      :preset-code="presetCode"
+      :preset-name="presetName"
       :version="activeVersion"
       @saved="gridApi.query()"
     />

@@ -1,5 +1,5 @@
 import { isGlobalHandledError, resolveContextualErrorMessage } from '#/api';
-import { $t, $te } from '#/locales';
+import { $t, $te, dynamicMessagesVersion } from '#/locales';
 
 /**
  * 企业动态多语言治理扩展（ext-i18n）前端权限码、分类选项、错误码映射及客户端预校验助手。
@@ -159,8 +159,32 @@ export const I18N_RESULT_CODE_MESSAGES: Readonly<Record<number, string>> = {
  * @param fallback 默认兜底文案
  * @returns 实际展示文案
  */
-export function translateI18n(key: string, fallback: string): string {
-  return $te(key) ? $t(key) : fallback;
+/**
+ * 读取已注入的动态或静态多语言文案，未配置时平滑回退中文兜底且不产生缺失警告。
+ *
+ * @param key 词条键名
+ * @param fallback 默认兜底文案
+ * @param params 可选插值参数
+ * @returns 实际展示文案
+ */
+export function translateI18n(
+  key: string,
+  fallback: string,
+  params?: Record<string, number | string>,
+): string {
+  // 显式追踪远端动态词条版本号，确保整页刷新后异步 mergeLocaleMessage 触发组件重渲染
+  void dynamicMessagesVersion.value;
+  if ($te(key)) {
+    return params ? $t(key, params) : $t(key);
+  }
+  if (!params) {
+    return fallback;
+  }
+  return fallback.replaceAll(/\{([a-zA-Z0-9_.-]+)\}/g, (raw, name: string) =>
+    Object.prototype.hasOwnProperty.call(params, name)
+      ? String(params[name])
+      : raw,
+  );
 }
 
 /**

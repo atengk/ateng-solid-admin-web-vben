@@ -27,7 +27,7 @@ const emit = defineEmits<{
 <template>
   <Drawer
     :open="open"
-    :width="480"
+    :size="480"
     title="引用切片来源"
     @close="emit('update:open', false)"
   >

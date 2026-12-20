@@ -5,6 +5,8 @@ import type { App } from 'vue';
 import type { LanguageOption } from '@vben/constants';
 import type { LocaleMessages, LocaleSetupOptions } from '@vben/locales';
 
+import { ref } from 'vue';
+
 import { setSupportLanguages } from '@vben/constants';
 import {
   $t,
@@ -100,6 +102,7 @@ const localeConfig = defineLocaleConfig({
 
 const contextRefreshListeners = new Set<LocaleContextRefreshListener>();
 const appliedDynamicKeysByLocale = new Map<string, Set<string>>();
+const dynamicMessagesVersion = ref<number>(0);
 
 export type AppLocale = keyof typeof BASE_LOCALE_RESOURCES;
 
@@ -257,6 +260,7 @@ export function applyDynamicLocaleMessages(
   }
   appliedDynamicKeysByLocale.set(normalizedLocale, tracked);
   i18n.global.mergeLocaleMessage(normalizedLocale, expanded);
+  dynamicMessagesVersion.value += 1;
 }
 
 /**
@@ -279,6 +283,7 @@ export async function reapplyDynamicLocaleOverlay(
   const merged = mergeLocaleMessages(cleaned, freshAppMessages);
   i18n.global.setLocaleMessage(normalizedLocale, merged);
   appliedDynamicKeysByLocale.set(normalizedLocale, new Set());
+  dynamicMessagesVersion.value += 1;
 }
 
 /**
@@ -341,6 +346,7 @@ export {
   antdLocale,
   clearDynamicMessageOverlays,
   createAppMessageLoader,
+  dynamicMessagesVersion,
   expandDottedMessages,
   i18n,
   loadLocaleMessages,

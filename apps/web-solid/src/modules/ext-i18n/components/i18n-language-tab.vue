@@ -94,42 +94,42 @@ const columns = computed<TableColumnsType<I18nLanguageVO>>(() => {
     {
       dataIndex: 'localeCode',
       key: 'localeCode',
-      title: '语种编码',
+      title: translateI18n('ui.i18n.lang.colLocaleCode', '语种编码'),
       width: 150,
     },
     {
       dataIndex: 'displayName',
       ellipsis: true,
       key: 'displayName',
-      title: '母语展示名称',
+      title: translateI18n('ui.i18n.lang.colDisplayName', '母语展示名称'),
       width: 160,
     },
     {
       dataIndex: 'englishName',
       ellipsis: true,
       key: 'englishName',
-      title: '英文名称',
+      title: translateI18n('ui.i18n.lang.colEnglishName', '英文名称'),
       width: 160,
     },
     {
       align: 'center',
       dataIndex: 'sort',
       key: 'sort',
-      title: '排序',
+      title: translateI18n('ui.i18n.lang.colSort', '排序'),
       width: 84,
     },
     {
       align: 'center',
       dataIndex: 'status',
       key: 'status',
-      title: '状态',
+      title: translateI18n('ui.i18n.lang.colStatus', '状态'),
       width: 108,
     },
     {
       dataIndex: 'remark',
       ellipsis: true,
       key: 'remark',
-      title: '备注',
+      title: translateI18n('ui.i18n.lang.colRemark', '备注'),
     },
   ];
   if (canManageLanguage.value) {
@@ -137,7 +137,7 @@ const columns = computed<TableColumnsType<I18nLanguageVO>>(() => {
       align: 'center',
       fixed: 'right',
       key: 'actions',
-      title: '操作',
+      title: translateI18n('ui.i18n.common.actions', '操作'),
       width: 224,
     });
   }
@@ -163,10 +163,16 @@ function getStatusSwitchReason(row: I18nLanguageVO): string | undefined {
     return platformOnlyTip.value;
   }
   if (row.isDefault && row.status === 0) {
-    return '系统默认语种受保护，禁止停用';
+    return translateI18n(
+      'ui.i18n.lang.defaultProtectedTip',
+      '系统默认语种受保护，禁止停用',
+    );
   }
   if (row.status === 0 && enabledLanguageCount.value <= 1) {
-    return '系统至少须保留一个启用态语种';
+    return translateI18n(
+      'ui.i18n.lang.lastEnabledTip',
+      '系统至少须保留一个启用态语种',
+    );
   }
   return undefined;
 }
@@ -323,7 +329,7 @@ function handleDelete(row: I18nLanguageVO): void {
         <template #icon>
           <IconifyIcon class="size-3.5" icon="ep:refresh" />
         </template>
-        刷新列表
+        {{ translateI18n('ui.i18n.common.refreshList', '刷新列表') }}
       </Button>
     </div>
 
@@ -339,7 +345,9 @@ function handleDelete(row: I18nLanguageVO): void {
         size="small"
       >
         <template #emptyText>
-          <Empty description="暂无语种配置" />
+          <Empty
+            :description="translateI18n('ui.i18n.lang.empty', '暂无语种配置')"
+          />
         </template>
 
         <template #bodyCell="{ column, record }">
@@ -349,7 +357,7 @@ function handleDelete(row: I18nLanguageVO): void {
                 {{ asLanguageRow(record).localeCode }}
               </span>
               <Tag v-if="asLanguageRow(record).isDefault" color="processing">
-                默认
+                {{ translateI18n('ui.i18n.lang.defaultTag', '默认') }}
               </Tag>
             </div>
           </template>
@@ -379,14 +387,18 @@ function handleDelete(row: I18nLanguageVO): void {
             <Tooltip :title="getStatusSwitchReason(asLanguageRow(record))">
               <span class="inline-flex">
                 <Switch
-                  :aria-label="`切换语种 ${asLanguageRow(record).displayName} 状态`"
+                  :aria-label="`${translateI18n('ui.i18n.lang.colStatus', '状态')}: ${asLanguageRow(record).displayName}`"
                   :checked="asLanguageRow(record).status === 0"
-                  checked-children="启用"
+                  :checked-children="
+                    translateI18n('ui.i18n.lang.statusEnabled', '启用')
+                  "
                   :data-testid="`i18n-lang-status-switch-${asLanguageRow(record).localeCode}`"
                   :disabled="isStatusSwitchDisabled(asLanguageRow(record))"
                   :loading="statusUpdatingId === asLanguageRow(record).id"
                   size="small"
-                  un-checked-children="停用"
+                  :un-checked-children="
+                    translateI18n('ui.i18n.lang.statusDisabled', '停用')
+                  "
                   @update:checked="
                     (val) =>
                       handleToggleStatus(asLanguageRow(record), Boolean(val))
@@ -426,7 +438,7 @@ function handleDelete(row: I18nLanguageVO): void {
                 type="link"
                 @click="openEditModal(asLanguageRow(record))"
               >
-                编辑
+                {{ translateI18n('ui.i18n.common.edit', '编辑') }}
               </Button>
               <Button
                 danger
@@ -437,7 +449,7 @@ function handleDelete(row: I18nLanguageVO): void {
                 type="link"
                 @click="handleDelete(asLanguageRow(record))"
               >
-                删除
+                {{ translateI18n('ui.i18n.common.delete', '删除') }}
               </Button>
             </div>
           </template>

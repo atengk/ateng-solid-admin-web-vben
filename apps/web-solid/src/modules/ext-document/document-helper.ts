@@ -225,22 +225,21 @@ export function resolveDocErrorMessage(
   return resolveContextualErrorMessage(error, fallback);
 }
 
-export function formatDocFileSize(bytes?: null | number): string {
-  if (
-    bytes === undefined ||
-    bytes === null ||
-    !Number.isFinite(bytes) ||
-    bytes < 0
-  ) {
+export function formatDocFileSize(bytes?: null | number | string): string {
+  if (bytes === undefined || bytes === null || bytes === '') {
     return '--';
   }
-  if (bytes < 1024) {
-    return `${Math.round(bytes)} B`;
+  const numeric = typeof bytes === 'number' ? bytes : Number(bytes.trim());
+  if (!Number.isFinite(numeric) || numeric < 0) {
+    return '--';
   }
-  if (bytes < 1024 * 1024) {
-    return `${(bytes / 1024).toFixed(1)} KB`;
+  if (numeric < 1024) {
+    return `${Math.round(numeric)} B`;
   }
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  if (numeric < 1024 * 1024) {
+    return `${(numeric / 1024).toFixed(1)} KB`;
+  }
+  return `${(numeric / (1024 * 1024)).toFixed(2)} MB`;
 }
 
 export function truncateSha256(hash?: null | string, keep = 12): string {

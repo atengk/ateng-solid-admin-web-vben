@@ -72,6 +72,9 @@ const [Grid, gridApi] = useVbenVxeGrid<
     submitOnEnter: true,
   },
   gridOptions: {
+    cellConfig: {
+      height: 60,
+    },
     columns: createPayMerchantColumns(),
     height: 'auto',
     proxyConfig: {
@@ -253,13 +256,17 @@ defineExpose({
         </template>
 
         <template #appId="{ row }">
-          <div class="flex flex-col leading-tight">
-            <span class="text-foreground font-mono text-xs">
+          <div class="flex min-w-0 flex-col gap-0.5 leading-tight">
+            <span
+              class="text-foreground truncate font-mono text-xs"
+              :title="row.appId || '--'"
+            >
               {{ row.appId || '--' }}
             </span>
             <span
               v-if="row.externalMchId"
-              class="text-muted-foreground font-mono text-[11px]"
+              class="text-muted-foreground truncate font-mono text-[11px]"
+              :title="row.externalMchId"
             >
               {{ row.externalMchId }}
             </span>

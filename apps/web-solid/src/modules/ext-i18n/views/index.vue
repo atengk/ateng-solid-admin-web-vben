@@ -206,13 +206,25 @@ onMounted(() => {
             </h1>
             <Tag :color="isPlatformWriteScope ? 'processing' : 'warning'">
               {{
-                isPlatformWriteScope ? '平台基线维护视角' : '租户覆写合并视角'
+                isPlatformWriteScope
+                  ? translateI18n(
+                      'ui.i18n.page.platformScope',
+                      '平台基线维护视角',
+                    )
+                  : translateI18n(
+                      'ui.i18n.page.tenantScope',
+                      '租户覆写合并视角',
+                    )
               }}
             </Tag>
           </div>
           <p class="m-0 text-xs text-muted-foreground">
-            统一治理全局 BCP-47 语种、平台基线词条与租户个性覆写，支持原子级
-            JSON/Excel 导入导出与即时缓存广播。
+            {{
+              translateI18n(
+                'ui.i18n.page.subtitle',
+                '统一治理全局 BCP-47 语种、平台基线词条与租户个性覆写，支持原子级 JSON/Excel 导入导出与即时缓存广播。',
+              )
+            }}
           </p>
         </div>
 
@@ -304,7 +316,14 @@ onMounted(() => {
         v-else
         class="bg-card flex flex-1 items-center justify-center rounded-md p-8"
       >
-        <Empty description="当前账号暂无多语言管理访问权限" />
+        <Empty
+          :description="
+            translateI18n(
+              'ui.i18n.page.noPermission',
+              '当前账号暂无多语言管理访问权限',
+            )
+          "
+        />
       </div>
     </div>
   </Page>

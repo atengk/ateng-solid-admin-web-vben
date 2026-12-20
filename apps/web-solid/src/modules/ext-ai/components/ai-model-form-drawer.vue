@@ -11,6 +11,7 @@ import { computed, reactive, ref, watch } from 'vue';
 
 import {
   Alert,
+  Button,
   Drawer,
   Input,
   InputNumber,
@@ -262,7 +263,7 @@ watch(
   <Drawer
     :open="open"
     :title="mode === 'create' ? '新建 AI 模型' : '编辑 AI 模型'"
-    :width="560"
+    :size="560"
     @close="emit('update:open', false)"
   >
     <Spin :spinning="loading">
@@ -443,25 +444,18 @@ watch(
             :rows="2"
           />
         </div>
-
-        <div class="flex justify-end gap-2 pt-2">
-          <button
-            class="border-border bg-card text-foreground cursor-pointer rounded border px-4 py-1.5 text-sm"
-            type="button"
-            @click="emit('update:open', false)"
-          >
-            取消
-          </button>
-          <button
-            class="bg-primary text-primary-foreground cursor-pointer rounded border-0 px-4 py-1.5 text-sm disabled:opacity-60"
-            :disabled="saving"
-            type="button"
-            @click="handleSubmit"
-          >
-            {{ saving ? '保存中...' : '保存模型' }}
-          </button>
-        </div>
       </div>
     </Spin>
+
+    <template #footer>
+      <div class="flex justify-end gap-2">
+        <Button :disabled="saving" @click="emit('update:open', false)">
+          取消
+        </Button>
+        <Button :loading="saving" type="primary" @click="handleSubmit">
+          保存模型
+        </Button>
+      </div>
+    </template>
   </Drawer>
 </template>

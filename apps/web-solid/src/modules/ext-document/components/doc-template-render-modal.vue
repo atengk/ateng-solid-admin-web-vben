@@ -28,7 +28,6 @@ import {
   RadioButton,
   RadioGroup,
   Select,
-  SelectOption,
   Skeleton,
   Switch,
   TextArea,
@@ -124,6 +123,19 @@ const sealFields = computed<DocTemplateFieldSchema[]>(() =>
   (detail.value?.fieldSchema ?? []).filter(
     (f) => f.renderKind === 'IMAGE' || f.renderKind === 'FLOATING_SEAL',
   ),
+);
+const retentionPolicySelectOptions = computed(() =>
+  RETENTION_POLICY_OPTIONS.map((item) => ({
+    disabled: item.value === 'PERMANENT' && !canUsePermanent.value,
+    label: item.label,
+    value: item.value,
+  })),
+);
+const sealSelectOptions = computed(() =>
+  availableSeals.value.map((seal) => ({
+    label: `${seal.sealName}（${resolveSealScopeLabel(seal.sealScope)}）`,
+    value: seal.id,
+  })),
 );
 
 function resetState(): void {
@@ -271,7 +283,7 @@ async function handleSubmit(): Promise<void> {
       bizType: bizType.value.trim() || undefined,
       governance: buildGovernancePayload(),
       outputFormat: isWordTemplate.value ? outputFormat.value : 'ORIGINAL',
-      retentionPolicy: retentionPolicy.value,
+      retentionPolicy: trial.value ? 'TRIAL_TEMP' : retentionPolicy.value,
       sealBindings: Object.keys(bindings).length > 0 ? bindings : undefined,
       trial: trial.value,
       variables,
@@ -366,16 +378,13 @@ watch(open, (opened) => {
 
           <div class="flex flex-col gap-1">
             <span class="text-foreground text-xs font-medium">保留策略</span>
-            <Select v-model:value="retentionPolicy" class="w-full" size="small">
-              <SelectOption
-                v-for="item in RETENTION_POLICY_OPTIONS"
-                :key="item.value"
-                :disabled="item.value === 'PERMANENT' && !canUsePermanent"
-                :value="item.value"
-              >
-                {{ item.label }}
-              </SelectOption>
-            </Select>
+            <Select
+              v-model:value="retentionPolicy"
+              class="w-full"
+              :disabled="trial"
+              :options="retentionPolicySelectOptions"
+              size="small"
+            />
           </div>
 
           <div class="flex flex-col gap-1">
@@ -442,19 +451,10 @@ watch(open, (opened) => {
               v-model:value="sealBindings[field.name]"
               allow-clear
               class="w-full"
+              :options="sealSelectOptions"
               placeholder="仅从受权印章库选择 sealId"
               size="small"
-            >
-              <SelectOption
-                v-for="seal in availableSeals"
-                :key="seal.id"
-                :value="seal.id"
-              >
-                {{ seal.sealName }}（{{
-                  resolveSealScopeLabel(seal.sealScope)
-                }}）
-              </SelectOption>
-            </Select>
+            />
           </div>
         </div>
 

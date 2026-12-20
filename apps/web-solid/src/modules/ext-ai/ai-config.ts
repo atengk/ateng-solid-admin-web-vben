@@ -76,7 +76,12 @@ export function createAiKbColumns(): VxeGridPropTypes.Columns<AiKbPageItemVO> {
       title: '检索模式',
       width: 100,
     },
-    { field: 'embeddingModelName', minWidth: 140, title: '嵌入模型' },
+    {
+      field: 'embeddingModelName',
+      formatter: ({ cellValue }) => (cellValue ? String(cellValue) : '-'),
+      minWidth: 140,
+      title: '嵌入模型',
+    },
     {
       align: 'right',
       field: 'embeddingDimension',
@@ -211,6 +216,7 @@ export function createAiPromptColumns(): VxeGridPropTypes.Columns<AiPromptPageIt
       width: 142,
     },
     { align: 'right', field: 'totalVersions', title: '版本数', width: 76 },
+    { field: 'contentPreview', minWidth: 220, title: '摘要' },
     { field: 'updateTime', title: '更新时间', visible: false, width: 162 },
     {
       fixed: 'right',
@@ -338,7 +344,7 @@ export function createAiAuditColumns(): VxeGridPropTypes.Columns<AiAuditLogVO> {
     { field: 'id', title: 'ID', visible: false, width: 170 },
     { field: 'traceId', title: '追踪 ID', visible: false, width: 168 },
     { field: 'createTime', title: '时间', width: 160 },
-    { field: 'username', title: '用户', width: 108 },
+    { field: 'username', title: '用户', width: 128 },
     {
       field: 'invokeSource',
       slots: { default: 'invokeSource' },

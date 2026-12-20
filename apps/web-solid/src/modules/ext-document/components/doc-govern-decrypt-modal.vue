@@ -16,7 +16,6 @@ import {
   message,
   Modal,
   Select,
-  SelectOption,
 } from 'antdv-next';
 
 import { decryptDocPdfApi, DOC_PERMS } from '../api/document';
@@ -52,6 +51,13 @@ const open = defineModel<boolean>('open', { default: false });
 const { hasAccessByCodes } = useAccess();
 const canUsePermanent = computed(() =>
   hasAccessByCodes([DOC_PERMS.RECORD_PERMANENT]),
+);
+const retentionPolicySelectOptions = computed(() =>
+  RETENTION_POLICY_OPTIONS.map((item) => ({
+    disabled: item.value === 'PERMANENT' && !canUsePermanent.value,
+    label: item.label,
+    value: item.value,
+  })),
 );
 
 const sourcePassword = ref('');
@@ -159,16 +165,11 @@ watch(open, (opened) => {
 
       <div class="flex flex-col gap-1">
         <span class="text-foreground text-xs font-medium">产物保留策略</span>
-        <Select v-model:value="retentionPolicy" class="w-full">
-          <SelectOption
-            v-for="item in RETENTION_POLICY_OPTIONS"
-            :key="item.value"
-            :disabled="item.value === 'PERMANENT' && !canUsePermanent"
-            :value="item.value"
-          >
-            {{ item.label }}
-          </SelectOption>
-        </Select>
+        <Select
+          v-model:value="retentionPolicy"
+          class="w-full"
+          :options="retentionPolicySelectOptions"
+        />
       </div>
 
       <Checkbox v-model:checked="riskConfirmed">

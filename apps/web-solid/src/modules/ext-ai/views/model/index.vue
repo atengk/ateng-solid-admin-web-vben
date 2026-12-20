@@ -204,7 +204,9 @@ function handleDelete(row: AiModelPageItemVO): void {
         </template>
 
         <template #action="{ row }">
-          <div class="flex items-center gap-1">
+          <div
+            class="inline-flex items-center justify-center gap-1 whitespace-nowrap"
+          >
             <Button
               v-if="canManage"
               :data-testid="`ai-model-test-btn-${row.id}`"

@@ -299,17 +299,21 @@ export function resolveAuditSourceLabel(source: string): string {
   );
 }
 
-export function formatAiFileSize(bytes: null | number = 0): string {
-  if (bytes === null || !Number.isFinite(bytes) || bytes <= 0) {
+export function formatAiFileSize(bytes: null | number | string = 0): string {
+  if (bytes === null || bytes === undefined || bytes === '') {
     return '0 B';
   }
-  if (bytes < 1024) {
-    return `${bytes} B`;
+  const numeric = typeof bytes === 'number' ? bytes : Number(bytes.trim());
+  if (!Number.isFinite(numeric) || numeric <= 0) {
+    return '0 B';
   }
-  if (bytes < 1024 * 1024) {
-    return `${(bytes / 1024).toFixed(1)} KB`;
+  if (numeric < 1024) {
+    return `${numeric} B`;
   }
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  if (numeric < 1024 * 1024) {
+    return `${(numeric / 1024).toFixed(1)} KB`;
+  }
+  return `${(numeric / (1024 * 1024)).toFixed(2)} MB`;
 }
 
 /** 校验知识库待上传文件（白名单扩展名 + <= 20MB）。返回空串表示通过。 */

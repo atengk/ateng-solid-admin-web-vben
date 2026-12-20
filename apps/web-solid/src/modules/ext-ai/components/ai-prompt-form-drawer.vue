@@ -3,7 +3,15 @@ import type { AiPromptLabel, AiPromptVersionVO } from '../api/types';
 
 import { computed, reactive, ref, watch } from 'vue';
 
-import { Drawer, Input, message, Select, Switch, TextArea } from 'antdv-next';
+import {
+  Button,
+  Drawer,
+  Input,
+  message,
+  Select,
+  Switch,
+  TextArea,
+} from 'antdv-next';
 
 import { useAuthStore, useTenantStore } from '#/store';
 
@@ -26,6 +34,8 @@ defineOptions({ name: 'AiPromptFormDrawer' });
 const props = defineProps<{
   mode: 'create' | 'edit';
   open: boolean;
+  presetCode?: string;
+  presetName?: string;
   version?: AiPromptVersionVO | null;
 }>();
 
@@ -119,8 +129,8 @@ watch(
       form.platformShared = props.version.platformShared;
       form.remark = props.version.remark ?? '';
     } else {
-      form.promptCode = '';
-      form.promptName = '';
+      form.promptCode = props.presetCode ?? '';
+      form.promptName = props.presetName ?? '';
       form.category = '';
       form.label = 'DRAFT';
       form.content = '';
@@ -135,7 +145,7 @@ watch(
   <Drawer
     :open="open"
     :title="mode === 'create' ? '新建 / 追加提示词版本' : '编辑提示词版本'"
-    :width="580"
+    :size="580"
     @close="emit('update:open', false)"
   >
     <div class="flex flex-col gap-3">
@@ -147,7 +157,7 @@ watch(
           <Input
             id="ai-prompt-code"
             v-model:value="form.promptCode"
-            :disabled="mode === 'edit'"
+            :disabled="mode === 'edit' || Boolean(presetCode)"
             placeholder="如 rag_answer_tpl"
           />
         </div>
@@ -214,24 +224,17 @@ watch(
           placeholder="记录本版本调整意图"
         />
       </div>
-
-      <div class="flex justify-end gap-2 pt-2">
-        <button
-          class="border-border bg-card text-foreground cursor-pointer rounded border px-4 py-1.5 text-sm"
-          type="button"
-          @click="emit('update:open', false)"
-        >
-          取消
-        </button>
-        <button
-          class="bg-primary text-primary-foreground cursor-pointer rounded border-0 px-4 py-1.5 text-sm disabled:opacity-60"
-          :disabled="saving"
-          type="button"
-          @click="handleSubmit"
-        >
-          {{ saving ? '保存中...' : '保存版本' }}
-        </button>
-      </div>
     </div>
+
+    <template #footer>
+      <div class="flex justify-end gap-2">
+        <Button :disabled="saving" @click="emit('update:open', false)">
+          取消
+        </Button>
+        <Button :loading="saving" type="primary" @click="handleSubmit">
+          保存版本
+        </Button>
+      </div>
+    </template>
   </Drawer>
 </template>

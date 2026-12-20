@@ -100,6 +100,19 @@ const copiedMessageId = ref('');
 let copyResetTimer: null | ReturnType<typeof setTimeout> = null;
 let reasoningStartMs = 0;
 
+const TYPEWRITER_INTERVAL_MS = 20;
+const TYPEWRITER_CATCHUP_THRESHOLD = 160;
+const isTypewriterActive = ref(false);
+let typewriterTimer: null | ReturnType<typeof setInterval> = null;
+let reasoningQueue = '';
+let textQueue = '';
+let streamDonePending = false;
+let activeStreamTarget: AiLocalChatMessage | null = null;
+
+const isGenerating = computed(
+  () => stream.isStreaming.value || isTypewriterActive.value,
+);
+
 const activeAssistant = computed<AiAssistantAvailableVO | null>(
   () =>
     assistants.value.find((item) => item.id === selectedAssistantId.value) ??
@@ -147,13 +160,116 @@ const quotaBadgeText = computed(() => {
   return `今日剩余 ${remaining} / ${limitText} 次`;
 });
 
-function scrollToBottom(): void {
+function scrollToBottom(force = false): void {
   void nextTick(() => {
     const el = scrollContainerRef.value;
-    if (el) {
+    if (!el) {
+      return;
+    }
+    const distanceToBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    if (force || distanceToBottom <= 140) {
       el.scrollTop = el.scrollHeight;
     }
   });
+}
+
+function calcTypewriterStep(queueLen: number, draining: boolean): number {
+  if (draining) {
+    return Math.max(4, Math.ceil(queueLen / 8));
+  }
+  if (queueLen > TYPEWRITER_CATCHUP_THRESHOLD) {
+    return Math.max(3, Math.ceil(queueLen / 20));
+  }
+  return queueLen > 40 ? 2 : 1;
+}
+
+function clearTypewriter(flushRemaining = false): void {
+  if (typewriterTimer) {
+    clearInterval(typewriterTimer);
+    typewriterTimer = null;
+  }
+  const target = activeStreamTarget;
+  if (flushRemaining && target) {
+    if (reasoningQueue) {
+      target.reasoningText += reasoningQueue;
+      reasoningQueue = '';
+    }
+    if (textQueue) {
+      target.content += textQueue;
+      textQueue = '';
+    }
+  } else {
+    reasoningQueue = '';
+    textQueue = '';
+  }
+  streamDonePending = false;
+  activeStreamTarget = null;
+  isTypewriterActive.value = false;
+}
+
+function finalizeStreamTarget(target: AiLocalChatMessage): void {
+  target.reasoningStreaming = false;
+  if (reasoningStartMs > 0) {
+    target.reasoningElapsedMs = Date.now() - reasoningStartMs;
+    if (target.content) {
+      target.reasoningCollapsed = true;
+    }
+  }
+  if (target.status === 'streaming') {
+    target.status = 'completed';
+  }
+  clearTypewriter(false);
+  void refreshSessions();
+  void refreshQuotaSummary();
+}
+
+function tickTypewriter(): void {
+  const target = activeStreamTarget;
+  if (!target) {
+    clearTypewriter(false);
+    return;
+  }
+  let updated = false;
+  if (reasoningQueue.length > 0) {
+    const step = calcTypewriterStep(reasoningQueue.length, streamDonePending);
+    const chunk = reasoningQueue.slice(0, step);
+    reasoningQueue = reasoningQueue.slice(step);
+    if (!reasoningStartMs) {
+      reasoningStartMs = Date.now();
+    }
+    target.reasoningStreaming = true;
+    target.reasoningCollapsed = false;
+    target.reasoningText += chunk;
+    target.reasoningElapsedMs = Date.now() - reasoningStartMs;
+    updated = true;
+  } else if (textQueue.length > 0) {
+    if (target.reasoningStreaming) {
+      target.reasoningStreaming = false;
+      if (reasoningStartMs > 0) {
+        target.reasoningElapsedMs = Date.now() - reasoningStartMs;
+        target.reasoningCollapsed = true;
+      }
+    }
+    const step = calcTypewriterStep(textQueue.length, streamDonePending);
+    const chunk = textQueue.slice(0, step);
+    textQueue = textQueue.slice(step);
+    target.content += chunk;
+    updated = true;
+  }
+  if (updated) {
+    scrollToBottom();
+  }
+  if (!reasoningQueue && !textQueue && streamDonePending) {
+    finalizeStreamTarget(target);
+  }
+}
+
+function ensureTypewriterRunning(): void {
+  isTypewriterActive.value = true;
+  if (typewriterTimer) {
+    return;
+  }
+  typewriterTimer = setInterval(tickTypewriter, TYPEWRITER_INTERVAL_MS);
 }
 
 function toggleReasoning(msg: AiLocalChatMessage): void {
@@ -256,7 +372,7 @@ async function loadMetadata(): Promise<void> {
 }
 
 async function selectSession(session: AiSessionVO): Promise<void> {
-  if (!canChat.value || stream.isStreaming.value) {
+  if (!canChat.value || isGenerating.value) {
     return;
   }
   activeSessionId.value = session.id;
@@ -266,7 +382,7 @@ async function selectSession(session: AiSessionVO): Promise<void> {
   try {
     const list = await getAiSessionMessagesApi(session.id);
     messages.value = list.map((item) => mapBackendMessageToLocal(item));
-    scrollToBottom();
+    scrollToBottom(true);
   } catch (error) {
     message.error(resolveAiErrorMessage(error, '加载会话历史失败'));
   } finally {
@@ -278,6 +394,7 @@ async function handleNewSession(): Promise<void> {
   if (!canChat.value) {
     return;
   }
+  clearTypewriter(false);
   await stream.stop(true);
   try {
     const created = await createAiSessionApi({
@@ -348,7 +465,9 @@ async function runStreamTurn(params: {
   messageText?: string;
   regenerateMessageId?: string;
 }): Promise<void> {
+  clearTypewriter(false);
   const target = params.assistantMsg;
+  activeStreamTarget = target;
   reasoningStartMs = 0;
 
   try {
@@ -365,18 +484,15 @@ async function runStreamTurn(params: {
           target.citations = citations;
         },
         onDone: () => {
-          target.reasoningStreaming = false;
-          if (reasoningStartMs > 0) {
-            target.reasoningElapsedMs = Date.now() - reasoningStartMs;
-            target.reasoningCollapsed = true;
+          if (reasoningQueue || textQueue) {
+            streamDonePending = true;
+            ensureTypewriterRunning();
+            return;
           }
-          if (target.status === 'streaming') {
-            target.status = 'completed';
-          }
-          void refreshSessions();
-          void refreshQuotaSummary();
+          finalizeStreamTarget(target);
         },
         onError: (err) => {
+          clearTypewriter(false);
           target.reasoningStreaming = false;
           target.status = 'error';
           target.error = resolveAiErrorMessage(err, '对话生成失败，请稍后重试');
@@ -384,9 +500,10 @@ async function runStreamTurn(params: {
           void refreshQuotaSummary();
         },
         onGuardrailReplaced: (safeText) => {
+          clearTypewriter(false);
           target.content = safeText;
           target.reasoningStreaming = false;
-          scrollToBottom();
+          scrollToBottom(true);
         },
         onMeta: (meta) => {
           if (meta.sessionId) {
@@ -400,14 +517,16 @@ async function runStreamTurn(params: {
           target.retrievedCount = docs.length;
         },
         onReasoning: (delta) => {
+          if (!delta) {
+            return;
+          }
           if (!reasoningStartMs) {
             reasoningStartMs = Date.now();
           }
           target.reasoningStreaming = true;
           target.reasoningCollapsed = false;
-          target.reasoningText += delta;
-          target.reasoningElapsedMs = Date.now() - reasoningStartMs;
-          scrollToBottom();
+          reasoningQueue += delta;
+          ensureTypewriterRunning();
         },
         onResponseHeaders: (hdrs) => {
           if (hdrs.sessionId && !activeSessionId.value) {
@@ -415,19 +534,16 @@ async function runStreamTurn(params: {
           }
         },
         onText: (delta) => {
-          if (target.reasoningStreaming) {
-            target.reasoningStreaming = false;
-            if (reasoningStartMs > 0) {
-              target.reasoningElapsedMs = Date.now() - reasoningStartMs;
-              target.reasoningCollapsed = true;
-            }
+          if (!delta) {
+            return;
           }
-          target.content += delta;
-          scrollToBottom();
+          textQueue += delta;
+          ensureTypewriterRunning();
         },
       },
     );
   } catch (error) {
+    clearTypewriter(false);
     target.reasoningStreaming = false;
     target.status = 'error';
     target.error = resolveAiErrorMessage(error, '对话请求发送失败');
@@ -438,7 +554,7 @@ async function runStreamTurn(params: {
 
 async function handleSendPrompt(rawText?: string): Promise<void> {
   const text = (rawText ?? inputDraft.value).trim();
-  if (!text || !canChat.value || stream.isStreaming.value) {
+  if (!text || !canChat.value || isGenerating.value) {
     return;
   }
   inputDraft.value = '';
@@ -469,13 +585,17 @@ async function handleSendPrompt(rawText?: string): Promise<void> {
     role: 'assistant',
     status: 'streaming',
   };
+  // Vue 3 push 后必须取回数组内 reactive Proxy，避免流式回调写入 raw 对象失去响应性
   messages.value.push(userMsg, assistantMsg);
-  scrollToBottom();
-  await runStreamTurn({ assistantMsg, messageText: text });
+  const reactiveAssistant =
+    messages.value[messages.value.length - 1] ?? assistantMsg;
+  scrollToBottom(true);
+  await runStreamTurn({ assistantMsg: reactiveAssistant, messageText: text });
 }
 
 async function handleStopStream(): Promise<void> {
   const last = lastAssistantMessage.value;
+  clearTypewriter(true);
   await stream.stop(true);
   if (last && last.status === 'streaming') {
     last.status = 'cancelled';
@@ -486,7 +606,7 @@ async function handleStopStream(): Promise<void> {
 
 async function handleRegenerateLast(): Promise<void> {
   const last = lastAssistantMessage.value;
-  if (!last || !activeSessionId.value || stream.isStreaming.value) {
+  if (!last || !activeSessionId.value || isGenerating.value) {
     return;
   }
   const targetMessageId = last.id;
@@ -517,6 +637,7 @@ watch(selectedOverrideModelId, () => {
 watch(
   () => [canChat.value, tenantStore.activeTenantId] as const,
   ([ready]) => {
+    clearTypewriter(false);
     void stream.stop(true);
     activeSessionId.value = '';
     messages.value = [];
@@ -542,6 +663,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  clearTypewriter(false);
   if (copyResetTimer) {
     clearTimeout(copyResetTimer);
     copyResetTimer = null;
@@ -564,19 +686,30 @@ onBeforeUnmount(() => {
         type="warning"
       />
 
-      <div class="flex min-h-0 flex-1 gap-3 overflow-hidden">
+      <div
+        class="border-border bg-card flex min-h-0 flex-1 overflow-hidden rounded-xl border shadow-sm"
+      >
         <!-- 左侧个人会话栏 -->
         <aside
-          class="border-border bg-card flex w-64 shrink-0 flex-col rounded-md border"
+          aria-label="个人对话会话"
+          class="border-border bg-muted/20 flex w-64 shrink-0 flex-col border-r"
         >
-          <div
-            class="border-border flex items-center justify-between border-b px-3 py-2.5"
-          >
-            <span class="text-foreground text-sm font-medium">我的会话</span>
+          <div class="flex flex-col gap-2.5 p-3">
+            <div class="flex items-center justify-between px-1">
+              <span class="text-foreground text-xs font-semibold tracking-wide">
+                个人会话
+              </span>
+              <span
+                v-if="sessions.length > 0"
+                class="text-muted-foreground text-[11px] tabular-nums"
+              >
+                {{ sessions.length }} 条
+              </span>
+            </div>
             <Button
+              block
               data-testid="ai-chat-new-session-btn"
               :disabled="!canChat"
-              size="small"
               type="primary"
               @click="handleNewSession"
             >
@@ -588,7 +721,7 @@ onBeforeUnmount(() => {
           </div>
 
           <div
-            class="flex-1 overflow-y-auto p-2"
+            class="flex-1 overflow-y-auto px-2 pb-3"
             data-testid="ai-chat-session-list"
           >
             <div v-if="sessionsLoading" class="flex justify-center py-8">
@@ -598,20 +731,28 @@ onBeforeUnmount(() => {
               v-else-if="sessions.length === 0"
               description="暂无历史会话"
             />
-            <ul v-else class="m-0 flex list-none flex-col gap-1 p-0">
+            <ul v-else class="m-0 flex list-none flex-col gap-0.5 p-0">
               <li
                 v-for="item in sessions"
                 :key="item.id"
-                class="group flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-2 text-xs transition-colors"
+                class="group relative flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-2 text-[13px] transition-colors"
                 :class="[
                   activeSessionId === item.id
                     ? 'bg-primary/10 text-primary font-medium'
-                    : 'text-foreground hover:bg-muted',
+                    : 'text-foreground hover:bg-muted/80',
                 ]"
                 @click="selectSession(item)"
               >
+                <span
+                  v-if="activeSessionId === item.id"
+                  aria-hidden="true"
+                  class="bg-primary absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-r"
+                ></span>
                 <IconifyIcon
-                  class="size-3.5 shrink-0 opacity-75"
+                  class="size-3.5 shrink-0"
+                  :class="
+                    item.pinned ? 'text-primary' : 'text-muted-foreground'
+                  "
                   :icon="item.pinned ? 'ep:top' : 'ep:chat-dot-round'"
                 />
                 <div class="min-w-0 flex-1">
@@ -629,32 +770,32 @@ onBeforeUnmount(() => {
                 </div>
                 <div
                   v-if="renamingSessionId !== item.id"
-                  class="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100"
+                  class="hidden shrink-0 items-center gap-0.5 group-hover:flex"
                   @click.stop
                 >
                   <button
                     aria-label="置顶或取消置顶会话"
-                    class="text-muted-foreground hover:text-foreground cursor-pointer border-0 bg-transparent p-1"
+                    class="text-muted-foreground hover:bg-background hover:text-primary cursor-pointer rounded border-0 bg-transparent p-1 transition-colors"
                     type="button"
                     @click="togglePinSession(item)"
                   >
-                    <IconifyIcon class="size-3.5" icon="ep:top" />
+                    <IconifyIcon class="size-3" icon="ep:top" />
                   </button>
                   <button
                     aria-label="重命名会话"
-                    class="text-muted-foreground hover:text-foreground cursor-pointer border-0 bg-transparent p-1"
+                    class="text-muted-foreground hover:bg-background hover:text-primary cursor-pointer rounded border-0 bg-transparent p-1 transition-colors"
                     type="button"
                     @click="startRenameSession(item)"
                   >
-                    <IconifyIcon class="size-3.5" icon="ep:edit" />
+                    <IconifyIcon class="size-3" icon="ep:edit" />
                   </button>
                   <button
                     aria-label="删除会话"
-                    class="text-muted-foreground hover:text-destructive cursor-pointer border-0 bg-transparent p-1"
+                    class="text-muted-foreground hover:bg-background hover:text-destructive cursor-pointer rounded border-0 bg-transparent p-1 transition-colors"
                     type="button"
                     @click="handleDeleteSession(item)"
                   >
-                    <IconifyIcon class="size-3.5" icon="ep:delete" />
+                    <IconifyIcon class="size-3" icon="ep:delete" />
                   </button>
                 </div>
               </li>
@@ -663,49 +804,57 @@ onBeforeUnmount(() => {
         </aside>
 
         <!-- 右侧主对话区 -->
-        <main
-          class="border-border bg-card flex min-w-0 flex-1 flex-col overflow-hidden rounded-md border"
-        >
+        <main class="bg-card flex min-w-0 flex-1 flex-col overflow-hidden">
           <header
-            class="border-border flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5"
+            class="border-border/80 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-5 py-2.5"
           >
-            <div class="flex flex-wrap items-center gap-2">
-              <label
-                class="text-muted-foreground text-xs"
-                for="ai-chat-assistant-select"
-              >
-                企业助手
-              </label>
-              <Select
-                id="ai-chat-assistant-select"
-                v-model:value="selectedAssistantId"
-                class="w-48"
-                data-testid="ai-chat-assistant-select"
-                :disabled="!canChat || stream.isStreaming.value"
-                :options="assistantSelectOptions"
-                placeholder="选择企业助手"
-                size="small"
-              />
+            <div class="flex flex-wrap items-center gap-3">
+              <div class="flex items-center gap-1.5">
+                <label
+                  class="text-muted-foreground text-xs"
+                  for="ai-chat-assistant-select"
+                >
+                  助手
+                </label>
+                <Select
+                  id="ai-chat-assistant-select"
+                  v-model:value="selectedAssistantId"
+                  class="w-44"
+                  data-testid="ai-chat-assistant-select"
+                  :disabled="!canChat || isGenerating"
+                  :options="assistantSelectOptions"
+                  placeholder="选择企业助手"
+                  size="small"
+                />
+              </div>
 
-              <label
-                class="text-muted-foreground text-xs"
-                for="ai-chat-model-override"
-              >
-                临时模型
-              </label>
-              <Select
-                id="ai-chat-model-override"
-                v-model:value="selectedOverrideModelId"
-                allow-clear
-                class="w-48"
-                :disabled="!canChat || stream.isStreaming.value"
-                :options="chatModelSelectOptions"
-                placeholder="跟随助手默认"
-                size="small"
-              />
+              <span aria-hidden="true" class="bg-border h-4 w-px"></span>
+
+              <div class="flex items-center gap-1.5">
+                <label
+                  class="text-muted-foreground text-xs"
+                  for="ai-chat-model-override"
+                >
+                  模型
+                </label>
+                <Select
+                  id="ai-chat-model-override"
+                  v-model:value="selectedOverrideModelId"
+                  allow-clear
+                  class="w-44"
+                  :disabled="!canChat || isGenerating"
+                  :options="chatModelSelectOptions"
+                  placeholder="跟随助手默认"
+                  size="small"
+                />
+              </div>
             </div>
 
-            <Tag color="blue" data-testid="ai-chat-quota-badge">
+            <Tag
+              class="rounded-full px-2.5 tabular-nums"
+              color="blue"
+              data-testid="ai-chat-quota-badge"
+            >
               {{ quotaBadgeText }}
             </Tag>
           </header>
@@ -713,96 +862,173 @@ onBeforeUnmount(() => {
           <!-- 消息流区域 -->
           <div
             ref="scrollContainerRef"
-            class="min-h-0 flex-1 overflow-y-auto px-5 py-4"
+            aria-live="polite"
+            class="min-h-0 flex-1 overflow-y-auto px-6 py-6"
             data-testid="ai-chat-messages"
+            role="log"
           >
             <div v-if="messagesLoading" class="flex justify-center py-12">
-              <Spin tip="正在加载会话历史..." />
+              <Spin description="正在加载会话历史..." />
             </div>
 
+            <!-- 空态欢迎页 -->
             <div
               v-else-if="messages.length === 0"
-              class="mx-auto flex h-full max-w-2xl flex-col items-center justify-center gap-4 text-center"
+              class="mx-auto flex h-full max-w-2xl flex-col items-center justify-center gap-6 px-4 text-center"
             >
-              <div class="text-foreground text-base font-medium">
-                {{
-                  activeAssistant?.openingMessage ||
-                  '你好，我是企业 AI 智能助手，请问有什么可以帮您？'
-                }}
+              <div
+                aria-hidden="true"
+                class="bg-primary/10 border-primary/20 text-primary flex size-12 items-center justify-center rounded-2xl border"
+              >
+                <IconifyIcon class="size-6" icon="ep:magic-stick" />
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <h1 class="text-foreground m-0 text-xl font-semibold">
+                  {{ activeAssistant?.assistantName || '企业智能助手' }}
+                </h1>
+                <p class="text-muted-foreground m-0 max-w-lg text-sm leading-6">
+                  {{
+                    activeAssistant?.openingMessage ||
+                    '请输入您的问题，支持检索当前租户可见知识库并给出引用溯源。'
+                  }}
+                </p>
               </div>
               <div
                 v-if="activeAssistant?.suggestedQuestions?.length"
-                class="flex flex-wrap justify-center gap-2"
+                class="grid w-full grid-cols-1 gap-2.5 sm:grid-cols-3"
               >
                 <button
                   v-for="q in activeAssistant.suggestedQuestions"
                   :key="q"
-                  class="border-border bg-muted/40 text-foreground hover:border-primary hover:text-primary cursor-pointer rounded-full border px-3 py-1.5 text-xs transition-colors"
+                  class="border-border bg-muted/30 text-foreground hover:border-primary/50 hover:bg-primary/5 hover:text-primary flex cursor-pointer flex-col items-start rounded-xl border px-3.5 py-3 text-left text-[13px] leading-5 transition-all"
+                  :disabled="!canChat || isGenerating"
                   type="button"
                   @click="handleSendPrompt(q)"
                 >
-                  {{ q }}
+                  <span>{{ q }}</span>
                 </button>
               </div>
             </div>
 
-            <div v-else class="mx-auto flex max-w-4xl flex-col gap-4">
+            <!-- 消息列表 -->
+            <div v-else class="mx-auto flex max-w-4xl flex-col gap-6">
               <article
                 v-for="msg in messages"
                 :key="msg.id"
-                class="flex flex-col gap-2"
-                :class="[msg.role === 'user' ? 'items-end' : 'items-start']"
+                class="group/msg flex items-start gap-3"
+                :class="[msg.role === 'user' ? 'flex-row-reverse' : 'flex-row']"
               >
+                <!-- 头像 -->
                 <div
-                  v-if="msg.role === 'user'"
-                  class="bg-primary text-primary-foreground max-w-[82%] rounded-xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap"
+                  aria-hidden="true"
+                  class="flex size-[30px] shrink-0 items-center justify-center rounded-full"
+                  :class="
+                    msg.role === 'user'
+                      ? 'bg-primary text-primary-foreground text-xs font-medium'
+                      : 'bg-primary/10 text-primary'
+                  "
                 >
-                  {{ msg.content }}
+                  <span v-if="msg.role === 'user'">我</span>
+                  <IconifyIcon v-else class="size-4" icon="ep:magic-stick" />
                 </div>
 
+                <!-- 用户消息体 -->
                 <div
-                  v-else
-                  class="border-border bg-muted/20 flex w-full max-w-[92%] flex-col gap-2 rounded-xl border px-4 py-3"
+                  v-if="msg.role === 'user'"
+                  class="flex max-w-[78%] flex-col items-end gap-1"
                 >
+                  <div
+                    class="bg-primary text-primary-foreground min-w-[48px] rounded-2xl rounded-tr-sm px-4 py-2.5 text-sm leading-6 break-words whitespace-pre-wrap"
+                  >
+                    {{ msg.content }}
+                  </div>
+                  <button
+                    class="text-muted-foreground hover:bg-muted hover:text-foreground inline-flex cursor-pointer items-center gap-1 rounded-md border-0 bg-transparent px-2 py-0.5 text-xs opacity-0 transition-opacity group-hover/msg:opacity-100 focus-within:opacity-100"
+                    type="button"
+                    @click="copyMessageContent(msg)"
+                  >
+                    <IconifyIcon
+                      class="size-3.5"
+                      :icon="
+                        copiedMessageId === msg.id
+                          ? 'ep:check'
+                          : 'ep:copy-document'
+                      "
+                    />
+                    <span>{{
+                      copiedMessageId === msg.id ? '已复制' : '复制'
+                    }}</span>
+                  </button>
+                </div>
+
+                <!-- 助手消息体（无厚重边框，通透排版） -->
+                <div v-else class="flex min-w-0 flex-1 flex-col gap-2 pt-0.5">
                   <!-- 思考链折叠区 -->
                   <div
-                    v-if="msg.reasoningText"
-                    class="border-border bg-card rounded-md border px-3 py-2"
+                    v-if="msg.reasoningText || msg.reasoningStreaming"
+                    class="border-border/80 bg-muted/30 overflow-hidden rounded-xl border"
                   >
                     <button
-                      class="text-muted-foreground hover:text-foreground flex w-full cursor-pointer items-center justify-between border-0 bg-transparent p-0 text-xs font-medium"
+                      :aria-expanded="!msg.reasoningCollapsed"
+                      class="text-muted-foreground hover:bg-muted/60 hover:text-foreground flex w-full cursor-pointer items-center justify-between gap-3 border-0 bg-transparent px-3.5 py-2 text-left text-xs font-medium transition-colors"
                       :data-testid="`ai-chat-reasoning-toggle-${msg.id}`"
                       type="button"
                       @click="toggleReasoning(msg)"
                     >
-                      <span>{{ formatReasoningTitle(msg) }}</span>
-                      <span>{{
-                        msg.reasoningCollapsed ? '展开' : '收起'
-                      }}</span>
+                      <span class="flex items-center gap-2">
+                        <span
+                          v-if="msg.reasoningStreaming"
+                          aria-hidden="true"
+                          class="bg-primary inline-block size-2 animate-pulse rounded-full"
+                        ></span>
+                        <IconifyIcon
+                          v-else
+                          class="text-muted-foreground size-3.5"
+                          icon="ep:magic-stick"
+                        />
+                        <span>{{ formatReasoningTitle(msg) }}</span>
+                      </span>
+                      <span class="text-muted-foreground text-[11px]">
+                        {{ msg.reasoningCollapsed ? '展开' : '收起' }}
+                      </span>
                     </button>
                     <div
                       v-show="!msg.reasoningCollapsed"
-                      class="text-muted-foreground mt-2 text-xs leading-relaxed whitespace-pre-wrap"
+                      class="border-border/70 text-muted-foreground border-t px-3.5 py-2.5 text-xs leading-6 break-words whitespace-pre-wrap"
                     >
-                      {{ msg.reasoningText }}
+                      <span>{{ msg.reasoningText || '正在推理中...' }}</span>
+                      <span
+                        v-if="msg.reasoningStreaming"
+                        aria-hidden="true"
+                        class="ai-chat-cursor"
+                      ></span>
                     </div>
                   </div>
 
-                  <!-- 正文安全 Markdown 渲染 -->
+                  <!-- 等待首字时的柔和三点呼吸动效 -->
+                  <div
+                    v-if="
+                      msg.status === 'streaming' &&
+                      !msg.content &&
+                      !msg.reasoningStreaming
+                    "
+                    class="text-muted-foreground flex items-center gap-2 py-1 text-xs"
+                  >
+                    <span aria-hidden="true" class="ai-chat-thinking-dots">
+                      <span></span><span></span><span></span>
+                    </span>
+                    <span>正在思考并生成回复...</span>
+                  </div>
+
+                  <!-- 正文安全 Markdown 渲染（含尾部流式光标） -->
                   <AiSafeMarkdown
+                    v-else-if="msg.content"
                     :content="msg.content"
+                    :is-streaming="msg.status === 'streaming'"
                     @citation-click="
                       (idx) => handleCitationIndexClick(msg, idx)
                     "
                   />
-
-                  <div
-                    v-if="msg.status === 'streaming' && !msg.content"
-                    class="text-muted-foreground flex items-center gap-2 text-xs"
-                  >
-                    <Spin size="small" />
-                    <span>正在生成回复...</span>
-                  </div>
 
                   <Alert
                     v-if="msg.status === 'error' && msg.error"
@@ -811,54 +1037,72 @@ onBeforeUnmount(() => {
                     type="error"
                   />
 
-                  <!-- 引用来源面板 -->
+                  <!-- 引用来源胶囊面板 -->
                   <div
                     v-if="msg.citations.length > 0"
-                    class="flex flex-wrap gap-1.5 pt-1"
+                    class="flex flex-wrap items-center gap-1.5 pt-1"
                     :data-testid="`ai-chat-citations-panel-${msg.id}`"
                   >
+                    <span class="text-muted-foreground text-[11px] font-medium">
+                      参考来源
+                    </span>
                     <button
                       v-for="cite in msg.citations"
                       :key="`${msg.id}-${cite.index}-${cite.chunkId}`"
-                      class="border-border bg-card text-muted-foreground hover:border-primary hover:text-primary cursor-pointer rounded border px-2 py-0.5 text-xs transition-colors"
+                      class="border-border bg-muted/40 text-primary hover:border-primary/60 hover:bg-primary/10 inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs transition-colors"
                       type="button"
                       @click="openCitationDrawer(cite)"
                     >
-                      [{{ cite.index }}] {{ cite.docName || cite.docId }}
+                      <span class="font-medium tabular-nums">
+                        [{{ cite.index }}]
+                      </span>
+                      <span class="max-w-44 truncate">
+                        {{ cite.docName || cite.docId }}
+                      </span>
                     </button>
                   </div>
 
-                  <!-- 助手消息工具栏 -->
+                  <!-- 助手消息工具栏（末条常显，历史 hover 显现） -->
                   <div
-                    v-if="msg.status !== 'streaming'"
-                    class="flex items-center gap-2 pt-1"
+                    v-if="msg.status !== 'streaming' && msg.content"
+                    class="flex items-center gap-1 pt-0.5 transition-opacity"
+                    :class="
+                      lastAssistantMessage?.id === msg.id
+                        ? 'opacity-100'
+                        : 'opacity-0 group-hover/msg:opacity-100 focus-within:opacity-100'
+                    "
                   >
-                    <Button
-                      size="small"
-                      type="text"
+                    <button
+                      class="text-muted-foreground hover:bg-muted hover:text-foreground inline-flex cursor-pointer items-center gap-1 rounded-md border-0 bg-transparent px-2 py-1 text-xs transition-colors"
+                      type="button"
                       @click="copyMessageContent(msg)"
                     >
-                      <template #icon>
-                        <IconifyIcon class="size-3.5" icon="ep:copy-document" />
-                      </template>
-                      {{ copiedMessageId === msg.id ? '已复制' : '复制' }}
-                    </Button>
-                    <Button
+                      <IconifyIcon
+                        class="size-3.5"
+                        :icon="
+                          copiedMessageId === msg.id
+                            ? 'ep:check'
+                            : 'ep:copy-document'
+                        "
+                      />
+                      <span>{{
+                        copiedMessageId === msg.id ? '已复制' : '复制'
+                      }}</span>
+                    </button>
+                    <button
                       v-if="
                         lastAssistantMessage?.id === msg.id &&
-                        !stream.isStreaming.value &&
+                        !isGenerating &&
                         activeSessionId
                       "
+                      class="text-muted-foreground hover:bg-muted hover:text-primary inline-flex cursor-pointer items-center gap-1 rounded-md border-0 bg-transparent px-2 py-1 text-xs transition-colors"
                       data-testid="ai-chat-regenerate-btn"
-                      size="small"
-                      type="text"
+                      type="button"
                       @click="handleRegenerateLast"
                     >
-                      <template #icon>
-                        <IconifyIcon class="size-3.5" icon="ep:refresh-right" />
-                      </template>
-                      重新生成
-                    </Button>
+                      <IconifyIcon class="size-3.5" icon="ep:refresh-right" />
+                      <span>重新生成</span>
+                    </button>
                     <Tag v-if="msg.status === 'cancelled'" color="warning">
                       已中止
                     </Tag>
@@ -868,41 +1112,58 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <!-- 底部纯文本输入区（首期不开放任何本地文件附件上传） -->
-          <footer class="border-border shrink-0 border-t px-4 py-3">
-            <div class="mx-auto flex max-w-4xl items-end gap-2">
-              <textarea
-                v-model="inputDraft"
-                aria-label="对话消息输入框"
-                class="border-border bg-background text-foreground placeholder:text-muted-foreground focus:border-primary max-h-36 min-h-16 flex-1 resize-y rounded-md border px-3 py-2 text-sm leading-relaxed outline-none"
-                data-testid="ai-chat-input"
-                :disabled="!canChat"
-                placeholder="输入问题，Enter 发送 / Shift+Enter 换行（首期不支持上传临时附件）"
-                rows="2"
-                @compositionend="isComposing = false"
-                @compositionstart="isComposing = true"
-                @keydown="handleInputKeydown"
-              ></textarea>
-              <Button
-                v-if="stream.isStreaming.value"
-                danger
-                data-testid="ai-chat-stop-btn"
-                @click="handleStopStream"
+          <!-- 底部一体式悬浮圆角输入卡片（首期不开放任何本地文件附件上传） -->
+          <footer
+            class="border-border/60 bg-card shrink-0 border-t px-6 pt-3 pb-4"
+          >
+            <div class="mx-auto flex w-full max-w-4xl flex-col gap-1.5">
+              <div
+                class="ai-chat-composer border-border bg-muted/25 flex flex-col rounded-2xl border px-4 pt-3 pb-2.5 transition-all"
               >
-                <template #icon>
-                  <IconifyIcon class="size-4" icon="ep:video-pause" />
-                </template>
-                停止生成
-              </Button>
-              <Button
-                v-else
-                data-testid="ai-chat-send-btn"
-                :disabled="!canChat || !inputDraft.trim()"
-                type="primary"
-                @click="handleSendPrompt()"
-              >
-                发送
-              </Button>
+                <textarea
+                  id="ai-chat-input"
+                  v-model="inputDraft"
+                  aria-label="对话消息输入框"
+                  class="text-foreground placeholder:text-muted-foreground max-h-40 min-h-[44px] w-full resize-none border-0 bg-transparent p-0 text-sm leading-6"
+                  data-testid="ai-chat-input"
+                  :disabled="!canChat"
+                  placeholder="请输入您的问题..."
+                  rows="2"
+                  @compositionend="isComposing = false"
+                  @compositionstart="isComposing = true"
+                  @keydown="handleInputKeydown"
+                ></textarea>
+                <div class="mt-2 flex items-center justify-between gap-2">
+                  <span class="text-muted-foreground text-[11px]">
+                    Enter 发送 · Shift + Enter 换行
+                  </span>
+                  <button
+                    v-if="isGenerating"
+                    class="bg-destructive text-destructive-foreground inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border-0 px-3.5 text-xs font-medium transition-opacity hover:opacity-90"
+                    data-testid="ai-chat-stop-btn"
+                    type="button"
+                    @click="handleStopStream"
+                  >
+                    <IconifyIcon class="size-3.5" icon="ep:video-pause" />
+                    <span>停止生成</span>
+                  </button>
+                  <button
+                    v-else
+                    aria-label="发送消息"
+                    class="bg-primary text-primary-foreground hover:bg-primary/90 disabled:bg-muted disabled:text-muted-foreground inline-flex size-8 cursor-pointer items-center justify-center rounded-full border-0 transition-all disabled:cursor-not-allowed"
+                    data-testid="ai-chat-send-btn"
+                    :disabled="!canChat || !inputDraft.trim()"
+                    title="发送消息 (Enter)"
+                    type="button"
+                    @click="handleSendPrompt()"
+                  >
+                    <IconifyIcon class="size-4" icon="ep:top" />
+                  </button>
+                </div>
+              </div>
+              <p class="text-muted-foreground m-0 text-center text-[11px]">
+                内容由 AI 模型生成，仅供参考，重要业务结论请结合原文引用核实。
+              </p>
             </div>
           </footer>
         </main>
@@ -915,3 +1176,74 @@ onBeforeUnmount(() => {
     </section>
   </Page>
 </template>
+
+<style scoped>
+.ai-chat-composer:focus-within {
+  background-color: hsl(var(--card));
+  border-color: hsl(var(--primary));
+  box-shadow: 0 0 0 3px hsl(var(--primary) / 15%);
+}
+
+.ai-chat-composer textarea,
+.ai-chat-composer textarea:focus,
+.ai-chat-composer textarea:focus-visible {
+  outline: none;
+  border: none;
+  box-shadow: none;
+}
+
+.ai-chat-cursor {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -0.15em;
+  background-color: hsl(var(--primary));
+  border-radius: 1px;
+  animation: ai-chat-cursor-blink 0.9s steps(2, start) infinite;
+}
+
+@keyframes ai-chat-cursor-blink {
+  to {
+    opacity: 0;
+  }
+}
+
+.ai-chat-thinking-dots {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.ai-chat-thinking-dots span {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  background-color: hsl(var(--primary));
+  border-radius: 50%;
+  opacity: 0.4;
+  animation: ai-chat-dot-pulse 1.2s ease-in-out infinite;
+}
+
+.ai-chat-thinking-dots span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.ai-chat-thinking-dots span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes ai-chat-dot-pulse {
+  0%,
+  80%,
+  100% {
+    opacity: 0.3;
+    transform: scale(0.85);
+  }
+
+  40% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+</style>

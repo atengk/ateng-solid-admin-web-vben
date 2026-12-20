@@ -140,6 +140,9 @@ const [Grid, gridApi] = useVbenVxeGrid<
     submitOnEnter: true,
   },
   gridOptions: {
+    cellConfig: {
+      height: 60,
+    },
     columns: createPayNotifyLogColumns(),
     height: 'auto',
     proxyConfig: {
@@ -240,8 +243,11 @@ defineExpose({
         </template>
 
         <template #merchantCode="{ row }">
-          <div class="flex flex-col gap-0.5 leading-tight">
-            <span class="text-foreground font-mono text-xs">
+          <div class="flex min-w-0 flex-col gap-0.5 leading-tight">
+            <span
+              class="text-foreground truncate font-mono text-xs"
+              :title="row.merchantCode || '未知令牌'"
+            >
               {{ row.merchantCode || '未知令牌' }}
             </span>
             <Tag

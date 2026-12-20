@@ -486,11 +486,29 @@ function triggerExternalUrlDownload(url: string, filename: string): void {
   anchor.remove();
 }
 
+function toSafeDocNumber(value: unknown, fallback: number): number {
+  const numeric = Number(value);
+  return Number.isFinite(numeric) && numeric >= 0 ? numeric : fallback;
+}
+
 /** 探测当前运行环境的 Gotenberg 转 PDF 可用性、异步批量开关与安全限制阈值。 */
 export async function getDocCapabilitiesApi(): Promise<DocCapabilitiesVO> {
-  return requestClient.get<DocCapabilitiesVO>(
+  const raw = await requestClient.get<DocCapabilitiesVO>(
     '/admin/ext/document/capabilities',
   );
+  return {
+    ...raw,
+    asyncBatchMaxCount: toSafeDocNumber(raw?.asyncBatchMaxCount, 200),
+    maxPdfInputBytes: toSafeDocNumber(raw?.maxPdfInputBytes, 20 * 1024 * 1024),
+    maxPdfPages: toSafeDocNumber(raw?.maxPdfPages, 100),
+    maxSealBytes: toSafeDocNumber(raw?.maxSealBytes, 2 * 1024 * 1024),
+    maxTemplateBytes: toSafeDocNumber(raw?.maxTemplateBytes, 5 * 1024 * 1024),
+    maxWatermarkTextLength: toSafeDocNumber(raw?.maxWatermarkTextLength, 120),
+    previewImageMaxDpi: toSafeDocNumber(raw?.previewImageMaxDpi, 150),
+    standardRetentionDays: toSafeDocNumber(raw?.standardRetentionDays, 7),
+    syncBatchMaxCount: toSafeDocNumber(raw?.syncBatchMaxCount, 20),
+    trialRetentionHours: toSafeDocNumber(raw?.trialRetentionHours, 24),
+  };
 }
 
 /** 分页查询可见文档模板（含本租户模板及平台共享只读模板）。 */

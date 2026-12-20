@@ -124,7 +124,9 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 flex-col gap-3">
+  <div
+    class="bg-card flex h-full min-h-0 flex-col gap-3 overflow-auto rounded-md p-4"
+  >
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-2">
         <Button

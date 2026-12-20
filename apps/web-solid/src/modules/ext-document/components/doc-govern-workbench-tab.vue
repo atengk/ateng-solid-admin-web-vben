@@ -37,7 +37,6 @@ import {
   RadioButton,
   RadioGroup,
   Select,
-  SelectOption,
   Slider,
   Switch,
   Tag,
@@ -203,6 +202,30 @@ const decryptModalOpen = ref(false);
 
 const selectedRecord = computed(() =>
   recordOptions.value.find((item) => item.id === selectedRecordId.value),
+);
+const recordSelectOptions = computed(() =>
+  recordOptions.value.map((item) => ({
+    label: `${item.artifactFilename || item.recordNo}（${formatDocFileSize(item.artifactFileSize)}）`,
+    value: item.id,
+  })),
+);
+const sealSelectOptions = computed(() =>
+  availableSeals.value.map((seal) => ({
+    label: `${seal.sealName}（${resolveSealScopeLabel(seal.sealScope)}）`,
+    value: seal.id,
+  })),
+);
+const sealMatchModeSelectOptions = [
+  { label: '首次命中', value: 'FIRST' },
+  { label: '末次命中', value: 'LAST' },
+  { label: '全部命中', value: 'ALL' },
+];
+const retentionPolicySelectOptions = computed(() =>
+  RETENTION_POLICY_OPTIONS.map((item) => ({
+    disabled: item.value === 'PERMANENT' && !canUsePermanent.value,
+    label: item.label,
+    value: item.value,
+  })),
 );
 
 const activeSourceLabel = computed(() => {
@@ -818,19 +841,10 @@ onBeforeUnmount(() => {
         v-model:value="selectedRecordId"
         allow-clear
         class="min-w-[320px] flex-1"
+        :options="recordSelectOptions"
         placeholder="选择未清理的有效 PDF 归档记录"
         show-search
-      >
-        <SelectOption
-          v-for="item in recordOptions"
-          :key="item.id"
-          :value="item.id"
-        >
-          {{ item.artifactFilename || item.recordNo }}（{{
-            formatDocFileSize(item.artifactFileSize)
-          }}）
-        </SelectOption>
-      </Select>
+      />
       <Button html-type="button" @click="loadReferenceData">刷新列表</Button>
     </div>
 
@@ -1014,20 +1028,11 @@ onBeforeUnmount(() => {
                 <Select
                   v-model:value="sealForm.sealId"
                   class="w-full"
+                  :options="sealSelectOptions"
                   placeholder="选择受权视觉印章"
                   size="small"
                   @change="handleSealSelectChange"
-                >
-                  <SelectOption
-                    v-for="seal in availableSeals"
-                    :key="seal.id"
-                    :value="seal.id"
-                  >
-                    {{ seal.sealName }}（{{
-                      resolveSealScopeLabel(seal.sealScope)
-                    }}）
-                  </SelectOption>
-                </Select>
+                />
 
                 <RadioGroup v-model:value="sealForm.positionMode" size="small">
                   <RadioButton value="COORDINATE">坐标</RadioButton>
@@ -1071,11 +1076,11 @@ onBeforeUnmount(() => {
                     placeholder="定位关键字，如 盖章处"
                     size="small"
                   />
-                  <Select v-model:value="sealForm.matchMode" size="small">
-                    <SelectOption value="FIRST">首次命中</SelectOption>
-                    <SelectOption value="LAST">末次命中</SelectOption>
-                    <SelectOption value="ALL">全部命中</SelectOption>
-                  </Select>
+                  <Select
+                    v-model:value="sealForm.matchMode"
+                    :options="sealMatchModeSelectOptions"
+                    size="small"
+                  />
                 </div>
 
                 <Input
@@ -1165,16 +1170,12 @@ onBeforeUnmount(() => {
         >
           <div class="flex items-center justify-between gap-2">
             <div class="text-foreground text-xs font-medium">产物保留策略</div>
-            <Select v-model:value="retentionPolicy" class="w-48" size="small">
-              <SelectOption
-                v-for="item in RETENTION_POLICY_OPTIONS"
-                :key="item.value"
-                :disabled="item.value === 'PERMANENT' && !canUsePermanent"
-                :value="item.value"
-              >
-                {{ item.label }}
-              </SelectOption>
-            </Select>
+            <Select
+              v-model:value="retentionPolicy"
+              class="w-48"
+              :options="retentionPolicySelectOptions"
+              size="small"
+            />
           </div>
 
           <Alert

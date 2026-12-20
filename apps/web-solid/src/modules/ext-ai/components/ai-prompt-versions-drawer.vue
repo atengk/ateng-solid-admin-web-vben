@@ -133,7 +133,7 @@ watch(
   <Drawer
     :open="open"
     :title="prompt ? `提示词历史版本：${prompt.promptName}` : '提示词历史版本'"
-    :width="820"
+    :size="820"
     @close="emit('update:open', false)"
   >
     <div data-testid="ai-prompt-versions-drawer">

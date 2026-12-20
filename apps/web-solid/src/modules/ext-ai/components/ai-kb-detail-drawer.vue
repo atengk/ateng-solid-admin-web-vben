@@ -376,7 +376,7 @@ watch(
     :title="
       kb ? `知识库详情：${kb.kbName} (v${kb.activeIndexVersion})` : '知识库详情'
     "
-    :width="820"
+    :size="820"
     @close="emit('update:open', false)"
   >
     <div
