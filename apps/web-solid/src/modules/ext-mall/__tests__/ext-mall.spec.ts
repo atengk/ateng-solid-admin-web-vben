@@ -871,12 +871,12 @@ describe('vben ext-mall 67000 5 views, SKU/block editors, order/after-sale workf
             '[data-testid="mall-orders-phone-hint"]',
           )?.textContent,
         ).toContain(MALL_EXACT_PHONE_HINT);
+        expect(
+          viewCtx.container.querySelector(
+            '[data-testid="mall-order-anomaly-badge-4002"]',
+          ),
+        ).not.toBeNull();
       });
-      expect(
-        viewCtx.container.querySelector(
-          '[data-testid="mall-order-anomaly-badge-4002"]',
-        ),
-      ).not.toBeNull();
       expect(
         viewCtx.container.querySelector(
           '[data-testid="mall-order-ship-btn-4001"]',
