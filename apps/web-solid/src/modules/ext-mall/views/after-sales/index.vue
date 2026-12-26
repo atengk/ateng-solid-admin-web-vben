@@ -6,7 +6,7 @@ import type {
 
 import type { VxeProxyQueryParams } from '#/adapter/vxe-table';
 
-import { computed, ref } from 'vue';
+import { computed, onActivated, onDeactivated, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
 import { Page } from '@vben/common-ui';
@@ -110,6 +110,20 @@ const [Grid, gridApi] = useVbenVxeGrid<
   },
 });
 
+let shouldRefreshOnActivate = false;
+onDeactivated(() => {
+  shouldRefreshOnActivate = true;
+});
+onActivated(() => {
+  if (!shouldRefreshOnActivate) {
+    return;
+  }
+  shouldRefreshOnActivate = false;
+  if (extensionReady.value) {
+    void gridApi.query();
+  }
+});
+
 function openDetailDrawer(row: MallAfterSaleAdminPageItemVO): void {
   activeAfterSaleId.value = row.id;
   detailDrawerOpen.value = true;
@@ -170,6 +184,15 @@ async function handleSyncRefund(
       data-testid="ext-mall-after-sales-page"
     >
       <Grid data-testid="mall-after-sales-table">
+        <template #toolbar-actions>
+          <span
+            class="text-muted-foreground text-xs"
+            data-testid="mall-after-sales-hint"
+          >
+            退货退款确认收货后不会自动回补库存；退款失败单支持再次触发原路退款
+          </span>
+        </template>
+
         <template #afterSaleNo="{ row }">
           <span class="text-foreground font-mono text-xs font-medium">
             {{ row.afterSaleNo }}

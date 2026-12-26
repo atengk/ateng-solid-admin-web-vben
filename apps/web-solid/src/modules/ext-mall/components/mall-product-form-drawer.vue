@@ -683,15 +683,15 @@ watch(
               />
             </div>
 
-            <div
-              class="border-border flex items-center justify-between rounded-md border px-3 py-2"
-            >
+            <div class="flex flex-col gap-1">
               <span class="text-foreground text-xs font-medium">首页推荐</span>
-              <Switch
-                v-model:checked="form.isRecommended"
-                checked-children="推荐"
-                un-checked-children="常规"
-              />
+              <div class="flex h-8 items-center">
+                <Switch
+                  v-model:checked="form.isRecommended"
+                  checked-children="推荐"
+                  un-checked-children="常规"
+                />
+              </div>
             </div>
           </div>
 

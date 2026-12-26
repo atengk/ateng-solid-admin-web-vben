@@ -3,7 +3,7 @@ import type { MallBinaryStatus, MallCategoryTreeVO } from '../../api/mall';
 
 import type { VxeProxyQueryParams } from '#/adapter/vxe-table';
 
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, onActivated, onDeactivated, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
 import { Page } from '@vben/common-ui';
@@ -116,6 +116,20 @@ const [Grid, gridApi] = useVbenVxeGrid<MallCategoryTreeVO>({
       transform: false,
     },
   },
+});
+
+let shouldRefreshOnActivate = false;
+onDeactivated(() => {
+  shouldRefreshOnActivate = true;
+});
+onActivated(() => {
+  if (!shouldRefreshOnActivate) {
+    return;
+  }
+  shouldRefreshOnActivate = false;
+  if (extensionReady.value) {
+    void gridApi.query();
+  }
 });
 
 async function handleToggleExpandAll(): Promise<void> {

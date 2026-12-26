@@ -8,7 +8,7 @@ import type { MallFlatCategoryOption } from '../../mall-helper';
 
 import type { VxeProxyQueryParams } from '#/adapter/vxe-table';
 
-import { computed, onMounted, ref } from 'vue';
+import { computed, onActivated, onDeactivated, onMounted, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
 import { Page } from '@vben/common-ui';
@@ -150,8 +150,21 @@ async function loadCategoryOptions(): Promise<void> {
   }
 }
 
+let shouldRefreshOnActivate = false;
 onMounted(() => {
   void loadCategoryOptions();
+});
+onDeactivated(() => {
+  shouldRefreshOnActivate = true;
+});
+onActivated(() => {
+  if (!shouldRefreshOnActivate) {
+    return;
+  }
+  shouldRefreshOnActivate = false;
+  if (extensionReady.value) {
+    void loadCategoryOptions().then(() => gridApi.query());
+  }
 });
 
 function openCreateDrawer(): void {

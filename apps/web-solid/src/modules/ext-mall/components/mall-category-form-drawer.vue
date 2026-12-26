@@ -255,15 +255,15 @@ watch(
           />
         </div>
 
-        <div
-          class="border-border flex items-center justify-between rounded-md border px-3 py-2"
-        >
+        <div class="flex flex-col gap-1">
           <span class="text-foreground text-xs font-medium">启用状态</span>
-          <Switch
-            v-model:checked="form.enabled"
-            checked-children="启用"
-            un-checked-children="停用"
-          />
+          <div class="flex h-8 items-center">
+            <Switch
+              v-model:checked="form.enabled"
+              checked-children="启用"
+              un-checked-children="停用"
+            />
+          </div>
         </div>
       </div>
     </div>

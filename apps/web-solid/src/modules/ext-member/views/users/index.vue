@@ -7,7 +7,7 @@ import type {
 
 import type { VxeProxyQueryParams } from '#/adapter/vxe-table';
 
-import { computed, ref } from 'vue';
+import { computed, onActivated, onDeactivated, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
 import { Page } from '@vben/common-ui';
@@ -108,6 +108,20 @@ const [Grid, gridApi] = useVbenVxeGrid<
     rowConfig: { isHover: true, keyField: 'id' },
     toolbarConfig: { custom: true, refresh: true, zoom: true },
   },
+});
+
+let shouldRefreshOnActivate = false;
+onDeactivated(() => {
+  shouldRefreshOnActivate = true;
+});
+onActivated(() => {
+  if (!shouldRefreshOnActivate) {
+    return;
+  }
+  shouldRefreshOnActivate = false;
+  if (extensionReady.value) {
+    void gridApi.query();
+  }
 });
 
 function openDetailDrawer(row: MemberAdminPageItemVO): void {
