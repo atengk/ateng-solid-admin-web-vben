@@ -39,6 +39,7 @@ import {
 import {
   CLIENT_DELETE_BOUND_ALERT,
   isClientHasIdentitiesError,
+  isWechatMpClientChannel,
   MEMBER_PERMS,
   normalizeMemberClientSearchQuery,
   resolveClientChannelMeta,
@@ -46,8 +47,9 @@ import {
 
 /**
  * VBen 后台 C 端终端应用配置管理页（ext/member/clients/index · 菜单 66200）：
- * 托管微信小程序等外部客户端凭据（仅展示不可逆掩码），提供只写掩码抽屉、
- * 互斥设默认、探活反馈、实时 Blob 小程序码预览下载与 127010 禁删引导停用。
+ * 托管微信小程序、微信 App、Sign in with Apple 与原生 App 逻辑外壳四渠道客户端配置
+ * （仅展示不可逆掩码），提供只写掩码抽屉、互斥设默认、仅限微信小程序的探活反馈与
+ * 实时 Blob 小程序码预览下载以及 127010 禁删引导停用。
  *
  * @author Ateng
  * @since 2026-12-24
@@ -151,6 +153,9 @@ function openEditDrawer(row: MemberClientVO): void {
 }
 
 function openQrCodeModal(row: MemberClientVO): void {
+  if (!isWechatMpClientChannel(row.channelType)) {
+    return;
+  }
   activeQrClient.value = row;
   qrModalOpen.value = true;
 }
@@ -204,7 +209,11 @@ async function handleSetDefault(row: MemberClientVO): Promise<void> {
 }
 
 async function handleProbe(row: MemberClientVO): Promise<void> {
-  if (!canProbeClient.value || probingId.value === row.id) {
+  if (
+    !canProbeClient.value ||
+    !isWechatMpClientChannel(row.channelType) ||
+    probingId.value === row.id
+  ) {
     return;
   }
   probingId.value = row.id;
@@ -359,7 +368,7 @@ function handleDelete(row: MemberClientVO): void {
               设为默认
             </Button>
             <Button
-              v-if="canProbeClient"
+              v-if="canProbeClient && isWechatMpClientChannel(row.channelType)"
               :data-testid="`member-client-probe-btn-${row.id}`"
               html-type="button"
               :loading="probingId === row.id"
@@ -370,7 +379,7 @@ function handleDelete(row: MemberClientVO): void {
               探活
             </Button>
             <Button
-              v-if="canQrCodeClient"
+              v-if="canQrCodeClient && isWechatMpClientChannel(row.channelType)"
               :data-testid="`member-client-qrcode-btn-${row.id}`"
               html-type="button"
               size="small"

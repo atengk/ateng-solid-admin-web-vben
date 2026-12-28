@@ -234,6 +234,7 @@ function buildSampleMerchant(
     notifyUrl: 'https://pay.example.com/api/pay/notify/wechat/tok_99',
     publicConfig: {
       appId: 'wx1234567890abcdef',
+      appPayAppId: 'wx_native_app_001',
       mchId: '1600000001',
       merchantSerialNumber: 'SERIAL123456',
       verifyMode: 'PUBLIC_KEY',
@@ -810,6 +811,12 @@ describe('vben ext-pay module, 5-tab workbench, masked drawer & sandbox modal', 
           '[data-testid="pay-merchant-readonly-meta"]',
         )?.textContent,
       ).toContain('wx_main');
+      const appPayAppIdInput = document.body.querySelector<HTMLInputElement>(
+        '[data-testid="pay-merchant-wechat-app-pay-appid-input"]',
+      );
+      expect(appPayAppIdInput).not.toBeNull();
+      expect(appPayAppIdInput?.value).toBe('wx_native_app_001');
+
       const autoCertRadio = [
         ...document.body.querySelectorAll<HTMLElement>(
           '.ant-radio-button-wrapper',
@@ -822,8 +829,113 @@ describe('vben ext-pay module, 5-tab workbench, masked drawer & sandbox modal', 
           '[data-testid="pay-merchant-mode-switch-tip"]',
         ),
       ).not.toBeNull();
+
+      payApiMocks.updatePayMerchantApi.mockResolvedValueOnce(
+        buildSampleMerchant(),
+      );
+      document.body
+        .querySelector<HTMLButtonElement>(
+          '[data-testid="pay-merchant-submit-btn"]',
+        )
+        ?.click();
+      await vi.waitFor(() => {
+        expect(payApiMocks.updatePayMerchantApi).toHaveBeenCalledWith(
+          '101',
+          expect.objectContaining({
+            publicConfig: expect.objectContaining({
+              appPayAppId: 'wx_native_app_001',
+              verifyMode: 'AUTO_CERT',
+            }),
+          }),
+        );
+      });
     } finally {
       mounted.unmount();
+    }
+
+    // 非 WECHAT_PAY（ALIPAY / MOCK）隐藏 appPayAppId 且提交载荷不透传该字段
+    const CreateHost = defineComponent({
+      setup() {
+        const [Drawer, drawerApi] = useVbenDrawer({
+          connectedComponent: PayMerchantFormDrawer,
+        });
+        onMounted(() => {
+          drawerApi.setData({ mode: 'create' }).open();
+        });
+        return () => h(Drawer);
+      },
+    });
+    const createMounted = await mountTestComponent(CreateHost);
+    try {
+      await flushUi(80);
+      expect(
+        document.body.querySelector(
+          '[data-testid="pay-merchant-wechat-app-pay-appid-input"]',
+        ),
+      ).not.toBeNull();
+
+      const selectChannel = async (label: string) => {
+        const host = document.body.querySelector<HTMLElement>(
+          '[data-testid="pay-merchant-channel-select"]',
+        );
+        const selector =
+          host?.querySelector<HTMLElement>('.ant-select-selector') ?? host;
+        selector?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+        await vi.waitFor(() => {
+          const target = [
+            ...document.body.querySelectorAll<HTMLElement>(
+              '.ant-select-item-option',
+            ),
+          ].find((el) => el.textContent?.includes(label));
+          expect(target).not.toBeUndefined();
+          target?.click();
+        });
+        await flushUi();
+      };
+
+      await selectChannel('支付宝');
+      expect(
+        document.body.querySelector(
+          '[data-testid="pay-merchant-wechat-app-pay-appid-input"]',
+        ),
+      ).toBeNull();
+
+      await selectChannel('MOCK 模拟');
+      expect(
+        document.body.querySelector(
+          '[data-testid="pay-merchant-wechat-app-pay-appid-input"]',
+        ),
+      ).toBeNull();
+
+      const nameInput = document.body.querySelector<HTMLInputElement>(
+        'input[placeholder*="商城直连微信主商户"]',
+      );
+      const codeInput = document.body.querySelector<HTMLInputElement>(
+        'input[placeholder*="wechat_main"]',
+      );
+      if (nameInput) {
+        nameInput.value = '离线测试商户';
+        nameInput.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      if (codeInput) {
+        codeInput.value = 'mock_no_app_pay';
+        codeInput.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      payApiMocks.createPayMerchantApi.mockResolvedValueOnce(
+        buildSampleMerchant({ channelType: 'MOCK' }),
+      );
+      document.body
+        .querySelector<HTMLButtonElement>(
+          '[data-testid="pay-merchant-submit-btn"]',
+        )
+        ?.click();
+      await vi.waitFor(() => {
+        expect(payApiMocks.createPayMerchantApi).toHaveBeenCalledTimes(1);
+      });
+      const mockPayload = payApiMocks.createPayMerchantApi.mock.calls[0]?.[0];
+      expect('appPayAppId' in (mockPayload?.publicConfig ?? {})).toBe(false);
+    } finally {
+      createMounted.unmount();
     }
   });
 

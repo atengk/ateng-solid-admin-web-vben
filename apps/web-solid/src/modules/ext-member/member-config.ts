@@ -1,10 +1,16 @@
-import type { MemberAdminPageItemVO, MemberClientVO } from './api/member';
+import type {
+  MemberAdminPageItemVO,
+  MemberAppVersionVO,
+  MemberClientVO,
+} from './api/member';
 
 import type { VbenFormSchema } from '#/adapter/form';
 import type { VxeGridPropTypes } from '#/adapter/vxe-table';
 
 import {
   EXACT_PHONE_PLACEHOLDER,
+  MEMBER_APP_PLATFORM_OPTIONS,
+  MEMBER_APP_VERSION_STATUS_OPTIONS,
   MEMBER_CLIENT_CHANNEL_OPTIONS,
   MEMBER_CLIENT_STATUS_OPTIONS,
   MEMBER_REGISTER_CHANNEL_OPTIONS,
@@ -12,7 +18,7 @@ import {
 } from './member-helper';
 
 /**
- * VBen C 端会员中心列表检索表单 Schema 与 VxeTable 列定义工厂（66100 / 66200）。
+ * VBen C 端会员中心列表检索表单 Schema 与 VxeTable 列定义工厂（66100 / 66200 / 66300）。
  *
  * @author Ateng
  * @since 2026-12-24
@@ -286,6 +292,110 @@ export function createMemberClientColumns(): VxeGridPropTypes.Columns<MemberClie
       slots: { default: 'action' },
       title: '操作',
       width: 246,
+    },
+  ];
+}
+
+/* ==================== 66300 版本发布管理 ==================== */
+
+export function createMemberAppVersionSearchSchema(): VbenFormSchema[] {
+  return [
+    {
+      component: 'Select',
+      componentProps: {
+        allowClear: true,
+        options: MEMBER_APP_PLATFORM_OPTIONS.map((item) => ({ ...item })),
+        placeholder: '全部平台',
+      },
+      fieldName: 'platform',
+      label: '运行平台',
+    },
+    {
+      component: 'Select',
+      componentProps: {
+        allowClear: true,
+        options: MEMBER_APP_VERSION_STATUS_OPTIONS.map((item) => ({ ...item })),
+        placeholder: '全部状态',
+      },
+      fieldName: 'status',
+      label: '发布状态',
+    },
+    {
+      component: 'Input',
+      componentProps: {
+        allowClear: true,
+        placeholder: '匹配版本号、更新日志或备注',
+      },
+      fieldName: 'keyword',
+      label: '关键字',
+    },
+  ];
+}
+
+/** 66300 版本发布列表列定义（默认可见列宽总和 1040px <= 1146px）。 */
+export function createMemberAppVersionColumns(): VxeGridPropTypes.Columns<MemberAppVersionVO> {
+  return [
+    { field: 'id', title: '版本 ID', visible: false, width: 176 },
+    {
+      align: 'center',
+      field: 'platform',
+      showOverflow: false,
+      slots: { default: 'platform' },
+      title: '平台',
+      width: 96,
+    },
+    {
+      align: 'left',
+      field: 'versionName',
+      slots: { default: 'versionName' },
+      title: '版本号',
+      width: 116,
+    },
+    {
+      align: 'center',
+      field: 'versionCode',
+      slots: { default: 'versionCode' },
+      title: '构建号',
+      width: 96,
+    },
+    {
+      align: 'center',
+      field: 'minSupportedCode',
+      slots: { default: 'minSupportedCode' },
+      title: '最低兼容',
+      width: 112,
+    },
+    {
+      align: 'left',
+      field: 'downloadUrl',
+      minWidth: 186,
+      slots: { default: 'downloadUrl' },
+      title: '下载/商店链接',
+    },
+    {
+      align: 'center',
+      field: 'status',
+      showOverflow: false,
+      slots: { default: 'status' },
+      title: '状态',
+      width: 100,
+    },
+    {
+      align: 'left',
+      field: 'publishTime',
+      slots: { default: 'publishTime' },
+      title: '发布时间',
+      width: 150,
+    },
+    { field: 'updateLog', minWidth: 180, title: '更新日志', visible: false },
+    { field: 'remark', minWidth: 140, title: '备注', visible: false },
+    {
+      align: 'center',
+      fixed: 'right',
+      showOverflow: false,
+      slots: { default: 'action' },
+      title: '操作',
+      width: 184,
     },
   ];
 }

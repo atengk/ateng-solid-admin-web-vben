@@ -42,6 +42,7 @@ import {
 import {
   ALIPAY_PROD_GATEWAY_URL,
   ALIPAY_SANDBOX_GATEWAY_URL,
+  APP_PAY_APP_ID_PATTERN,
   copyTextToClipboard,
   countUtf8Bytes,
   MERCHANT_CODE_PATTERN,
@@ -95,6 +96,7 @@ interface MerchantFormState {
   signType: string;
   verifyMode: PayWechatVerifyMode;
   wechatAppId: string;
+  wechatAppPayAppId: string;
   wechatPayPublicKey: string;
   wechatPayPublicKeyId: string;
 }
@@ -126,6 +128,7 @@ function createInitialFormState(): MerchantFormState {
     signType: 'RSA2',
     verifyMode: 'PUBLIC_KEY',
     wechatAppId: '',
+    wechatAppPayAppId: '',
     wechatPayPublicKey: '',
     wechatPayPublicKeyId: '',
   };
@@ -237,6 +240,7 @@ function applyDetailToForm(detail: PayMerchantDetailVO): void {
   const wechatMode: PayWechatVerifyMode =
     pub.verifyMode === 'AUTO_CERT' ? 'AUTO_CERT' : 'PUBLIC_KEY';
   formState.wechatAppId = pub.appId ?? detail.appId ?? '';
+  formState.wechatAppPayAppId = pub.appPayAppId ?? '';
   formState.mchId = pub.mchId ?? detail.externalMchId ?? '';
   formState.merchantSerialNumber = pub.merchantSerialNumber ?? '';
   formState.verifyMode = wechatMode;
@@ -359,6 +363,15 @@ function validateForm(): null | string {
     if (!formState.wechatAppId.trim()) {
       return '请输入微信应用 AppId';
     }
+    const trimmedAppPayAppId = formState.wechatAppPayAppId.trim();
+    if (trimmedAppPayAppId) {
+      if (trimmedAppPayAppId.length > 64) {
+        return 'App 支付附加 AppID 长度不能超过 64 个字符';
+      }
+      if (!APP_PAY_APP_ID_PATTERN.test(trimmedAppPayAppId)) {
+        return 'App 支付附加 AppID 须以字母或数字开头，仅限字母、数字、点、下划线或连字符';
+      }
+    }
     if (!formState.mchId.trim()) {
       return '请输入微信直连商户号 mchId';
     }
@@ -461,6 +474,7 @@ function buildPublicConfig(): PayMerchantPublicConfig {
   if (formState.channelType === 'WECHAT_PAY') {
     return {
       appId: trimOrNull(formState.wechatAppId),
+      appPayAppId: trimOrNull(formState.wechatAppPayAppId),
       mchId: trimOrNull(formState.mchId),
       merchantSerialNumber: trimOrNull(formState.merchantSerialNumber),
       notifyBaseUrl,
@@ -731,6 +745,7 @@ const [Drawer, drawerApi] = useVbenDrawer<PayMerchantFormDrawerData>({
           </label>
           <Select
             class="w-full"
+            data-testid="pay-merchant-channel-select"
             :disabled="isEditMode"
             :options="
               PAY_CHANNEL_OPTIONS.map((item) => ({
@@ -769,6 +784,31 @@ const [Drawer, drawerApi] = useVbenDrawer<PayMerchantFormDrawerData>({
                 placeholder="微信商户平台 10 位 mchId"
               />
             </div>
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <label
+              class="text-foreground text-xs font-medium"
+              for="pay-merchant-wechat-app-pay-appid"
+            >
+              App 支付附加 AppID（可选）
+            </label>
+            <Input
+              id="pay-merchant-wechat-app-pay-appid"
+              v-model:value="formState.wechatAppPayAppId"
+              allow-clear
+              autocapitalize="none"
+              autocorrect="off"
+              class="font-mono"
+              data-testid="pay-merchant-wechat-app-pay-appid-input"
+              :maxlength="64"
+              placeholder="可选，原生移动应用 AppID（如 wx9876543210fedcba）"
+              spellcheck="false"
+            />
+            <span class="text-muted-foreground text-xs">
+              同一微信商户号同时支持小程序与原生 App 支付时填写；留空自动回退主
+              AppId。
+            </span>
           </div>
 
           <div class="flex flex-col gap-1.5">

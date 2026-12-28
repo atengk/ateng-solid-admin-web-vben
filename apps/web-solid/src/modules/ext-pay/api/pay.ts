@@ -108,6 +108,8 @@ export type PaySandboxMockEventType = 'ORDER_CLOSED' | 'PAYMENT' | 'REFUND';
 /** 支付商户非敏感公开配置模型。 */
 export interface PayMerchantPublicConfig {
   appId?: null | string;
+  /** 微信 App 支付附加 AppId（仅 WECHAT_PAY 有效，留空回退主 appId）。 */
+  appPayAppId?: null | string;
   certMode?: boolean | null;
   defaultExpireMinutes?: null | number;
   mchId?: null | string;

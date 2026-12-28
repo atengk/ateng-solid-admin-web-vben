@@ -1,4 +1,7 @@
 import type {
+  MemberAppPlatform,
+  MemberAppVersionPageQuery,
+  MemberAppVersionStatus,
   MemberClientChannelType,
   MemberClientPageQuery,
   MemberGenderValue,
@@ -18,7 +21,7 @@ import { formatAvatarInitial, formatMaskedPhone } from '#/utils';
  * @since 2026-12-24
  */
 
-/** 会员中心 10 项细粒度权限编码（1:1 对齐后端菜单种子 66100~66205）。 */
+/** 会员中心 15 项细粒度权限编码（1:1 对齐后端菜单种子 66100~66304）。 */
 export const MEMBER_PERMS = {
   CLIENT_CREATE: 'ext:member:client:create',
   CLIENT_DELETE: 'ext:member:client:delete',
@@ -30,16 +33,30 @@ export const MEMBER_PERMS = {
   USER_LIST: 'ext:member:user:list',
   USER_QUERY: 'ext:member:user:query',
   USER_UPDATE: 'ext:member:user:update',
+  VERSION_CREATE: 'ext:member:version:create',
+  VERSION_DELETE: 'ext:member:version:delete',
+  VERSION_LIST: 'ext:member:version:list',
+  VERSION_PUBLISH: 'ext:member:version:publish',
+  VERSION_UPDATE: 'ext:member:version:update',
 } as const;
 
 /** 会员中心关键业务错误码（独占号段 127000 ~ 127999）。 */
 export const MEMBER_ERROR_CODES = {
+  APP_VERSION_DUPLICATE: 127_030,
+  APP_VERSION_INVALID: 127_031,
+  APP_VERSION_NOT_FOUND: 127_028,
   CLIENT_APP_ID_DUPLICATE: 127_007,
+  CLIENT_CONFIG_INVALID: 127_012,
   CLIENT_HAS_IDENTITIES: 127_010,
   CLIENT_PLATFORM_SHARED_FORBIDDEN: 127_009,
   CLIENT_SECRET_REQUIRED: 127_011,
+  VERSION_PUBLISHED_CANNOT_DELETE: 127_029,
   WECHAT_QRCODE_FAILED: 127_016,
 } as const;
+
+/** 已发布原生 App 版本禁止直接删除提示语。 */
+export const APP_VERSION_PUBLISHED_DELETE_TIP =
+  '已发布版本禁止直接删除，请先下线后再操作';
 
 /** 精确手机号检索统一占位文案。 */
 export const EXACT_PHONE_PLACEHOLDER = '输入完整 11 位手机号精确查询';
@@ -79,15 +96,40 @@ export const MEMBER_REGISTER_CHANNEL_OPTIONS: ReadonlyArray<{
   value: MemberRegisterChannel;
 }> = [
   { label: '微信小程序', value: 'WECHAT_MP' },
+  { label: '微信 App', value: 'WECHAT_APP' },
+  { label: 'Apple 登录', value: 'APPLE' },
   { label: '短信验证码', value: 'SMS' },
   { label: '模拟登录', value: 'MOCK' },
 ];
 
-/** 终端应用渠道类型选项（首期开放微信小程序）。 */
+/** 终端应用四渠道类型选项。 */
 export const MEMBER_CLIENT_CHANNEL_OPTIONS: ReadonlyArray<{
   label: string;
   value: MemberClientChannelType;
-}> = [{ label: '微信小程序', value: 'WECHAT_MP' }];
+}> = [
+  { label: '微信小程序', value: 'WECHAT_MP' },
+  { label: '微信 App', value: 'WECHAT_APP' },
+  { label: 'Apple 登录', value: 'APPLE' },
+  { label: '原生 App 壳', value: 'MOBILE_APP' },
+];
+
+/** 原生 App 运行平台选项。 */
+export const MEMBER_APP_PLATFORM_OPTIONS: ReadonlyArray<{
+  label: string;
+  value: MemberAppPlatform;
+}> = [
+  { label: 'Android', value: 'ANDROID' },
+  { label: 'iOS', value: 'IOS' },
+];
+
+/** 原生 App 版本发布状态筛选选项。 */
+export const MEMBER_APP_VERSION_STATUS_OPTIONS: ReadonlyArray<{
+  label: string;
+  value: MemberAppVersionStatus;
+}> = [
+  { label: '已发布', value: 0 },
+  { label: '草稿/下线', value: 1 },
+];
 
 /** 小程序码目标版本选项。 */
 export const MEMBER_QR_ENV_VERSION_OPTIONS: ReadonlyArray<{
@@ -114,17 +156,32 @@ export interface MemberTagMeta {
 }
 
 const REGISTER_CHANNEL_META: Readonly<Record<string, MemberTagMeta>> = {
+  APPLE: { color: 'default', label: 'Apple 登录' },
   MOCK: { color: 'orange', label: '模拟登录' },
   SMS: { color: 'blue', label: '短信验证码' },
+  WECHAT_APP: { color: 'green', label: '微信 App' },
   WECHAT_MP: { color: 'green', label: '微信小程序' },
 };
 
 const CLIENT_CHANNEL_META: Readonly<Record<string, MemberTagMeta>> = {
-  ALIPAY_MP: { color: 'blue', label: '支付宝小程序' },
   APPLE: { color: 'default', label: 'Apple 登录' },
-  WECHAT_APP: { color: 'green', label: '微信移动应用' },
+  MOBILE_APP: { color: 'blue', label: '原生 App 壳' },
+  WECHAT_APP: { color: 'green', label: '微信 App' },
   WECHAT_MP: { color: 'green', label: '微信小程序' },
 };
+
+const APP_PLATFORM_META: Readonly<Record<string, MemberTagMeta>> = {
+  ANDROID: { color: 'green', label: 'Android' },
+  IOS: { color: 'blue', label: 'iOS' },
+};
+
+const APP_VERSION_STATUS_META: Readonly<Record<number, MemberTagMeta>> = {
+  0: { color: 'success', label: '已发布' },
+  1: { color: 'default', label: '草稿/下线' },
+};
+
+const ALLOWED_APP_DOWNLOAD_URL_PREFIX =
+  /^(?:https|itms-apps|market):\/\/[^\s/]+/i;
 
 const GENDER_LABELS: Readonly<Record<MemberGenderValue, string>> = {
   0: '男',
@@ -164,6 +221,149 @@ export function resolveClientChannelMeta(
       label: key || '未知渠道',
     }
   );
+}
+
+/** 判断终端应用渠道是否为微信小程序（仅 WECHAT_MP 支持探活与小程序码）。 */
+export function isWechatMpClientChannel(channel?: null | string): boolean {
+  return (channel?.trim().toUpperCase() ?? '') === 'WECHAT_MP';
+}
+
+/** 判断终端应用渠道是否使用微信 appSecret 密钥模式（WECHAT_MP / WECHAT_APP）。 */
+export function isWechatSecretClientChannel(channel?: null | string): boolean {
+  const normalized = channel?.trim().toUpperCase() ?? '';
+  return normalized === 'WECHAT_MP' || normalized === 'WECHAT_APP';
+}
+
+/** 判断终端应用渠道是否为 Sign in with Apple。 */
+export function isAppleClientChannel(channel?: null | string): boolean {
+  return (channel?.trim().toUpperCase() ?? '') === 'APPLE';
+}
+
+/** 判断终端应用渠道是否为零密钥原生 App 逻辑外壳。 */
+export function isMobileAppClientChannel(channel?: null | string): boolean {
+  return (channel?.trim().toUpperCase() ?? '') === 'MOBILE_APP';
+}
+
+/** Apple 凭据三件套联动校验入参。 */
+export interface AppleCredentialValidationInput {
+  appleKeyId?: null | string;
+  applePrivateKeyPem?: null | string;
+  appleTeamId?: null | string;
+  /** 编辑态服务端是否已存储 .p8 私钥（允许仅留空私钥保留原值）。 */
+  hasExistingPrivateKey?: boolean;
+}
+
+/**
+ * 校验 Apple 登录凭据三件套：须全空（仅验签模式）或三项全填（启用注销/解绑令牌吊销）。
+ */
+export function validateAppleCredentialGroup(
+  input: AppleCredentialValidationInput,
+): string {
+  const teamId = input.appleTeamId?.trim() ?? '';
+  const keyId = input.appleKeyId?.trim() ?? '';
+  const pem = input.applePrivateKeyPem?.trim() ?? '';
+
+  if (!teamId && !keyId && !pem) {
+    return '';
+  }
+  if (!teamId || !keyId || (!pem && !input.hasExistingPrivateKey)) {
+    return 'Apple Team ID、Key ID 与 .p8 私钥须全空或三项全填';
+  }
+  return '';
+}
+
+/** 解析原生 App 运行平台标签元数据。 */
+export function resolveAppPlatformMeta(
+  platform?: null | string,
+): MemberTagMeta {
+  const key = platform?.trim().toUpperCase() ?? '';
+  return (
+    APP_PLATFORM_META[key] ?? {
+      color: 'default',
+      label: key || '未知平台',
+    }
+  );
+}
+
+/** 解析原生 App 版本发布状态标签元数据。 */
+export function resolveAppVersionStatusMeta(
+  status?: null | number,
+): MemberTagMeta {
+  const normalized = Number(status) === 0 ? 0 : 1;
+  return (
+    APP_VERSION_STATUS_META[normalized] ?? {
+      color: 'default',
+      label: '草稿/下线',
+    }
+  );
+}
+
+/** 校验原生 App 构建号与最低支持构建号（均须为正整数且 minSupportedCode <= versionCode）。 */
+export function validateAppVersionCodes(
+  versionCode?: null | number,
+  minSupportedCode?: null | number,
+): string {
+  if (
+    typeof versionCode !== 'number' ||
+    !Number.isInteger(versionCode) ||
+    versionCode <= 0
+  ) {
+    return '版本构建号必须为正整数';
+  }
+  if (
+    typeof minSupportedCode !== 'number' ||
+    !Number.isInteger(minSupportedCode) ||
+    minSupportedCode <= 0
+  ) {
+    return '最低支持构建号必须为正整数';
+  }
+  if (minSupportedCode > versionCode) {
+    return '最低支持构建号不能大于当前版本构建号';
+  }
+  return '';
+}
+
+/** 校验原生 App 下载/商店跳转链接（仅允许 https://、itms-apps:// 或 market:// 白名单协议）。 */
+export function validateAppDownloadUrl(rawUrl?: null | string): string {
+  const trimmed = rawUrl?.trim() ?? '';
+  if (!trimmed) {
+    return '请输入下载链接或应用商店地址';
+  }
+  if (trimmed.length > 512) {
+    return '下载链接长度不能超过 512 个字符';
+  }
+  if (!ALLOWED_APP_DOWNLOAD_URL_PREFIX.test(trimmed)) {
+    return '下载链接仅允许 https://、itms-apps:// 或 market:// 白名单协议地址';
+  }
+  try {
+    const parsed = new URL(trimmed);
+    const scheme = parsed.protocol.toLowerCase();
+    if (
+      (scheme !== 'https:' &&
+        scheme !== 'itms-apps:' &&
+        scheme !== 'market:') ||
+      !parsed.hostname
+    ) {
+      return '下载链接仅允许 https://、itms-apps:// 或 market:// 白名单协议地址';
+    }
+    return '';
+  } catch {
+    return '下载链接格式不合法，请检查协议与域名';
+  }
+}
+
+/** 判断异常是否命中「已发布版本禁止直接删除（127029）」。 */
+export function isVersionPublishedDeleteError(error: unknown): boolean {
+  if (error instanceof AdminApiError) {
+    return error.code === MEMBER_ERROR_CODES.VERSION_PUBLISHED_CANNOT_DELETE;
+  }
+  if (error && typeof error === 'object' && 'code' in error) {
+    return (
+      (error as { code?: unknown }).code ===
+      MEMBER_ERROR_CODES.VERSION_PUBLISHED_CANNOT_DELETE
+    );
+  }
+  return false;
 }
 
 /** 判断当前工作租户是否为平台默认租户（仅 '0' 允许配置跨租户共享应用）。 */
@@ -282,6 +482,20 @@ export function normalizeMemberClientSearchQuery(
       formValues.channelType,
     ) as MemberClientPageQuery['channelType'],
     clientName: readOptionalTrimmed(formValues.clientName),
+    status: statusVal === 0 || statusVal === 1 ? statusVal : undefined,
+  };
+}
+
+/** 归一化原生 App 版本列表查询条件。 */
+export function normalizeMemberAppVersionSearchQuery(
+  formValues: Record<string, unknown>,
+): Partial<MemberAppVersionPageQuery> {
+  const statusVal = formValues.status;
+  return {
+    keyword: readOptionalTrimmed(formValues.keyword),
+    platform: readOptionalTrimmed(
+      formValues.platform,
+    ) as MemberAppVersionPageQuery['platform'],
     status: statusVal === 0 || statusVal === 1 ? statusVal : undefined,
   };
 }
