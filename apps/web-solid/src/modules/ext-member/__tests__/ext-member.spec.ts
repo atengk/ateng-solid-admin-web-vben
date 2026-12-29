@@ -521,6 +521,7 @@ describe('vben ext-member 66000 dual views, masked drawer, Blob QR preview & zer
     });
     const postSpy = vi
       .spyOn(requestClient, 'post')
+      .mockClear()
       .mockResolvedValueOnce(pngBlob)
       .mockResolvedValueOnce(
         new Blob(
@@ -928,6 +929,7 @@ describe('vben ext-member 66000 dual views, masked drawer, Blob QR preview & zer
 
     const postSpy = vi
       .spyOn(requestClient, 'post')
+      .mockClear()
       .mockResolvedValueOnce(
         new Blob([new Uint8Array([137, 80, 78, 71])], { type: 'image/png' }),
       )
