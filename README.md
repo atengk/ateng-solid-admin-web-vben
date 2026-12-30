@@ -437,6 +437,7 @@ if (res.feedbackToken) {
 
 ## 8. 扩展点与非功能边界
 
+- **可插拔扩展模块自注册（`apps/web-solid/src/modules/ext-*/`）**：可选扩展模块按独立目录组织并通过 `import.meta.glob` 按后端能力声明自注册，现已对称落地含 `ext-desktop`（`68000~68204` 版本发布与终端治理双页）在内的 21 个前端管理扩展（`ext-workspace` 无管理端页面，完整清单见 [`llms.txt`](./llms.txt)）。
 - **新增系统管理业务页面（4 步接入）**：
   1. 在 `apps/web-solid/src/api/system/` 新建域 API 与类型并在 `src/api/index.ts` 桶导出；
   2. 在 `apps/web-solid/src/views/system/<domain>/` 落地页面并按 `<domain>-config.ts` / `<domain>-helper.ts` / `components/` 拆分（保持单 SFC <= 400 行、单 TS <= 500 行）；
