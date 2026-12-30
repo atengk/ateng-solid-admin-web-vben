@@ -70,6 +70,20 @@ export type DocGovernUploadMode =
   | 'SERVER_PROXY';
 export type DocTemplateSourceScope = 'ALL' | 'PLATFORM_SHARED' | 'TENANT';
 export type DocRecordStatus = 'FAILED' | 'SUCCESS';
+export type DocumentPrintPaperSize = 'A4' | 'A5' | 'LETTER' | 'THERMAL_80MM';
+export type DocumentPrintOrientation = 'LANDSCAPE' | 'PORTRAIT';
+
+/** 模板级本机原生打印预设模型（对齐后端 DocPrintPresetDTO） */
+export interface DocPrintPresetDTO {
+  defaultCopies: number;
+  marginBottomMm: number;
+  marginLeftMm: number;
+  marginRightMm: number;
+  marginTopMm: number;
+  maxPrintCount?: null | number;
+  orientation: DocumentPrintOrientation;
+  paperSize: DocumentPrintPaperSize;
+}
 
 export interface DocCapabilitiesVO {
   asyncBatchAvailable: boolean;
@@ -121,6 +135,7 @@ export interface DocTemplatePageItemVO {
   isShared: boolean;
   originalFilename: string;
   platformShared: boolean;
+  printPreset?: DocPrintPresetDTO | null;
   status: number;
   templateCode: string;
   templateName: string;
@@ -154,6 +169,7 @@ export interface DocTemplateUpdateRequest {
   description?: null | string;
   fieldSchema?: DocTemplateFieldSchema[];
   platformShared?: boolean;
+  printPreset?: DocPrintPresetDTO | null;
   templateName: string;
   version?: number;
 }
@@ -395,10 +411,14 @@ export interface DocRecordPageItemVO {
   durationMs: number;
   errorMessage?: null | string;
   id: string;
+  lastPrintedAt?: null | string;
+  lastPrintedBy?: null | string;
   operationType: DocumentOperationType;
   operatorUserId: string;
   operatorUsername: string;
   pageCount: number;
+  printCount?: null | number;
+  printPreset?: DocPrintPresetDTO | null;
   recordNo: string;
   retentionPolicy: DocumentRetentionPolicy;
   sourceFilename?: null | string;

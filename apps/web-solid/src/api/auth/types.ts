@@ -134,21 +134,24 @@ export interface UpdatePasswordRequest {
 
 /** 在线会话分页查询参数 */
 export interface OnlineSessionQuery extends PageQuery {
-  username?: string;
   clientIp?: string;
+  deviceId?: string;
+  loginDevice?: string;
+  username?: string;
 }
 
 /** 在线会话只读展示项 */
 export interface OnlineSessionVO {
-  sessionId: string;
-  tokenMask: string;
+  clientIp?: null | string;
   currentSession: boolean;
+  deviceId?: null | string;
+  loginDevice?: null | string;
+  loginTime?: null | string;
+  nickname: string;
+  sessionId: string;
+  tenantId: string;
+  tokenMask: string;
+  tokenTimeout: number;
   userId: string;
   username: string;
-  nickname: string;
-  tenantId: string;
-  loginDevice?: null | string;
-  clientIp?: null | string;
-  loginTime?: null | string;
-  tokenTimeout: number;
 }

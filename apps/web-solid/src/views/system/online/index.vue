@@ -28,6 +28,7 @@ import {
   isSessionExpiringSoon,
   MAX_ONLINE_SCAN_LIMIT,
   normalizeOnlineSessionQuery,
+  resolveDeviceTagColor,
   SELF_SESSION_PROTECTED_TIP,
 } from './online-helper';
 
@@ -153,7 +154,15 @@ function handleKickout(row: OnlineSessionVO): void {
         </template>
 
         <template #loginDevice="{ row }">
-          <Tag color="default">{{ formatDeviceLabel(row.loginDevice) }}</Tag>
+          <Tag :color="resolveDeviceTagColor(row.loginDevice)">
+            {{ formatDeviceLabel(row.loginDevice) }}
+          </Tag>
+        </template>
+
+        <template #deviceId="{ row }">
+          <span class="text-muted-foreground font-mono">
+            {{ row.deviceId || '--' }}
+          </span>
         </template>
 
         <template #clientIp="{ row }">

@@ -19,6 +19,12 @@ export const CODE_CANNOT_KICKOUT_SELF = 101_007;
 /** 自身会话禁止强退提示文案 */
 export const SELF_SESSION_PROTECTED_TIP = '不可强退当前正在使用的会话';
 
+/** 登录终端筛选下拉选项 */
+export const ONLINE_DEVICE_OPTIONS = [
+  { label: 'PC 网页端', value: 'WEB' },
+  { label: '桌面工作台', value: 'DESKTOP' },
+] as const;
+
 /**
  * 将在线会话令牌剩余有效期（秒）格式化为人类易读时长。
  *
@@ -63,10 +69,30 @@ export function isSessionExpiringSoon(seconds: number): boolean {
 export function formatDeviceLabel(device?: null | string): string {
   const trimmed = device?.trim();
   const normalized = trimmed?.toLowerCase();
-  if (!trimmed || normalized === 'default' || normalized === 'def') {
+  if (
+    !trimmed ||
+    normalized === 'web' ||
+    normalized === 'default' ||
+    normalized === 'def'
+  ) {
     return 'PC 网页端';
   }
+  if (normalized === 'desktop') {
+    return '桌面工作台';
+  }
   return trimmed;
+}
+
+/**
+ * 解析登录终端语义标签配色（桌面工作台高亮为 processing，其余默认中性色）。
+ *
+ * @param device 原始登录终端标识
+ * @returns antdv-next Tag 颜色枚举
+ */
+export function resolveDeviceTagColor(
+  device?: null | string,
+): 'default' | 'processing' {
+  return device?.trim().toLowerCase() === 'desktop' ? 'processing' : 'default';
 }
 
 /**
@@ -98,9 +124,19 @@ export function normalizeOnlineSessionQuery(
     typeof formValues.clientIp === 'string'
       ? formValues.clientIp.trim() || undefined
       : undefined;
+  const loginDevice =
+    typeof formValues.loginDevice === 'string'
+      ? formValues.loginDevice.trim() || undefined
+      : undefined;
+  const deviceId =
+    typeof formValues.deviceId === 'string'
+      ? formValues.deviceId.trim() || undefined
+      : undefined;
 
   return {
     clientIp,
+    deviceId,
+    loginDevice,
     username,
   };
 }

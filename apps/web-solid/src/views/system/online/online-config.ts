@@ -2,6 +2,8 @@ import type { VbenFormSchema } from '#/adapter/form';
 import type { VxeGridPropTypes } from '#/adapter/vxe-table';
 import type { OnlineSessionVO } from '#/api';
 
+import { ONLINE_DEVICE_OPTIONS } from './online-helper';
+
 /**
  * 在线会话治理表格列配置与检索表单 Schema。
  *
@@ -10,7 +12,7 @@ import type { OnlineSessionVO } from '#/api';
  */
 
 /**
- * 构建在线会话平铺检索表单配置（2 项条件不折叠）。
+ * 构建在线会话平铺检索表单配置（3 项条件不折叠）。
  */
 export function createOnlineSessionSearchSchema(): VbenFormSchema[] {
   return [
@@ -34,6 +36,17 @@ export function createOnlineSessionSearchSchema(): VbenFormSchema[] {
       },
       fieldName: 'clientIp',
       label: '客户端 IP',
+    },
+    {
+      component: 'Select',
+      componentProps: {
+        allowClear: true,
+        'data-testid': 'online-query-device',
+        options: ONLINE_DEVICE_OPTIONS.map((item) => ({ ...item })),
+        placeholder: '全部终端',
+      },
+      fieldName: 'loginDevice',
+      label: '登录终端',
     },
   ];
 }
@@ -71,6 +84,13 @@ export function createOnlineSessionColumns(
       slots: { default: 'loginDevice' },
       title: '登录终端',
       width: 120,
+    },
+    {
+      field: 'deviceId',
+      minWidth: 180,
+      slots: { default: 'deviceId' },
+      title: '终端指纹',
+      visible: false,
     },
     {
       field: 'clientIp',

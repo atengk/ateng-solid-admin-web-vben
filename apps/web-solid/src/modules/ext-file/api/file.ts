@@ -21,6 +21,12 @@ export type FileAccessLevel = 'PRIVATE' | 'PUBLIC';
 /** 附件分类字面量（IMAGE / DOCUMENT / TEXT / ARCHIVE / OTHER） */
 export type FileCategory = 'ARCHIVE' | 'DOCUMENT' | 'IMAGE' | 'OTHER' | 'TEXT';
 
+/** 附件业务空间域字面量（LEDGER=后台台账，PERSONAL_DROP=个人快传） */
+export type FileBizScope = 'LEDGER' | 'PERSONAL_DROP';
+
+/** 受控文件外链状态字面量（ACTIVE=生效中，REVOKED=已撤销） */
+export type FileShareStatus = 'ACTIVE' | 'REVOKED';
+
 /** 上传传输协议模式字面量 */
 export type ExtFileUploadMode =
   | 'PRESIGNED_MULTIPART'
@@ -34,6 +40,7 @@ export type ExtFileUrlType = 'PRESIGNED' | 'PUBLIC_DIRECT';
 export interface ExtFileQuery extends PageQuery {
   accessLevel?: FileAccessLevel;
   beginTime?: string;
+  bizScope?: FileBizScope;
   bizType?: string;
   endTime?: string;
   fileCategory?: FileCategory;
@@ -45,7 +52,9 @@ export interface ExtFileQuery extends PageQuery {
 export interface ExtFileVO {
   accessLevel: FileAccessLevel;
   bizId?: null | string;
+  bizScope?: FileBizScope | null;
   bizType?: null | string;
+  contentSha256?: null | string;
   contentType: string;
   createTime: string;
   etag?: null | string;
@@ -119,6 +128,46 @@ export interface FileUploadPartVO {
   partNumber: number;
   uploadedSize: number;
   uploadToken: string;
+}
+
+/** 创建受控文件外链分享请求参数（POST /admin/ext/file/shares） */
+export interface FileShareCreateRequest {
+  expireDays?: number;
+  expireTime?: string;
+  extractCode?: string;
+  fileId: string;
+  maxDownloads?: number;
+  permanent?: boolean;
+}
+
+/** 全租户外链分享治理分页查询参数（GET /admin/ext/file/shares/page） */
+export interface FileSharePageQuery extends PageQuery {
+  fileId?: string;
+  originalName?: string;
+  shareCode?: string;
+  status?: FileShareStatus;
+}
+
+/** 受控文件外链分享列表与创建视图对象（管理列表恒不返回他人明文提取码） */
+export interface FileShareVO {
+  bizScope?: FileBizScope | null;
+  createTime: string;
+  creatorUserId: string;
+  creatorUserName: string;
+  downloadCount: number;
+  expireTime?: null | string;
+  extractCode?: null | string;
+  fileDeleted?: boolean | null;
+  fileExt?: null | string;
+  fileId: string;
+  fileSize?: null | number;
+  hasExtractCode: boolean;
+  id: string;
+  maxDownloads?: null | number;
+  originalName?: null | string;
+  revokedTime?: null | string;
+  shareCode: string;
+  status: FileShareStatus;
 }
 
 const DIRECT_FORBIDDEN_HEADER_NAMES = new Set([
@@ -319,4 +368,43 @@ export async function abortExtFileUploadApi(
   await requestClient.post('/admin/ext/file/upload/abort', {
     uploadToken,
   });
+}
+
+/**
+ * 管理台为当前工作租户下指定附件创建受控外链（需要 `ext:file:share:manage` 权限）。
+ */
+export async function createAdminFileShareApi(
+  data: FileShareCreateRequest,
+): Promise<FileShareVO> {
+  return requestClient.post<FileShareVO>('/admin/ext/file/shares', data);
+}
+
+/**
+ * 管理台分页查询当前工作租户下全部受控外链分享台账（不含他人明文提取码）。
+ */
+export async function getAdminFileSharePageApi(
+  params?: FileSharePageQuery,
+): Promise<PageResult<FileShareVO>> {
+  const page = await requestClient.get<PageResult<FileShareVO>>(
+    '/admin/ext/file/shares/page',
+    { params },
+  );
+  return createPageResult(page?.records, page?.total, {
+    current: page?.current,
+    pages: page?.pages,
+    size: page?.size,
+  });
+}
+
+/**
+ * 管理台强制撤销指定受控外链分享。
+ */
+export async function revokeAdminFileShareApi(id: string): Promise<void> {
+  const trimmed = id.trim();
+  if (!trimmed) {
+    return;
+  }
+  await requestClient.put(
+    `/admin/ext/file/shares/${encodeURIComponent(trimmed)}/revoke`,
+  );
 }

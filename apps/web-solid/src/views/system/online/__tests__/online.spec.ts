@@ -17,12 +17,17 @@ import { registerSolidIcons } from '#/utils';
 
 import SysOnlineView from '../index.vue';
 import {
+  createOnlineSessionColumns,
+  createOnlineSessionSearchSchema,
+} from '../online-config';
+import {
   canKickoutOnlineSession,
   CODE_CANNOT_KICKOUT_SELF,
   formatDeviceLabel,
   formatRemainingTimeout,
   isSessionExpiringSoon,
   normalizeOnlineSessionQuery,
+  resolveDeviceTagColor,
 } from '../online-helper';
 
 const onlineApiMocks = vi.hoisted(() => ({
@@ -48,7 +53,8 @@ function createSampleSessions(): OnlineSessionVO[] {
     {
       clientIp: '10.10.2.15',
       currentSession: true,
-      loginDevice: 'default',
+      deviceId: 'web-fp-00112233',
+      loginDevice: 'WEB',
       loginTime: '2026-11-30 09:00:00',
       nickname: '平台超管',
       sessionId: 'opaque-handle-self',
@@ -61,7 +67,8 @@ function createSampleSessions(): OnlineSessionVO[] {
     {
       clientIp: '10.10.2.99',
       currentSession: false,
-      loginDevice: 'PC',
+      deviceId: 'desktop-mac-99887766',
+      loginDevice: 'DESKTOP',
       loginTime: '2026-11-30 09:40:00',
       nickname: '运维专员',
       sessionId: 'opaque-handle-other',
@@ -141,10 +148,15 @@ describe('/system/online opaque session governance & self-protection', () => {
     expect(isSessionExpiringSoon(300)).toBe(true);
     expect(isSessionExpiringSoon(301)).toBe(false);
 
+    expect(formatDeviceLabel('WEB')).toBe('PC 网页端');
     expect(formatDeviceLabel('default')).toBe('PC 网页端');
     expect(formatDeviceLabel('def')).toBe('PC 网页端');
     expect(formatDeviceLabel(null)).toBe('PC 网页端');
+    expect(formatDeviceLabel('DESKTOP')).toBe('桌面工作台');
     expect(formatDeviceLabel('H5')).toBe('H5');
+
+    expect(resolveDeviceTagColor('DESKTOP')).toBe('processing');
+    expect(resolveDeviceTagColor('WEB')).toBe('default');
 
     expect(canKickoutOnlineSession({ currentSession: true })).toBe(false);
     expect(canKickoutOnlineSession({ currentSession: false })).toBe(true);
@@ -152,12 +164,28 @@ describe('/system/online opaque session governance & self-protection', () => {
     expect(
       normalizeOnlineSessionQuery({
         clientIp: ' 10.10.2.0/24 ',
+        deviceId: ' desktop-mac-01 ',
+        loginDevice: ' DESKTOP ',
         username: ' ops ',
       }),
     ).toEqual({
       clientIp: '10.10.2.0/24',
+      deviceId: 'desktop-mac-01',
+      loginDevice: 'DESKTOP',
       username: 'ops',
     });
+
+    const searchSchema = createOnlineSessionSearchSchema();
+    expect(searchSchema).toHaveLength(3);
+    expect(searchSchema.map((item) => item.fieldName)).toEqual([
+      'username',
+      'clientIp',
+      'loginDevice',
+    ]);
+
+    const columns = createOnlineSessionColumns(true);
+    const deviceIdCol = columns.find((col) => col.field === 'deviceId');
+    expect(deviceIdCol?.visible).toBe(false);
   });
 
   it('displays masked tokens, disables self-session kickout, kicks out other sessions via opaque handle, and surfaces 101007', async () => {
@@ -192,9 +220,12 @@ describe('/system/online opaque session governance & self-protection', () => {
         expect(container.textContent).toContain('f9a2c1****7e3b');
         expect(container.textContent).toContain('当前会话');
         expect(container.textContent).toContain('PC 网页端');
+        expect(container.textContent).toContain('桌面工作台');
         expect(container.textContent).toContain('23小时59分');
         expect(container.textContent).toContain('3分0秒');
         expect(container.textContent).toContain('最近扫描的 2000 条活跃会话');
+        // deviceId 默认隐藏不溢出 1440px 列宽预算
+        expect(container.textContent).not.toContain('desktop-mac-99887766');
       });
 
       // 自身会话强制禁用强退按钮且点击无调用

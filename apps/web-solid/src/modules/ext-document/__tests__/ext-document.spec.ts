@@ -1,6 +1,7 @@
 /* eslint-disable vue/one-component-per-file */
 import type {
   DocCapabilitiesVO,
+  DocRecordDetailVO,
   DocRecordPageItemVO,
   DocRecordPageQuery,
   DocSealOptionVO,
@@ -9,6 +10,7 @@ import type {
   DocTemplateDetailVO,
   DocTemplatePageItemVO,
   DocTemplatePageQuery,
+  DocTemplateUpdateRequest,
 } from '../api/document';
 
 import type { PageResult } from '#/api';
@@ -21,8 +23,10 @@ import { createApp, defineComponent, h, nextTick, ref } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
 import { registerAccessDirective } from '@vben/access';
+import { useVbenDrawer } from '@vben/common-ui';
 import { initStores, useAccessStore } from '@vben/stores';
 
+import { message } from 'antdv-next';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { initComponentAdapter } from '#/adapter/component';
@@ -31,12 +35,15 @@ import { initVbenVxeTable } from '#/adapter/vxe-table';
 import { createPageResult } from '#/api';
 import { normalizeViewComponentPath } from '#/extensions';
 import { setupI18n } from '#/locales';
+import { useTenantStore } from '#/store';
 import { registerSolidIcons } from '#/utils';
 
 import { DOC_PERMS } from '../api/document';
 import DocGovernDecryptModal from '../components/doc-govern-decrypt-modal.vue';
+import DocRecordDetailDrawer from '../components/doc-record-detail-drawer.vue';
 import DocRecordPreviewModal from '../components/doc-record-preview-modal.vue';
 import DocTemplateBatchModal from '../components/doc-template-batch-modal.vue';
+import DocTemplateFormDrawer from '../components/doc-template-form-drawer.vue';
 import {
   createDocRecordColumns,
   createDocSealColumns,
@@ -50,8 +57,10 @@ import {
   DEFAULT_DOC_CAPABILITIES,
   DOC_RESULT_CODE_MESSAGES,
   formatDocFileSize,
+  formatDocPrintPresetSummary,
   isPdfPreviewRecord,
   isValidPdfBlob,
+  normalizeDocPrintPreset,
   parsePageNumbersInput,
   validateBatchDataFile,
   validatePdfUploadFile,
@@ -72,12 +81,15 @@ import ExtDocumentView from '../views/index.vue';
 const ALL_DOC_PERMS = Object.values(DOC_PERMS);
 
 const docApiMocks = vi.hoisted(() => ({
+  createDocTemplateApi:
+    vi.fn<(formData: FormData) => Promise<DocTemplateDetailVO>>(),
   fetchDocRecordPreviewBlobApi:
     vi.fn<(id: string, signal?: AbortSignal) => Promise<Blob>>(),
   fetchDocSealImageBlobApi:
     vi.fn<(id: string, signal?: AbortSignal) => Promise<Blob>>(),
   getAvailableDocSealsApi: vi.fn<() => Promise<DocSealOptionVO[]>>(),
   getDocCapabilitiesApi: vi.fn<() => Promise<DocCapabilitiesVO>>(),
+  getDocRecordDetailApi: vi.fn<(id: string) => Promise<DocRecordDetailVO>>(),
   getDocRecordPageApi:
     vi.fn<
       (params?: DocRecordPageQuery) => Promise<PageResult<DocRecordPageItemVO>>
@@ -94,6 +106,13 @@ const docApiMocks = vi.hoisted(() => ({
         params?: DocTemplatePageQuery,
       ) => Promise<PageResult<DocTemplatePageItemVO>>
     >(),
+  updateDocTemplateApi:
+    vi.fn<
+      (
+        id: string,
+        payload: DocTemplateUpdateRequest,
+      ) => Promise<DocTemplateDetailVO>
+    >(),
 }));
 
 vi.mock('../api/document', async () => {
@@ -101,14 +120,17 @@ vi.mock('../api/document', async () => {
     await vi.importActual<typeof import('../api/document')>('../api/document');
   return {
     ...actual,
+    createDocTemplateApi: docApiMocks.createDocTemplateApi,
     fetchDocRecordPreviewBlobApi: docApiMocks.fetchDocRecordPreviewBlobApi,
     fetchDocSealImageBlobApi: docApiMocks.fetchDocSealImageBlobApi,
     getAvailableDocSealsApi: docApiMocks.getAvailableDocSealsApi,
     getDocCapabilitiesApi: docApiMocks.getDocCapabilitiesApi,
+    getDocRecordDetailApi: docApiMocks.getDocRecordDetailApi,
     getDocRecordPageApi: docApiMocks.getDocRecordPageApi,
     getDocSealPageApi: docApiMocks.getDocSealPageApi,
     getDocTemplateDetailApi: docApiMocks.getDocTemplateDetailApi,
     getDocTemplatePageApi: docApiMocks.getDocTemplatePageApi,
+    updateDocTemplateApi: docApiMocks.updateDocTemplateApi,
   };
 });
 
@@ -231,10 +253,13 @@ function createRecordItem(
     createTime: '2026-12-17 09:00:00',
     durationMs: 320,
     id: '90071992547410201',
+    lastPrintedAt: '2026-12-30 09:30:00',
+    lastPrintedBy: 'docadmin',
     operationType: 'PDF_GOVERN',
     operatorUserId: '100',
     operatorUsername: 'docadmin',
     pageCount: 3,
+    printCount: 3,
     recordNo: 'DOC202612170001',
     retentionPolicy: 'STANDARD',
     status: 'SUCCESS',
@@ -337,6 +362,12 @@ describe('vben ext-document 63000 workbench, blob iframe preview & pure vben gua
     docApiMocks.fetchDocRecordPreviewBlobApi.mockResolvedValue(
       new Blob(['%PDF-1.7 mock'], { type: 'application/pdf' }),
     );
+    docApiMocks.createDocTemplateApi.mockResolvedValue(createTemplateDetail());
+    docApiMocks.updateDocTemplateApi.mockResolvedValue(createTemplateDetail());
+    docApiMocks.getDocRecordDetailApi.mockResolvedValue({
+      ...createRecordItem(),
+      paramsSnapshotJson: '{}',
+    });
   });
 
   afterEach(() => {
@@ -388,9 +419,42 @@ describe('vben ext-document 63000 workbench, blob iframe preview & pure vben gua
   });
 
   it('validates document-helper codes, upload guards, page ranges, PDF coords & blob magic check', async () => {
-    expect(Object.keys(DOC_RESULT_CODE_MESSAGES)).toHaveLength(22);
+    expect(Object.keys(DOC_RESULT_CODE_MESSAGES)).toHaveLength(25);
     expect(DOC_RESULT_CODE_MESSAGES[124_001]).toBeDefined();
     expect(DOC_RESULT_CODE_MESSAGES[124_022]).toBeDefined();
+    expect(DOC_RESULT_CODE_MESSAGES[124_023]).toBeDefined();
+    expect(DOC_RESULT_CODE_MESSAGES[124_024]).toBeDefined();
+    expect(DOC_RESULT_CODE_MESSAGES[124_025]).toBeDefined();
+    expect(
+      normalizeDocPrintPreset({
+        defaultCopies: 2,
+        marginTopMm: 5,
+        maxPrintCount: 10,
+        orientation: 'LANDSCAPE',
+        paperSize: 'THERMAL_80MM',
+      }),
+    ).toEqual({
+      defaultCopies: 2,
+      marginBottomMm: 10,
+      marginLeftMm: 10,
+      marginRightMm: 10,
+      marginTopMm: 5,
+      maxPrintCount: 10,
+      orientation: 'LANDSCAPE',
+      paperSize: 'THERMAL_80MM',
+    });
+    expect(
+      formatDocPrintPresetSummary({
+        defaultCopies: 2,
+        marginBottomMm: 8,
+        marginLeftMm: 8,
+        marginRightMm: 8,
+        marginTopMm: 8,
+        maxPrintCount: 5,
+        orientation: 'LANDSCAPE',
+        paperSize: 'A5',
+      }),
+    ).toBe('A5 · 横向 · 默认 2 份 · 上限 5 次');
     expect(formatDocFileSize(1536)).toBe('1.5 KB');
     expect(formatDocFileSize('2603')).toBe('2.5 KB');
     expect(formatDocFileSize('')).toBe('--');
@@ -565,6 +629,16 @@ describe('vben ext-document 63000 workbench, blob iframe preview & pure vben gua
       expect(
         mounted.container.querySelector('[data-testid="doc-record-table"]'),
       ).not.toBeNull();
+      expect(
+        mounted.container.querySelector(
+          '[data-testid="doc-record-print-count-90071992547410201"]',
+        )?.textContent,
+      ).toContain('3 次');
+      expect(
+        mounted.container.querySelector(
+          '[data-testid="doc-record-last-printed-at-90071992547410201"]',
+        )?.textContent,
+      ).toContain('2026-12-30 09:30:00');
     } finally {
       mounted.unmount();
     }
@@ -713,6 +787,242 @@ describe('vben ext-document 63000 workbench, blob iframe preview & pure vben gua
           '[data-testid="doc-preview-download-guide"]',
         ),
       ).not.toBeNull();
+    } finally {
+      mounted.unmount();
+    }
+  });
+
+  it('aligns printPreset collapsible section, fixes activeTenantId platformShared & null clearing, and shows print stats in DocRecordDetailDrawer', async () => {
+    const noopMessage = () => {};
+    vi.spyOn(message, 'success').mockImplementation(
+      () => noopMessage as unknown as ReturnType<typeof message.success>,
+    );
+
+    docApiMocks.getDocTemplateDetailApi.mockResolvedValueOnce(
+      createTemplateDetail({
+        category: '旧分类',
+        description: '旧说明',
+        printPreset: {
+          defaultCopies: 2,
+          marginBottomMm: 12,
+          marginLeftMm: 12,
+          marginRightMm: 12,
+          marginTopMm: 12,
+          maxPrintCount: 10,
+          orientation: 'LANDSCAPE',
+          paperSize: 'A5',
+        },
+      }),
+    );
+    docApiMocks.getDocRecordDetailApi.mockResolvedValueOnce({
+      ...createRecordItem({
+        lastPrintedAt: '2026-12-30 10:15:00',
+        lastPrintedBy: 'alice',
+        printCount: 4,
+        printPreset: {
+          defaultCopies: 1,
+          marginBottomMm: 10,
+          marginLeftMm: 10,
+          marginRightMm: 10,
+          marginTopMm: 10,
+          maxPrintCount: 5,
+          orientation: 'PORTRAIT',
+          paperSize: 'A4',
+        },
+      }),
+      paramsSnapshotJson: '{}',
+    });
+
+    // 1. 宿主挂载 DocTemplateFormDrawer：验证跨租户观察态隐藏 platformShared、默认折叠 printPreset 与编辑清空提交 null
+    const exposedTemplateDrawerApi = ref<
+      null | ReturnType<typeof useVbenDrawer>[1]
+    >(null);
+    const exposedRecordDrawerApi = ref<
+      null | ReturnType<typeof useVbenDrawer>[1]
+    >(null);
+    const DrawerHost = defineComponent({
+      setup() {
+        const [TemplateDrawer, templateDrawerApi] = useVbenDrawer({
+          connectedComponent: DocTemplateFormDrawer,
+        });
+        const [RecordDrawer, recordDrawerApi] = useVbenDrawer({
+          connectedComponent: DocRecordDetailDrawer,
+        });
+        exposedTemplateDrawerApi.value = templateDrawerApi;
+        exposedRecordDrawerApi.value = recordDrawerApi;
+        return () => h('div', [h(TemplateDrawer), h(RecordDrawer)]);
+      },
+    });
+
+    const mounted = await mountTestComponent(DrawerHost);
+    try {
+      const tenantStore = useTenantStore();
+      // 跨租户观察态（activeTenantId !== '0'）不得显示 platformShared 开关
+      tenantStore.activeTenantId = '100';
+      exposedTemplateDrawerApi.value
+        ?.setData({
+          capabilities: createCapabilities(),
+          mode: 'create',
+        })
+        .open();
+      await flushUi(60);
+
+      expect(
+        document.body.querySelector(
+          '[data-testid="doc-tpl-platform-shared-field"]',
+        ),
+      ).toBeNull();
+      const createPresetSection = document.body.querySelector(
+        '[data-testid="doc-tpl-print-preset-section"]',
+      );
+      expect(createPresetSection).not.toBeNull();
+      expect(createPresetSection?.hasAttribute('open')).toBe(false);
+
+      // 切回平台租户 '0' 并展开打印预设提交新建 printPresetJson
+      tenantStore.activeTenantId = '0';
+      await flushUi(20);
+      expect(
+        document.body.querySelector(
+          '[data-testid="doc-tpl-platform-shared-field"]',
+        ),
+      ).not.toBeNull();
+
+      document.body
+        .querySelector<HTMLElement>(
+          '[data-testid="doc-tpl-print-preset-toggle"]',
+        )
+        ?.click();
+      await flushUi(20);
+      expect(createPresetSection?.hasAttribute('open')).toBe(true);
+
+      document.body
+        .querySelector<HTMLElement>(
+          '[data-testid="doc-tpl-print-preset-enabled"]',
+        )
+        ?.click();
+      await flushUi(20);
+
+      const codeInput =
+        document.body.querySelector<HTMLInputElement>('#tpl-code');
+      const nameInput =
+        document.body.querySelector<HTMLInputElement>('#tpl-name');
+      if (codeInput) {
+        codeInput.value = 'receipt_preset_v1';
+        codeInput.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      if (nameInput) {
+        nameInput.value = '带预设模板';
+        nameInput.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      const fileInput = document.body.querySelector<HTMLInputElement>(
+        '[data-testid="doc-tpl-file-input"]',
+      );
+      if (fileInput) {
+        const mockFile = new File(['docx-bytes'], 'preset.docx', {
+          type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        });
+        Object.defineProperty(fileInput, 'files', {
+          configurable: true,
+          value: [mockFile],
+        });
+        fileInput.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      await flushUi(20);
+
+      exposedTemplateDrawerApi.value?.onConfirm();
+      await flushUi(40);
+      expect(docApiMocks.createDocTemplateApi).toHaveBeenCalledTimes(1);
+      const submittedFd = docApiMocks.createDocTemplateApi.mock
+        .calls[0]?.[0] as FormData;
+      const rawPresetJson = submittedFd.get('printPresetJson');
+      expect(typeof rawPresetJson).toBe('string');
+      expect(JSON.parse(rawPresetJson as string)).toEqual({
+        defaultCopies: 1,
+        marginBottomMm: 10,
+        marginLeftMm: 10,
+        marginRightMm: 10,
+        marginTopMm: 10,
+        maxPrintCount: null,
+        orientation: 'PORTRAIT',
+        paperSize: 'A4',
+      });
+
+      // 2. 编辑模式：默认折叠并回显摘要，清空 category/description 提交 null 及强类型 printPreset
+      await exposedTemplateDrawerApi.value?.close();
+      await flushUi(30);
+      exposedTemplateDrawerApi.value
+        ?.setData({
+          capabilities: createCapabilities(),
+          mode: 'edit',
+          templateId: '90071992547410001',
+        })
+        .open();
+      await flushUi(60);
+
+      const editPresetSection = document.body.querySelector(
+        '[data-testid="doc-tpl-print-preset-section"]',
+      );
+      expect(editPresetSection?.hasAttribute('open')).toBe(false);
+      expect(
+        document.body.querySelector(
+          '[data-testid="doc-tpl-print-preset-badge"]',
+        )?.textContent,
+      ).toContain('A5 · 横向 · 默认 2 份 · 上限 10 次');
+
+      const catInput =
+        document.body.querySelector<HTMLInputElement>('#tpl-cat');
+      const descInput =
+        document.body.querySelector<HTMLTextAreaElement>('#tpl-desc');
+      if (catInput) {
+        catInput.value = '   ';
+        catInput.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      if (descInput) {
+        descInput.value = '';
+        descInput.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      await flushUi(20);
+
+      exposedTemplateDrawerApi.value?.onConfirm();
+      await flushUi(40);
+      expect(docApiMocks.updateDocTemplateApi).toHaveBeenCalledWith(
+        '90071992547410001',
+        expect.objectContaining({
+          category: null,
+          description: null,
+          printPreset: {
+            defaultCopies: 2,
+            marginBottomMm: 12,
+            marginLeftMm: 12,
+            marginRightMm: 12,
+            marginTopMm: 12,
+            maxPrintCount: 10,
+            orientation: 'LANDSCAPE',
+            paperSize: 'A5',
+          },
+        }),
+      );
+
+      // 3. 记录详情抽屉展示打印次数、上限与末次打印时间
+      exposedRecordDrawerApi.value
+        ?.setData({ recordId: '90071992547410201' })
+        .open();
+      await flushUi(60);
+      expect(
+        document.body.querySelector(
+          '[data-testid="doc-record-detail-print-count"]',
+        )?.textContent,
+      ).toContain('4 次');
+      expect(
+        document.body.querySelector(
+          '[data-testid="doc-record-detail-print-count"]',
+        )?.textContent,
+      ).toContain('上限 5 次');
+      expect(
+        document.body.querySelector(
+          '[data-testid="doc-record-detail-last-printed-at"]',
+        )?.textContent,
+      ).toContain('2026-12-30 10:15:00（alice）');
     } finally {
       mounted.unmount();
     }

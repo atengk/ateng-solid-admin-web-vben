@@ -13,6 +13,7 @@ import {
   Descriptions,
   DescriptionsItem,
   Skeleton,
+  Tag,
   Tooltip,
 } from 'antdv-next';
 
@@ -24,8 +25,10 @@ import { preloadDicts } from '#/utils';
 import { getExtFileAccessUrlApi, getExtFileDetailApi } from '../api/file';
 import {
   copyFileAccessUrlText,
+  FILE_PERMS,
   formatFileSize,
   isFilePreviewSupported,
+  resolveBizScopeMeta,
   triggerBrowserFileOpen,
 } from '../file-helper';
 
@@ -54,7 +57,7 @@ const actionLoading = ref(false);
 let openSeq = 0;
 
 const previewSupported = computed(() => isFilePreviewSupported(detail.value));
-const canDownload = computed(() => hasAccessByCodes(['ext:file:download']));
+const canDownload = computed(() => hasAccessByCodes([FILE_PERMS.DOWNLOAD]));
 
 const [Drawer, drawerApi] = useVbenDrawer({
   class: 'w-[720px]',
@@ -111,14 +114,14 @@ async function loadDetail(fileId: string): Promise<void> {
 }
 
 function handlePreview(): void {
-  if (!detail.value || !previewSupported.value) {
+  if (!detail.value || !canDownload.value || !previewSupported.value) {
     return;
   }
   emit('preview', detail.value);
 }
 
 async function handleCopyUrl(): Promise<void> {
-  if (!detail.value || actionLoading.value) {
+  if (!detail.value || !canDownload.value || actionLoading.value) {
     return;
   }
   actionLoading.value = true;
@@ -159,7 +162,10 @@ async function handleDownload(): Promise<void> {
       <Skeleton v-if="loading" active :paragraph="{ rows: 8 }" />
 
       <template v-else-if="detail">
-        <div class="flex flex-wrap items-center justify-end gap-2">
+        <div
+          v-if="canDownload"
+          class="flex flex-wrap items-center justify-end gap-2"
+        >
           <Tooltip
             :title="
               previewSupported
@@ -192,7 +198,6 @@ async function handleDownload(): Promise<void> {
           </Button>
 
           <Button
-            v-if="canDownload"
             data-testid="ext-file-detail-download"
             :loading="actionLoading"
             @click="handleDownload"
@@ -219,6 +224,11 @@ async function handleDownload(): Promise<void> {
           </DescriptionsItem>
           <DescriptionsItem :label="$t('extFile.detailDrawer.accessLevel')">
             <DictTag code="fileAccessLevel" :value="detail.accessLevel" />
+          </DescriptionsItem>
+          <DescriptionsItem :label="$t('extFile.detailDrawer.bizScope')">
+            <Tag :color="resolveBizScopeMeta(detail.bizScope).color">
+              {{ resolveBizScopeMeta(detail.bizScope).label }}
+            </Tag>
           </DescriptionsItem>
           <DescriptionsItem :label="$t('extFile.detailDrawer.fileExt')">
             <span class="font-mono">{{ detail.fileExt || '--' }}</span>
@@ -252,6 +262,14 @@ async function handleDownload(): Promise<void> {
           >
             <span class="break-all font-mono text-xs">
               {{ detail.objectKey }}
+            </span>
+          </DescriptionsItem>
+          <DescriptionsItem
+            :label="$t('extFile.detailDrawer.contentSha256')"
+            :span="2"
+          >
+            <span class="break-all font-mono text-xs">
+              {{ detail.contentSha256 || '--' }}
             </span>
           </DescriptionsItem>
           <DescriptionsItem :label="$t('extFile.detailDrawer.etag')" :span="2">

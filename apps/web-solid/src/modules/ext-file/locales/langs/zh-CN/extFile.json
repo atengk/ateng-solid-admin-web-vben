@@ -1,5 +1,9 @@
 {
   "title": "文件管理",
+  "tabs": {
+    "ledger": "文件台账",
+    "shares": "外链分享"
+  },
   "actions": {
     "upload": "上传文件",
     "batchDelete": "批量删除",
@@ -7,12 +11,16 @@
     "preview": "预览",
     "copyUrl": "复制链接",
     "download": "下载",
+    "share": "分享外链",
+    "revoke": "撤销",
     "delete": "删除",
     "close": "关闭"
   },
   "search": {
     "originalName": "文件名称",
     "originalNamePlaceholder": "请输入文件名称",
+    "bizScope": "文件来源",
+    "bizScopePlaceholder": "全部来源",
     "accessLevel": "访问级别",
     "accessLevelPlaceholder": "全部级别",
     "fileCategory": "文件分类",
@@ -25,6 +33,7 @@
   },
   "columns": {
     "originalName": "文件名称",
+    "bizScope": "来源",
     "fileCategory": "分类",
     "accessLevel": "访问级别",
     "fileExt": "格式",
@@ -46,6 +55,7 @@
     "originalName": "原始文件名",
     "fileCategory": "文件分类",
     "accessLevel": "访问级别",
+    "bizScope": "文件来源",
     "fileExt": "扩展名",
     "fileSize": "文件大小",
     "storageType": "存储驱动",
@@ -55,6 +65,7 @@
     "bizType": "业务类型",
     "bizId": "业务主键",
     "objectKey": "对象存储键",
+    "contentSha256": "SHA-256 摘要",
     "etag": "ETag 校验标签",
     "remark": "备注说明"
   },

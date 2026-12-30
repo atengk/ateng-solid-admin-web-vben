@@ -1,335 +1,156 @@
 <script lang="ts" setup>
-import type { ExtFileQuery, ExtFileVO } from '../api/file';
-
-import type { VxeProxyQueryParams } from '#/adapter/vxe-table';
-
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 import { useAccess } from '@vben/access';
-import { Page, useVbenDrawer, useVbenModal } from '@vben/common-ui';
-import { IconifyIcon } from '@vben/icons';
+import { Page } from '@vben/common-ui';
 
-import { Button, message, Modal, Tooltip } from 'antdv-next';
+import { TabPane, Tabs } from 'antdv-next';
 
-import {
-  buildPageQuery,
-  normalizePageResponse,
-  useVbenVxeGrid,
-} from '#/adapter/vxe-table';
 import { $t } from '#/locales';
-import { preloadDicts } from '#/utils';
 
-import {
-  deleteExtFilesApi,
-  getExtFileAccessUrlApi,
-  getExtFilePageApi,
-} from '../api/file';
-import ExtFileDetailDrawer from '../components/ext-file-detail-drawer.vue';
-import ExtFilePreviewModal from '../components/ext-file-preview-modal.vue';
-import ExtFileUploadModal from '../components/ext-file-upload-modal.vue';
-import {
-  createExtFileColumns,
-  createExtFileSearchSchema,
-} from '../ext-file-config';
-import {
-  copyFileAccessUrlText,
-  formatFileSize,
-  isFilePreviewSupported,
-  MAX_BATCH_DELETE_COUNT,
-  normalizeFileSearchQuery,
-  triggerBrowserFileOpen,
-} from '../file-helper';
+import ExtFileLedgerTab from '../components/ext-file-ledger-tab.vue';
+import ExtFileShareTab from '../components/ext-file-share-tab.vue';
+import { FILE_PERMS } from '../file-helper';
 
 /**
- * 文件与附件管理 VBen 主视图（动态路由 `ext/file/index` -> `src/modules/ext-file/views/index.vue`）：
- * 提供 6 项默认折叠检索、列定制、只读详情抽屉、多形态安全预览、受控链接复制、单文件下载、并发上传及 <=50 批量删除保护。
+ * 文件与附件管理 VBen 双 Tab 控制台（动态路由 `ext/file/index`）：
+ * - Tab 1「文件台账」：支持来源筛选、安全预览、受权下载、创建外链与批量删除；
+ * - Tab 2「外链分享」（仅持有 `ext:file:share:manage` 时可见）：全租户外链保护态监控、复制与撤销。
  *
  * @author Ateng
  * @since 2026-12-04
  */
 defineOptions({ name: 'ExtFileIndex' });
 
+type ExtFileTabKey = 'ledger' | 'shares';
+
 const { hasAccessByCodes } = useAccess();
-const canDownload = computed(() => hasAccessByCodes(['ext:file:download']));
-const canDelete = computed(() => hasAccessByCodes(['ext:file:delete']));
 
-const selectedRows = ref<ExtFileVO[]>([]);
-const selectedIds = computed(() => selectedRows.value.map((row) => row.id));
+const canViewLedger = computed(() => hasAccessByCodes([FILE_PERMS.LIST]));
+const canManageShare = computed(() =>
+  hasAccessByCodes([FILE_PERMS.SHARE_MANAGE]),
+);
 
-const [DetailDrawer, detailDrawerApi] = useVbenDrawer({
-  connectedComponent: ExtFileDetailDrawer,
+const availableTabs = computed<ExtFileTabKey[]>(() => {
+  const tabs: ExtFileTabKey[] = [];
+  if (canViewLedger.value) {
+    tabs.push('ledger');
+  }
+  if (canManageShare.value) {
+    tabs.push('shares');
+  }
+  return tabs;
 });
 
-const [PreviewModal, previewModalApi] = useVbenModal({
-  connectedComponent: ExtFilePreviewModal,
+const activeTab = ref<ExtFileTabKey>('ledger');
+const mountedTabs = ref<Record<ExtFileTabKey, boolean>>({
+  ledger: false,
+  shares: false,
 });
+const shareTabRef = ref<InstanceType<typeof ExtFileShareTab> | null>(null);
 
-const [UploadModal, uploadModalApi] = useVbenModal({
-  connectedComponent: ExtFileUploadModal,
-});
-
-function clearSelection(): void {
-  selectedRows.value = [];
-  void gridApi.grid?.clearCheckboxRow?.();
-}
-
-function syncSelection(): void {
-  selectedRows.value =
-    (gridApi.grid?.getCheckboxRecords?.() as ExtFileVO[] | undefined) ?? [];
-}
-
-const [Grid, gridApi] = useVbenVxeGrid<ExtFileVO, ExtFileQuery>({
-  formOptions: {
-    collapsed: true,
-    collapsedRows: 1,
-    schema: createExtFileSearchSchema(),
-    showCollapseButton: true,
-    submitOnEnter: true,
+watch(
+  availableTabs,
+  (tabs) => {
+    const firstTab = tabs[0];
+    if (!firstTab) {
+      return;
+    }
+    if (!tabs.includes(activeTab.value)) {
+      activeTab.value = firstTab;
+    }
   },
-  gridEvents: {
-    checkboxAll: syncSelection,
-    checkboxChange: syncSelection,
+  { immediate: true },
+);
+
+watch(
+  activeTab,
+  (tab) => {
+    if (!availableTabs.value.includes(tab)) {
+      return;
+    }
+    mountedTabs.value[tab] = true;
   },
-  gridOptions: {
-    checkboxConfig: {
-      reserve: false,
-    },
-    columns: createExtFileColumns(),
-    height: 'auto',
-    proxyConfig: {
-      ajax: {
-        query: async (
-          params: VxeProxyQueryParams,
-          formValues: Record<string, unknown>,
-        ) => {
-          clearSelection();
-          const filters = normalizeFileSearchQuery(formValues);
-          const query = buildPageQuery(
-            params,
-            filters as Record<string, unknown>,
-          );
-          const [page] = await Promise.all([
-            getExtFilePageApi(query as ExtFileQuery),
-            preloadDicts(['fileCategory', 'fileAccessLevel']),
-          ]);
-          return normalizePageResponse(page);
-        },
-      },
-    },
-    rowConfig: {
-      isHover: true,
-      keyField: 'id',
-    },
-    toolbarConfig: {
-      custom: true,
-      refresh: true,
-      zoom: true,
-    },
-  },
-});
+  { immediate: true },
+);
 
-function openUploadModal(): void {
-  uploadModalApi.open();
-}
-
-function openDetailDrawer(row: ExtFileVO): void {
-  detailDrawerApi.setData({ fileId: row.id }).open();
-}
-
-function openPreviewModal(row: ExtFileVO): void {
-  if (!isFilePreviewSupported(row)) {
-    return;
+async function handleShareCreated(): Promise<void> {
+  if (mountedTabs.value.shares && shareTabRef.value) {
+    await shareTabRef.value.refresh();
   }
-  previewModalApi.setData({ file: row }).open();
-}
-
-async function handleCopyUrl(row: ExtFileVO): Promise<void> {
-  const access = await getExtFileAccessUrlApi(row.id, 'inline');
-  await copyFileAccessUrlText(access);
-}
-
-async function handleDownload(row: ExtFileVO): Promise<void> {
-  if (!canDownload.value) {
-    return;
-  }
-  const access = await getExtFileAccessUrlApi(row.id, 'attachment');
-  triggerBrowserFileOpen(access.url, row.originalName, false);
-}
-
-function confirmAndDelete(
-  ids: string[],
-  content: string,
-  successText: string,
-): void {
-  Modal.confirm({
-    cancelText: '取消',
-    content,
-    okButtonProps: { danger: true },
-    okText: '确认删除',
-    onOk: async () => {
-      await deleteExtFilesApi(ids);
-      message.success(successText);
-      clearSelection();
-      await gridApi.query();
-    },
-    title: '确认删除文件',
-  });
-}
-
-function handleSingleDelete(row: ExtFileVO): void {
-  confirmAndDelete(
-    [row.id],
-    `确认删除文件【${row.originalName}】吗？对象存储文件一并清理后不可恢复。`,
-    `已删除文件【${row.originalName}】`,
-  );
-}
-
-function handleBatchDelete(): void {
-  const ids = selectedIds.value;
-  if (ids.length === 0) {
-    return;
-  }
-  if (ids.length > MAX_BATCH_DELETE_COUNT) {
-    message.warning(
-      $t('extFile.messages.batchDeleteLimit', {
-        count: ids.length,
-        max: MAX_BATCH_DELETE_COUNT,
-      }),
-    );
-    return;
-  }
-  confirmAndDelete(
-    ids,
-    `确认批量删除已选中的 ${ids.length} 个文件吗？清理后不可恢复。`,
-    `已删除选中的 ${ids.length} 个文件`,
-  );
-}
-
-async function handleUploaded(): Promise<void> {
-  clearSelection();
-  await gridApi.query();
 }
 </script>
 
 <template>
   <Page auto-content-height>
-    <div class="h-full" data-testid="ext-file-page">
-      <Grid>
-        <template #toolbar-actions>
-          <div class="flex flex-wrap items-center gap-2">
-            <Button
-              v-access:code="['ext:file:upload']"
-              data-testid="ext-file-upload-btn"
-              type="primary"
-              @click="openUploadModal"
-            >
-              <template #icon>
-                <IconifyIcon class="size-4" icon="ep:upload" />
-              </template>
-              {{ $t('extFile.actions.upload') }}
-            </Button>
+    <div
+      v-if="availableTabs.length > 0"
+      class="flex h-full min-h-0 flex-col gap-3 overflow-hidden"
+      data-testid="ext-file-page"
+    >
+      <div class="bg-card shrink-0 rounded-md px-4 pt-1">
+        <Tabs
+          v-model:active-key="activeTab"
+          class="ext-file-tabs"
+          data-testid="ext-file-tabs"
+        >
+          <TabPane v-if="canViewLedger" key="ledger">
+            <template #tab>
+              <span data-testid="ext-file-tab-ledger">
+                {{ $t('extFile.tabs.ledger') }}
+              </span>
+            </template>
+          </TabPane>
 
-            <Button
-              v-access:code="['ext:file:delete']"
-              danger
-              data-testid="ext-file-batch-delete-btn"
-              :disabled="selectedIds.length === 0"
-              @click="handleBatchDelete"
-            >
-              <template #icon>
-                <IconifyIcon class="size-4" icon="ep:delete" />
-              </template>
-              {{ $t('extFile.actions.batchDelete')
-              }}{{ selectedIds.length > 0 ? ` (${selectedIds.length})` : '' }}
-            </Button>
-          </div>
-        </template>
+          <TabPane v-if="canManageShare" key="shares">
+            <template #tab>
+              <span data-testid="ext-file-tab-shares">
+                {{ $t('extFile.tabs.shares') }}
+              </span>
+            </template>
+          </TabPane>
+        </Tabs>
+      </div>
 
-        <template #originalName="{ row }">
-          <Button
-            class="h-auto max-w-full p-0 text-left font-medium"
-            type="link"
-            @click="openDetailDrawer(row)"
-          >
-            <span class="block truncate" :title="row.originalName">
-              {{ row.originalName }}
-            </span>
-          </Button>
-        </template>
+      <div class="min-h-0 flex-1 overflow-hidden">
+        <div
+          v-if="canViewLedger && mountedTabs.ledger"
+          v-show="activeTab === 'ledger'"
+          class="h-full"
+        >
+          <ExtFileLedgerTab @share-created="handleShareCreated" />
+        </div>
 
-        <template #fileSize="{ row }">
-          <span class="font-mono tabular-nums text-muted-foreground">
-            {{ formatFileSize(row.fileSize) }}
-          </span>
-        </template>
+        <div
+          v-if="canManageShare && mountedTabs.shares"
+          v-show="activeTab === 'shares'"
+          class="h-full"
+        >
+          <ExtFileShareTab ref="shareTabRef" />
+        </div>
+      </div>
+    </div>
 
-        <template #actions="{ row }">
-          <div
-            class="inline-flex items-center justify-center gap-1 whitespace-nowrap"
-          >
-            <Button
-              data-testid="ext-file-row-detail"
-              size="small"
-              type="link"
-              @click="openDetailDrawer(row)"
-            >
-              {{ $t('extFile.actions.detail') }}
-            </Button>
-
-            <Tooltip
-              :title="
-                isFilePreviewSupported(row)
-                  ? ''
-                  : $t('extFile.messages.unsupportedPreviewTip')
-              "
-            >
-              <Button
-                data-testid="ext-file-row-preview"
-                :disabled="!isFilePreviewSupported(row)"
-                size="small"
-                type="link"
-                @click="openPreviewModal(row)"
-              >
-                {{ $t('extFile.actions.preview') }}
-              </Button>
-            </Tooltip>
-
-            <Button
-              data-testid="ext-file-row-copy"
-              size="small"
-              type="link"
-              @click="handleCopyUrl(row)"
-            >
-              {{ $t('extFile.actions.copyUrl') }}
-            </Button>
-
-            <Button
-              v-if="canDownload"
-              data-testid="ext-file-row-download"
-              size="small"
-              type="link"
-              @click="handleDownload(row)"
-            >
-              {{ $t('extFile.actions.download') }}
-            </Button>
-
-            <Button
-              v-if="canDelete"
-              danger
-              data-testid="ext-file-row-delete"
-              size="small"
-              type="link"
-              @click="handleSingleDelete(row)"
-            >
-              {{ $t('extFile.actions.delete') }}
-            </Button>
-          </div>
-        </template>
-      </Grid>
-
-      <DetailDrawer @preview="openPreviewModal" />
-      <PreviewModal />
-      <UploadModal @uploaded="handleUploaded" />
+    <div
+      v-else
+      class="bg-card text-muted-foreground flex h-full items-center justify-center rounded-md p-8 text-sm"
+      data-testid="ext-file-no-access"
+    >
+      当前账号暂无文件管理访问权限。
     </div>
   </Page>
 </template>
+
+<style scoped>
+.ext-file-tabs :deep(.ant-tabs-nav) {
+  margin-bottom: 0;
+}
+
+.ext-file-tabs :deep(.ant-tabs-nav::before) {
+  border-bottom: none;
+}
+
+.ext-file-tabs :deep(.ant-tabs-content-holder) {
+  display: none;
+}
+</style>

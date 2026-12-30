@@ -202,6 +202,31 @@ async function handleDownload(): Promise<void> {
               （到期：{{ detail.artifactExpireTime }}）
             </span>
           </DescriptionsItem>
+          <DescriptionsItem label="打印次数">
+            <span
+              class="tabular-nums"
+              data-testid="doc-record-detail-print-count"
+            >
+              {{ detail.printCount ?? 0 }} 次
+              <template v-if="detail.printPreset?.maxPrintCount">
+                / 上限 {{ detail.printPreset.maxPrintCount }} 次
+              </template>
+            </span>
+          </DescriptionsItem>
+          <DescriptionsItem label="末次打印时间">
+            <span
+              class="tabular-nums"
+              data-testid="doc-record-detail-last-printed-at"
+            >
+              {{
+                detail.lastPrintedAt
+                  ? detail.lastPrintedBy
+                    ? `${detail.lastPrintedAt}（${detail.lastPrintedBy}）`
+                    : detail.lastPrintedAt
+                  : '--'
+              }}
+            </span>
+          </DescriptionsItem>
           <DescriptionsItem label="追踪号 traceId">
             <span class="break-all font-mono text-xs">{{
               detail.traceId || '--'

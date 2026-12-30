@@ -381,7 +381,7 @@ export function createDocRecordSearchSchema(): VbenFormSchema[] {
   ];
 }
 
-/** Tab 4：生成与治理台账列配置（含操作人列总宽 1124px ≤ 1146px）。 */
+/** Tab 4：生成与治理台账列配置（含操作人列总宽 1142px ≤ 1146px）。 */
 export function createDocRecordColumns(
   canListAll: boolean,
 ): VxeGridPropTypes.Columns<DocRecordPageItemVO> {
@@ -392,7 +392,7 @@ export function createDocRecordColumns(
       field: 'recordNo',
       slots: { default: 'recordNo' },
       title: '记录编号',
-      width: 162,
+      width: 146,
     },
     {
       align: 'center',
@@ -400,12 +400,12 @@ export function createDocRecordColumns(
       showOverflow: false,
       slots: { default: 'operationType' },
       title: '操作类型',
-      width: 108,
+      width: 106,
     },
     {
       align: 'left',
       field: 'artifactFilename',
-      minWidth: 160,
+      minWidth: 136,
       slots: { default: 'artifactFilename' },
       title: '产物 / 源文件名',
     },
@@ -421,7 +421,7 @@ export function createDocRecordColumns(
       field: 'operatorUsername',
       title: '操作人',
       visible: canListAll,
-      width: 96,
+      width: 92,
     },
     {
       align: 'center',
@@ -429,6 +429,7 @@ export function createDocRecordColumns(
       showOverflow: false,
       slots: { default: 'retentionPolicy' },
       title: '保留期',
+      visible: false,
       width: 88,
     },
     {
@@ -437,13 +438,28 @@ export function createDocRecordColumns(
       showOverflow: false,
       slots: { default: 'artifactCleaned' },
       title: '产物状态',
-      width: 88,
+      width: 84,
+    },
+    {
+      align: 'right',
+      field: 'printCount',
+      slots: { default: 'printCount' },
+      title: '打印次数',
+      width: 78,
+    },
+    {
+      align: 'center',
+      field: 'lastPrintedAt',
+      slots: { default: 'lastPrintedAt' },
+      title: '末次打印时间',
+      width: 144,
     },
     {
       align: 'right',
       field: 'artifactFileSize',
       slots: { default: 'artifactFileSize' },
       title: '大小',
+      visible: false,
       width: 84,
     },
     {
@@ -472,7 +488,7 @@ export function createDocRecordColumns(
       field: 'createTime',
       slots: { default: 'createTime' },
       title: '创建时间',
-      width: 138,
+      width: 144,
     },
     {
       align: 'center',
@@ -480,7 +496,7 @@ export function createDocRecordColumns(
       showOverflow: false,
       slots: { default: 'actions' },
       title: '操作',
-      width: 216,
+      width: 212,
     },
   ];
 }

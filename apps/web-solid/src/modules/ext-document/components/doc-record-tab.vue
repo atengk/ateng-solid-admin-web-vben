@@ -168,6 +168,29 @@ defineExpose({
           </Tag>
         </template>
 
+        <template #printCount="{ row }">
+          <span
+            :class="
+              (row.printCount ?? 0) > 0
+                ? 'text-foreground font-medium'
+                : 'text-muted-foreground'
+            "
+            class="text-xs tabular-nums"
+            :data-testid="`doc-record-print-count-${row.id}`"
+          >
+            {{ row.printCount ?? 0 }} 次
+          </span>
+        </template>
+
+        <template #lastPrintedAt="{ row }">
+          <span
+            class="text-muted-foreground text-xs tabular-nums"
+            :data-testid="`doc-record-last-printed-at-${row.id}`"
+          >
+            {{ row.lastPrintedAt || '--' }}
+          </span>
+        </template>
+
         <template #artifactFileSize="{ row }">
           <span class="text-muted-foreground text-xs tabular-nums">
             {{ formatDocFileSize(row.artifactFileSize) }}
