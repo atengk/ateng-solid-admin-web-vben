@@ -355,6 +355,22 @@ describe('vben pluggable extension architecture, view resolver, slots & guards',
       '/ext/member/versions/index.vue',
     );
     expect(
+      normalizeViewComponentPath(
+        '../modules/ext-desktop/views/releases/index.vue',
+      ),
+    ).toBe('/ext/desktop/releases/index.vue');
+    expect(normalizeViewComponentPath('ext/desktop/releases/index')).toBe(
+      '/ext/desktop/releases/index.vue',
+    );
+    expect(
+      normalizeViewComponentPath(
+        '../modules/ext-desktop/views/devices/index.vue',
+      ),
+    ).toBe('/ext/desktop/devices/index.vue');
+    expect(normalizeViewComponentPath('ext/desktop/devices/index')).toBe(
+      '/ext/desktop/devices/index.vue',
+    );
+    expect(
       normalizeViewComponentPath('../modules/ext-auth-mfa/views/index.vue'),
     ).toBe('/ext/auth-mfa/index.vue');
     expect(normalizeViewComponentPath('ext/auth-mfa/index')).toBe(
@@ -391,6 +407,8 @@ describe('vben pluggable extension architecture, view resolver, slots & guards',
         '../modules/ext-ai/views/quota/index.vue': stubView,
         '../modules/ext-auth-mfa/views/index.vue': stubView,
         '../modules/ext-demo/views/item/index.vue': stubView,
+        '../modules/ext-desktop/views/devices/index.vue': stubView,
+        '../modules/ext-desktop/views/releases/index.vue': stubView,
         '../modules/ext-document/views/index.vue': stubView,
         '../modules/ext-file/views/index.vue': stubView,
         '../modules/ext-member/views/clients/index.vue': stubView,
@@ -411,6 +429,8 @@ describe('vben pluggable extension architecture, view resolver, slots & guards',
     expect(pageMap['/ext/auth-mfa/index.vue']).toBe(stubView);
     expect(pageMap['/ext/demo/item/index.vue']).toBe(stubView);
     expect(pageMap['/ext/demo/no-dot/index.vue']).toBe(stubView);
+    expect(pageMap['/ext/desktop/devices/index.vue']).toBe(stubView);
+    expect(pageMap['/ext/desktop/releases/index.vue']).toBe(stubView);
     expect(pageMap['/ext/document/index.vue']).toBe(stubView);
     expect(pageMap['/ext/file/index.vue']).toBe(stubView);
     expect(pageMap['/ext/member/clients/index.vue']).toBe(stubView);
