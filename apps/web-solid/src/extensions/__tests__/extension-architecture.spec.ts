@@ -370,6 +370,23 @@ describe('vben pluggable extension architecture, view resolver, slots & guards',
     expect(normalizeViewComponentPath('ext/desktop/devices/index')).toBe(
       '/ext/desktop/devices/index.vue',
     );
+    for (const portalPage of [
+      'site',
+      'blocks',
+      'entries',
+      'docs',
+      'downloads',
+      'leads',
+    ]) {
+      expect(
+        normalizeViewComponentPath(
+          `../modules/ext-portal/views/${portalPage}/index.vue`,
+        ),
+      ).toBe(`/ext/portal/${portalPage}/index.vue`);
+      expect(normalizeViewComponentPath(`ext/portal/${portalPage}/index`)).toBe(
+        `/ext/portal/${portalPage}/index.vue`,
+      );
+    }
     expect(
       normalizeViewComponentPath('../modules/ext-auth-mfa/views/index.vue'),
     ).toBe('/ext/auth-mfa/index.vue');
@@ -415,6 +432,12 @@ describe('vben pluggable extension architecture, view resolver, slots & guards',
         '../modules/ext-member/views/users/index.vue': stubView,
         '../modules/ext-member/views/versions/index.vue': stubView,
         '../modules/ext-pay/views/index.vue': stubView,
+        '../modules/ext-portal/views/blocks/index.vue': stubView,
+        '../modules/ext-portal/views/docs/index.vue': stubView,
+        '../modules/ext-portal/views/downloads/index.vue': stubView,
+        '../modules/ext-portal/views/entries/index.vue': stubView,
+        '../modules/ext-portal/views/leads/index.vue': stubView,
+        '../modules/ext-portal/views/site/index.vue': stubView,
         '../modules/legacy-ignored/views/bad/index.vue': stubView,
         'modules/ext-demo/views/no-dot/index.vue': stubView,
       },
@@ -437,6 +460,12 @@ describe('vben pluggable extension architecture, view resolver, slots & guards',
     expect(pageMap['/ext/member/users/index.vue']).toBe(stubView);
     expect(pageMap['/ext/member/versions/index.vue']).toBe(stubView);
     expect(pageMap['/ext/pay/index.vue']).toBe(stubView);
+    expect(pageMap['/ext/portal/blocks/index.vue']).toBe(stubView);
+    expect(pageMap['/ext/portal/docs/index.vue']).toBe(stubView);
+    expect(pageMap['/ext/portal/downloads/index.vue']).toBe(stubView);
+    expect(pageMap['/ext/portal/entries/index.vue']).toBe(stubView);
+    expect(pageMap['/ext/portal/leads/index.vue']).toBe(stubView);
+    expect(pageMap['/ext/portal/site/index.vue']).toBe(stubView);
     expect(pageMap['/ext/legacy-ignored/bad/index.vue']).toBeUndefined();
 
     const menus: RouteMenuVO[] = [
