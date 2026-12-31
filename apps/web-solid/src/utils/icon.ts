@@ -50,6 +50,14 @@ const LEGACY_EP_KEBAB_FALLBACK_MAP: Readonly<Record<string, string>> = {
   DCaret: 'd-caret',
 };
 
+/**
+ * 后端菜单种子引用的非 Element Plus 线性图标到离线 Iconify 子集的兼容兜底映射。
+ * 例如 `ext-desktop` 菜单 68200（终端治理）使用 `Laptop`，而 Element Plus `ep` 图标集无同名图标。
+ */
+const NON_EP_LEGACY_ICON_ALIAS_MAP = new Map<string, string>([
+  ['laptop', 'lucide:laptop'],
+]);
+
 const rawEpIcons =
   (epCollection as { icons?: Record<string, unknown> }).icons ?? {};
 const EP_ICON_KEY_SET = new Set<string>(Object.keys(rawEpIcons));
@@ -136,6 +144,11 @@ export function resolveVbenMenuIcon(
   }
   if (HTTP_ICON_URL_PATTERN.test(trimmed) || trimmed.includes(':')) {
     return trimmed;
+  }
+  const stripped = trimmed.replace(EL_ICON_PREFIX_PATTERN, '');
+  const nonEpAlias = NON_EP_LEGACY_ICON_ALIAS_MAP.get(stripped.toLowerCase());
+  if (nonEpAlias) {
+    return nonEpAlias;
   }
   const kebab = toEpKebabCase(trimmed);
   return kebab ? `ep:${kebab}` : undefined;

@@ -465,7 +465,10 @@ describe('ext-file helpers & view', () => {
 
   it('双 Tab 外链治理闭环：展示来源标签、创建外链并复制、外链列表零明文提取码与一键撤销', async () => {
     const writeTextMock = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal('navigator', { clipboard: { writeText: writeTextMock } });
+    Object.defineProperty(globalThis.navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: writeTextMock },
+    });
     const noopMessage = () => {};
     vi.spyOn(message, 'success').mockImplementation(
       () => noopMessage as unknown as ReturnType<typeof message.success>,
@@ -567,11 +570,16 @@ describe('ext-file helpers & view', () => {
         );
       });
 
-      const copyAllBtn = document.body.querySelector<HTMLButtonElement>(
-        '[data-testid="ext-file-share-copy-all-btn"]',
-      );
-      expect(copyAllBtn).not.toBeNull();
-      copyAllBtn?.click();
+      let copyAllBtn: HTMLButtonElement | null = null;
+      await vi.waitFor(() => {
+        copyAllBtn = document.body.querySelector<HTMLButtonElement>(
+          '[data-testid="ext-file-share-copy-all-btn"]',
+        );
+        expect(copyAllBtn).not.toBeNull();
+      });
+      if (copyAllBtn) {
+        (copyAllBtn as HTMLButtonElement).click();
+      }
       await vi.waitFor(() => {
         expect(writeTextMock).toHaveBeenCalledWith(
           expect.stringContaining(buildPublicFileShareUrl('NewCode98765')),

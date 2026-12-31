@@ -719,7 +719,10 @@ describe('vben ext-desktop 68000 dual views, SemVer/HTTPS/Ed25519 validation & d
         return { destroy: () => undefined, update: () => undefined };
       });
     const writeTextMock = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal('navigator', { clipboard: { writeText: writeTextMock } });
+    Object.defineProperty(globalThis.navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: writeTextMock },
+    });
 
     const listCtx = await mountWithVben(ExtDesktopDevicesView);
     try {
