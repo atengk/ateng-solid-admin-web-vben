@@ -1,0 +1,27 @@
+{
+  "page": {
+    "title": "任务调度中心",
+    "modeEmbedded": "内嵌模式",
+    "modeRemote": "外接服务",
+    "engineRunning": "引擎运行中",
+    "engineStopped": "引擎未启动",
+    "workerGroupLabel": "工作组",
+    "tenantScopeLabel": "调度域",
+    "singleTenant": "单租户",
+    "platformScope": "平台域",
+    "workerOnline": "执行器在线",
+    "workerOffline": "执行器离线",
+    "workerProxyOnly": "仅控制面代理",
+    "workerUnknown": "状态未知",
+    "consoleReady": "控制台已就绪",
+    "consoleConnecting": "正在连接控制台",
+    "logSearchEnabled": "日志检索",
+    "reload": "重新加载",
+    "loadingMeta": "正在加载任务调度中心元数据...",
+    "loadMetaFailed": "获取任务调度中心元数据失败，请稍后重试。",
+    "mountFailed": "调度控制台嵌入挂载失败，请检查代理配置与服务地址。",
+    "authRefreshError": "调度控制台登录态续期失败，请刷新页面或重新登录后重试。",
+    "unconfiguredTitle": "尚未配置外置任务调度中心服务地址",
+    "unconfiguredDescription": "请在后端任务调度扩展配置中设置外置服务地址（ext.job.server-urls）后刷新当前页面。"
+  }
+}

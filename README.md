@@ -30,9 +30,9 @@
 
 </details>
 
-### 可选扩展插件预览（21 项扩展全覆盖）
+### 可选扩展插件预览（23 项扩展全覆盖）
 
-> 基于 `1440×900` 桌面视口、浅色模式与多租户开启态实拍，涵盖 VBen 生态端全部 21 项可插拔扩展模块（实时大屏仅暴露运行态与公开投屏，零 `gridstack` 依赖）。
+> 基于 `1440×900` 桌面视口、浅色模式与多租户开启态实拍，涵盖 VBen 生态端全部 23 项可插拔扩展模块（实时大屏仅暴露运行态与公开投屏，零 `gridstack` 依赖，含门户管理 6 视图与 `ext-job` 外接/内嵌双模式调度中心）。
 
 | AI 智能对话（助手与模型切换、引导提问与配额展示） | 商城商品管理（SPU/SKU 与价格库存治理） |
 | :-: | :-: |
@@ -104,6 +104,30 @@
 | 版本发布（平台独占 SemVer / 签名清单治理） | 终端治理（租户隔离、吊销、远程擦除与恢复信任） |
 | :-: | :-: |
 | ![版本发布](./docs/assets/screenshots/ext-desktop-releases.webp) | ![终端治理](./docs/assets/screenshots/ext-desktop-devices.webp) |
+
+</details>
+
+<details>
+<summary>展开查看企业官网与多租户门户管理扩展（6 张）</summary>
+
+| 站点配置（品牌多语、色模、备案与导航树） | 首页编排（10 类受控结构化区块与草稿预览） |
+| :-: | :-: |
+| ![站点配置](./docs/assets/screenshots/ext-portal-site.webp) | ![首页编排](./docs/assets/screenshots/ext-portal-blocks.webp) |
+| **内容管理（产品、案例、新闻、公告与单页）** | **帮助文档（多级目录树与 Markdown 编辑）** |
+| ![内容管理](./docs/assets/screenshots/ext-portal-entries.webp) | ![帮助文档](./docs/assets/screenshots/ext-portal-docs.webp) |
+| **资料下载（公开 PDF/手册台账与上下线）** | **留资线索（脱敏展示、跟进状态与导出）** |
+| ![资料下载](./docs/assets/screenshots/ext-portal-downloads.webp) | ![留资线索](./docs/assets/screenshots/ext-portal-leads.webp) |
+
+</details>
+
+<details>
+<summary>展开查看分布式任务调度中心扩展（外接与内嵌双模式，4 张）</summary>
+
+| 外接独立服务端 · 运行大盘（`mode=remote` · 远程执行器与吞吐趋势） | 外接独立服务端 · 任务定义（`mode=remote` · Cron 与动态切片编排） |
+| :-: | :-: |
+| ![外接模式运行大盘](./docs/assets/screenshots/ext-job-remote-overview.webp) | ![外接模式任务定义](./docs/assets/screenshots/ext-job-remote-definitions.webp) |
+| **内嵌单进程模式 · 运行大盘（`mode=embedded` · 零额外进程）** | **内嵌单进程模式 · 任务定义（`mode=embedded` · 同源安全桥接）** |
+| ![内嵌模式运行大盘](./docs/assets/screenshots/ext-job-embedded-overview.webp) | ![内嵌模式任务定义](./docs/assets/screenshots/ext-job-embedded-definitions.webp) |
 
 </details>
 

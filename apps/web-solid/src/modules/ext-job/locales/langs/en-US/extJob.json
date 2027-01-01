@@ -1,0 +1,27 @@
+{
+  "page": {
+    "title": "Distributed Job Center",
+    "modeEmbedded": "Embedded",
+    "modeRemote": "Remote Server",
+    "engineRunning": "Engine Running",
+    "engineStopped": "Engine Stopped",
+    "workerGroupLabel": "Worker Group",
+    "tenantScopeLabel": "Tenant Scope",
+    "singleTenant": "Single Tenant",
+    "platformScope": "Platform Scope",
+    "workerOnline": "Worker Online",
+    "workerOffline": "Worker Offline",
+    "workerProxyOnly": "Console Proxy Only",
+    "workerUnknown": "Unknown",
+    "consoleReady": "Console Ready",
+    "consoleConnecting": "Connecting Console",
+    "logSearchEnabled": "Log Search",
+    "reload": "Reload",
+    "loadingMeta": "Loading distributed job center metadata...",
+    "loadMetaFailed": "Failed to load distributed job center metadata.",
+    "mountFailed": "Failed to mount embedded job console. Check proxy and upstream server settings.",
+    "authRefreshError": "Failed to refresh job console session token. Reload or sign in again.",
+    "unconfiguredTitle": "External Job Server URL Not Configured",
+    "unconfiguredDescription": "Configure the external job server URLs (ext.job.server-urls) in the backend configuration and reload."
+  }
+}

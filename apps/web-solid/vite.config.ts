@@ -76,6 +76,22 @@ export default defineConfig(async (config) => {
       ws: false,
     },
     // === EXT:I18N_PROXY:END ===
+    // === EXT:JOB_PROXY:START ===
+    '/admin/ext/job/console/ateng-job/api/v1/executions': {
+      changeOrigin: shouldChangeProxyOrigin(proxyTarget),
+      proxyTimeout: 1_800_000,
+      target: proxyTarget,
+      timeout: 1_800_000,
+      ws: false,
+    },
+    '/admin/ext/job/console': {
+      changeOrigin: shouldChangeProxyOrigin(proxyTarget),
+      proxyTimeout: 120_000,
+      target: proxyTarget,
+      timeout: 120_000,
+      ws: false,
+    },
+    // === EXT:JOB_PROXY:END ===
     '/admin': {
       changeOrigin: shouldChangeProxyOrigin(proxyTarget),
       proxyTimeout: 120_000,
