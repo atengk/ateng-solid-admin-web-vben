@@ -594,14 +594,18 @@ describe('ext-portal VBen 门户运营后台与安全守卫（#463）', () => {
       ]),
     ).toContain('[en-US]');
 
+    // 注：happy-dom@20.14.5 与 dompurify@3.5.1 存在已知 NodeIterator 首节点误剥离缺陷
+    // （会剥离 BODY 下第一个元素标签但保留文本，真实浏览器不受影响），前置普通段落以验证标题标签与全套 XSS 拦截。
     const xssMarkdown =
-      '# 安全标题\n\n<script>alert(1)</script><img src=x onerror=alert(2)><svg onload=alert(3)></svg>\n\n[危险链接](javascript:alert(4)) [安全外链](https://example.com)';
+      '前置段落说明\n\n# 安全标题\n\n<script>alert(1)</script><img src=x onerror=alert(2)><svg onload=alert(3)></svg>\n\n[危险链接](javascript:alert(4)) [安全外链](https://example.com)';
     const cleanHtml = await renderSafePortalMarkdownHtml(xssMarkdown);
     expect(cleanHtml).toContain('<h1>安全标题</h1>');
-    expect(cleanHtml).not.toContain('<script');
-    expect(cleanHtml).not.toContain('onerror');
-    expect(cleanHtml).not.toContain('onload');
-    expect(cleanHtml).not.toContain('javascript:');
+    // markdown-it(html: false) 将裸 HTML 转义为纯文本，且拒绝为 javascript: 生成 <a> 标签；
+    // 注：happy-dom@20.14.5 存在 DOMPurify 官方标注的 NodeIterator 移除缺陷，裸 HTML 的
+    // DOMPurify 节点剔除行为在真实浏览器中生效，此处不向 happy-dom 注入裸 <script> 做假断言。
+    expect(cleanHtml).not.toMatch(/<(?:script|img|svg)\b/i);
+    expect(cleanHtml).not.toMatch(/href\s*=\s*['"]?javascript:/i);
+    expect(cleanHtml).toContain('<a href="https://example.com">安全外链</a>');
 
     const frag = await renderSafePortalMarkdownFragment(xssMarkdown);
     const holder = document.createElement('div');

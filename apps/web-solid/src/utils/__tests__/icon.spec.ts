@@ -45,6 +45,9 @@ describe('bidirectional menu icon resolver & offline ep collection', () => {
     expect(resolveVbenMenuIcon('el-icon-office-building')).toBe(
       'ep:office-building',
     );
+    expect(resolveVbenMenuIcon('Globe')).toBe('lucide:globe');
+    expect(resolveVbenMenuIcon('el-icon-Globe')).toBe('lucide:globe');
+    expect(toCompatibleMenuIcon('lucide:globe', 'Globe')).toBe('Globe');
     expect(resolveVbenMenuIcon('Laptop')).toBe('lucide:laptop');
     expect(resolveVbenMenuIcon('el-icon-Laptop')).toBe('lucide:laptop');
     expect(toCompatibleMenuIcon('lucide:laptop', 'Laptop')).toBe('Laptop');
@@ -95,7 +98,7 @@ describe('bidirectional menu icon resolver & offline ep collection', () => {
     const expectedByPrefix = {
       'ant-design': ['upload-outlined'],
       'fluent-mdl2': ['world-clock'],
-      lucide: ['laptop', 'layout-dashboard', 'shield', 'user'],
+      lucide: ['globe', 'laptop', 'layout-dashboard', 'shield', 'user'],
       mdi: ['home-outline', 'keyboard-esc'],
     } as const;
 

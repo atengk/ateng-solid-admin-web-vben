@@ -55,6 +55,7 @@ const LEGACY_EP_KEBAB_FALLBACK_MAP: Readonly<Record<string, string>> = {
  * 例如 `ext-desktop` 菜单 68200（终端治理）使用 `Laptop`，而 Element Plus `ep` 图标集无同名图标。
  */
 const NON_EP_LEGACY_ICON_ALIAS_MAP = new Map<string, string>([
+  ['globe', 'lucide:globe'],
   ['laptop', 'lucide:laptop'],
 ]);
 
