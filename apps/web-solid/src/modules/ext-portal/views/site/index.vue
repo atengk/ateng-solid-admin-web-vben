@@ -80,12 +80,19 @@ const { hasAccessByCodes } = useAccess();
 
 const extensionEnabled = computed(() => authStore.hasExtension('portal'));
 const canView = computed(() => hasAccessByCodes([PORTAL_PERMS.siteView]));
-const canEdit = computed(() => hasAccessByCodes([PORTAL_PERMS.siteEdit]));
+const canEdit = computed(() => hasAccessByCodes([PORTAL_PERMS.siteUpdate]));
 const canManageDomains = computed(() =>
-  hasAccessByCodes([PORTAL_PERMS.siteDomainManage]),
+  hasAccessByCodes([PORTAL_PERMS.domainManage]),
 );
 const canManageNavs = computed(() =>
-  hasAccessByCodes([PORTAL_PERMS.siteNavManage]),
+  hasAccessByCodes([PORTAL_PERMS.navManage]),
+);
+const canListRecipients = computed(() =>
+  hasAccessByCodes([
+    PORTAL_PERMS.siteUpdate,
+    PORTAL_PERMS.leadFollow,
+    PORTAL_PERMS.leadList,
+  ]),
 );
 
 const activeTab = ref<'basic' | 'compliance' | 'domains' | 'navs'>('basic');
@@ -243,6 +250,10 @@ function removeSocialLink(index: number): void {
 }
 
 async function fetchRecipients(keyword = ''): Promise<void> {
+  if (!canListRecipients.value) {
+    recipients.value = [];
+    return;
+  }
   recipientsLoading.value = true;
   try {
     recipients.value = await listPortalRecipientsApi(keyword, 50);

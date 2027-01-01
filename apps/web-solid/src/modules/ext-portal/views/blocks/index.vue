@@ -58,17 +58,15 @@ const { hasAccessByCodes } = useAccess();
 
 const extensionEnabled = computed(() => authStore.hasExtension('portal'));
 const canList = computed(() => hasAccessByCodes([PORTAL_PERMS.blockList]));
-const canAdd = computed(() => hasAccessByCodes([PORTAL_PERMS.blockAdd]));
-const canEdit = computed(() => hasAccessByCodes([PORTAL_PERMS.blockEdit]));
+const canAdd = computed(() => hasAccessByCodes([PORTAL_PERMS.blockCreate]));
+const canEdit = computed(() => hasAccessByCodes([PORTAL_PERMS.blockUpdate]));
 const canPublish = computed(() =>
   hasAccessByCodes([PORTAL_PERMS.blockPublish]),
 );
-const canReorder = computed(() =>
-  hasAccessByCodes([PORTAL_PERMS.blockReorder]),
-);
-const canRemove = computed(() => hasAccessByCodes([PORTAL_PERMS.blockRemove]));
+const canReorder = computed(() => hasAccessByCodes([PORTAL_PERMS.blockUpdate]));
+const canRemove = computed(() => hasAccessByCodes([PORTAL_PERMS.blockDelete]));
 const canPreview = computed(() =>
-  hasAccessByCodes([PORTAL_PERMS.blockPreview]),
+  hasAccessByCodes([PORTAL_PERMS.previewCreate, PORTAL_PERMS.blockUpdate]),
 );
 
 const loading = ref(false);
@@ -119,6 +117,13 @@ function resolveBlockTitle(row: PortalBlockAdminVO): string {
 }
 
 async function fetchSiteLocales(): Promise<void> {
+  if (
+    !extensionEnabled.value ||
+    !canList.value ||
+    !hasAccessByCodes([PORTAL_PERMS.siteView])
+  ) {
+    return;
+  }
   try {
     const site = await getPortalSiteApi();
     defaultLocale.value = site.defaultLocale || 'zh-CN';

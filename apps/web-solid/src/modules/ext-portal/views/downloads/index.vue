@@ -54,15 +54,13 @@ const { hasAccessByCodes } = useAccess();
 
 const extensionEnabled = computed(() => authStore.hasExtension('portal'));
 const canList = computed(() => hasAccessByCodes([PORTAL_PERMS.downloadList]));
-const canAdd = computed(() => hasAccessByCodes([PORTAL_PERMS.downloadAdd]));
-const canEdit = computed(() => hasAccessByCodes([PORTAL_PERMS.downloadEdit]));
+const canAdd = computed(() => hasAccessByCodes([PORTAL_PERMS.downloadCreate]));
+const canEdit = computed(() => hasAccessByCodes([PORTAL_PERMS.downloadUpdate]));
 const canRemove = computed(() =>
-  hasAccessByCodes([PORTAL_PERMS.downloadRemove]),
+  hasAccessByCodes([PORTAL_PERMS.downloadDelete]),
 );
-const canManageCategories = computed(
-  () =>
-    hasAccessByCodes([PORTAL_PERMS.entryCategoryManage]) ||
-    hasAccessByCodes([PORTAL_PERMS.downloadEdit]),
+const canManageCategories = computed(() =>
+  hasAccessByCodes([PORTAL_PERMS.categoryManage]),
 );
 
 const loading = ref(false);
@@ -116,6 +114,13 @@ const columns = [
 ];
 
 async function fetchSiteLocales(): Promise<void> {
+  if (
+    !extensionEnabled.value ||
+    !canList.value ||
+    !hasAccessByCodes([PORTAL_PERMS.siteView])
+  ) {
+    return;
+  }
   try {
     const site = await getPortalSiteApi();
     defaultLocale.value = site.defaultLocale || 'zh-CN';
@@ -127,6 +132,10 @@ async function fetchSiteLocales(): Promise<void> {
 }
 
 async function fetchCategories(): Promise<void> {
+  if (!extensionEnabled.value || !canList.value) {
+    categories.value = [];
+    return;
+  }
   try {
     categories.value = await listPortalCategoriesApi('DOWNLOAD', true);
   } catch {
@@ -286,6 +295,7 @@ onMounted(() => {
           <div class="flex flex-wrap items-center gap-2">
             <Button
               v-if="canManageCategories"
+              data-testid="portal-downloads-category-btn"
               html-type="button"
               size="small"
               @click="categoryDrawerOpen = true"

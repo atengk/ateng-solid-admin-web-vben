@@ -1,6 +1,7 @@
 import type { Config as DomPurifyConfig } from 'dompurify';
 
 import type {
+  PortalBlockI18nVO,
   PortalBlockType,
   PortalCategoryType,
   PortalCategoryVO,
@@ -23,92 +24,111 @@ import { isAdminApiError, resolveContextualErrorMessage } from '#/api';
 
 /* ==================== 1. 权限码与错误码常量 ==================== */
 
-/** 门户模块全部细粒度 RBAC 权限码（对齐 `70000~70605` 菜单基线）。 */
+/** 门户模块全部细粒度 RBAC 权限码（1:1 对齐后端 Flyway 种子 `70000~70605` 共 30 项）。 */
 export const PORTAL_PERMS = {
-  blockAdd: 'ext:portal:block:add',
-  blockEdit: 'ext:portal:block:edit',
+  blockCreate: 'ext:portal:block:create',
+  blockDelete: 'ext:portal:block:delete',
   blockList: 'ext:portal:block:list',
-  blockPreview: 'ext:portal:block:preview',
   blockPublish: 'ext:portal:block:publish',
-  blockRemove: 'ext:portal:block:remove',
-  blockReorder: 'ext:portal:block:reorder',
-  docAdd: 'ext:portal:doc:add',
-  docCategoryManage: 'ext:portal:doc:category:manage',
-  docEdit: 'ext:portal:doc:edit',
+  blockUpdate: 'ext:portal:block:update',
+  categoryManage: 'ext:portal:category:manage',
+  docCreate: 'ext:portal:doc:create',
+  docDelete: 'ext:portal:doc:delete',
   docList: 'ext:portal:doc:list',
   docPublish: 'ext:portal:doc:publish',
-  docRemove: 'ext:portal:doc:remove',
-  downloadAdd: 'ext:portal:download:add',
-  downloadEdit: 'ext:portal:download:edit',
+  docUpdate: 'ext:portal:doc:update',
+  domainManage: 'ext:portal:domain:manage',
+  downloadCreate: 'ext:portal:download:create',
+  downloadDelete: 'ext:portal:download:delete',
   downloadList: 'ext:portal:download:list',
-  downloadRemove: 'ext:portal:download:remove',
-  entryAdd: 'ext:portal:entry:add',
-  entryCategoryManage: 'ext:portal:entry:category:manage',
-  entryEdit: 'ext:portal:entry:edit',
+  downloadUpdate: 'ext:portal:download:update',
+  entryCreate: 'ext:portal:entry:create',
+  entryDelete: 'ext:portal:entry:delete',
   entryList: 'ext:portal:entry:list',
   entryPublish: 'ext:portal:entry:publish',
-  entryRemove: 'ext:portal:entry:remove',
-  leadAssign: 'ext:portal:lead:assign',
+  entryUpdate: 'ext:portal:entry:update',
+  leadDelete: 'ext:portal:lead:delete',
   leadDetail: 'ext:portal:lead:detail',
   leadExport: 'ext:portal:lead:export',
   leadFollow: 'ext:portal:lead:follow',
   leadList: 'ext:portal:lead:list',
-  leadRemove: 'ext:portal:lead:remove',
-  siteDomainManage: 'ext:portal:site:domain:manage',
-  siteEdit: 'ext:portal:site:edit',
-  siteNavManage: 'ext:portal:site:nav:manage',
+  navManage: 'ext:portal:nav:manage',
+  previewCreate: 'ext:portal:preview:create',
+  siteUpdate: 'ext:portal:site:update',
   siteView: 'ext:portal:site:view',
 } as const;
 
-/** 门户服务端业务错误码（`131005~131023`）。 */
+/** 门户服务端独占业务错误码（1:1 对齐后端 `ExtPortalResultCode` `131001~131024` 共 24 项）。 */
 export const PORTAL_ERROR_CODES = {
-  blockInvalidSchema: 131_016,
-  blockNotFound: 131_015,
+  blockSchemaInvalid: 131_007,
   categoryInUse: 131_008,
-  domainDuplicate: 131_005,
-  domainPrimaryCannotDelete: 131_006,
-  downloadFileTooLarge: 131_014,
-  downloadFileTypeForbidden: 131_013,
-  entryNotFound: 131_017,
+  domainInvalidOrOccupied: 131_005,
+  downloadNotFound: 131_019,
+  entryNotFound: 131_010,
+  entryPublishStateInvalid: 131_011,
   entrySlugDuplicate: 131_009,
-  leadAssigneeInvalid: 131_020,
-  leadNotFound: 131_019,
-  localeInvalid: 131_010,
-  mediaFileTooLarge: 131_012,
-  mediaTypeForbidden: 131_011,
-  navDepthExceeded: 131_007,
-  previewTokenInvalid: 131_021,
-  siteCodeDuplicate: 131_022,
-  siteNotFound: 131_018,
-  urlUnsafe: 131_023,
+  leadAssigneeInvalid: 131_017,
+  leadCaptchaInvalid: 131_012,
+  leadContactRateLimited: 131_015,
+  leadContactRequired: 131_014,
+  leadDisabled: 131_013,
+  leadStateInvalid: 131_016,
+  localeNotEnabled: 131_004,
+  mediaSizeExceeded: 131_021,
+  mediaTypeNotAllowed: 131_020,
+  navConstraintViolated: 131_023,
+  previewTokenInvalid: 131_018,
+  primaryDomainDeleteForbidden: 131_006,
+  siteCodeInvalidOrDuplicate: 131_024,
+  siteMaintenance: 131_002,
+  siteNotFound: 131_001,
+  tenantUnavailable: 131_003,
+  urlPolicyViolated: 131_022,
 } as const;
 
-/** 门户错误码的面向运营人员中文兜底文案。 */
-const PORTAL_ERROR_TIPS: Record<number, string> = {
-  [PORTAL_ERROR_CODES.blockInvalidSchema]:
-    '区块配置超出受控白名单约束，请检查条目数量与必填 CTA 项',
+/** 门户错误码的面向运营人员中文兜底文案（完整覆盖 `131001~131024`）。 */
+export const PORTAL_ERROR_TIPS: Record<number, string> = {
+  [PORTAL_ERROR_CODES.blockSchemaInvalid]:
+    '首页区块类型不支持或配置结构、条目数量与必填 CTA 校验未通过',
   [PORTAL_ERROR_CODES.categoryInUse]:
-    '该分类下仍存在子分类或已关联内容/资料，请先迁移或删除关联项',
-  [PORTAL_ERROR_CODES.domainDuplicate]:
-    '该域名已被绑定，请更换其他未占用的独立域名',
-  [PORTAL_ERROR_CODES.domainPrimaryCannotDelete]:
-    '当前站点仍绑定其他域名，请先将其他域名切换为主域名后再删除原主域名',
-  [PORTAL_ERROR_CODES.downloadFileTooLarge]:
-    '公开资料单文件不可超过 50MB，请压缩后重新上传',
-  [PORTAL_ERROR_CODES.downloadFileTypeForbidden]:
-    '公开资料仅允许上传 pdf / docx / xlsx / pptx / zip 格式文件',
+    '该分类下仍存在子分类或已关联内容/公开资料，请先清理或迁移后再删除',
+  [PORTAL_ERROR_CODES.domainInvalidOrOccupied]:
+    '域名格式不合法、命中禁绑规则或已被其他站点占用，请更换后重试',
+  [PORTAL_ERROR_CODES.downloadNotFound]: '公开资料不存在或已下线',
+  [PORTAL_ERROR_CODES.entryNotFound]:
+    '内容条目不存在、未发布或缺少目标语种译文',
+  [PORTAL_ERROR_CODES.entryPublishStateInvalid]:
+    '发布状态流转不合法，或定时发布时间未晚于当前时间',
   [PORTAL_ERROR_CODES.entrySlugDuplicate]:
-    '当前分类类型下该 URL 标识（Slug）已存在，请调整后保存',
+    '同内容类型下该 URL 标识（Slug）已存在，请调整后保存',
   [PORTAL_ERROR_CODES.leadAssigneeInvalid]:
-    '所选跟进人不存在或非本租户在职正常员工，请重新选择',
-  [PORTAL_ERROR_CODES.mediaFileTooLarge]:
-    '门户公开图片单张不可超过 5MB，请压缩后再上传',
-  [PORTAL_ERROR_CODES.mediaTypeForbidden]:
-    '门户公开图片仅允许 jpg/jpeg/png/webp/gif/ico，禁止上传 SVG 文件',
-  [PORTAL_ERROR_CODES.navDepthExceeded]:
-    '页头与页脚导航仅支持两级结构，无法继续添加更深子节点',
-  [PORTAL_ERROR_CODES.urlUnsafe]:
-    '链接格式不安全，仅允许站内相对路径（/）或 http/https 协议链接',
+    '所选跟进人或通知接收人不存在、已停用或不属于当前租户，请重新选择',
+  [PORTAL_ERROR_CODES.leadCaptchaInvalid]:
+    '图形验证码错误或已失效，请刷新后重试',
+  [PORTAL_ERROR_CODES.leadContactRateLimited]:
+    '同一联系方式短时间内提交过于频繁，请稍后再试',
+  [PORTAL_ERROR_CODES.leadContactRequired]: '联系电话与企业邮箱至少填写一项',
+  [PORTAL_ERROR_CODES.leadDisabled]: '当前站点暂未开放商务留资功能',
+  [PORTAL_ERROR_CODES.leadStateInvalid]: '留资线索不存在或跟进状态流转不合法',
+  [PORTAL_ERROR_CODES.localeNotEnabled]: '当前站点未启用所请求的语种',
+  [PORTAL_ERROR_CODES.mediaSizeExceeded]:
+    '上传文件体积超出上限（图片 ≤ 5MB，公开资料 ≤ 50MB），请压缩后重试',
+  [PORTAL_ERROR_CODES.mediaTypeNotAllowed]:
+    '文件类型不在白名单内、禁止上传裸 SVG 或文件头魔数校验未通过',
+  [PORTAL_ERROR_CODES.navConstraintViolated]:
+    '导航节点存在子节点禁止删除，或已超出两级导航层级上限',
+  [PORTAL_ERROR_CODES.previewTokenInvalid]:
+    '草稿预览令牌无效、已过期或与预览目标不匹配，请重新签发',
+  [PORTAL_ERROR_CODES.primaryDomainDeleteForbidden]:
+    '当前站点仍绑定其他域名，请先将其他域名切换为主域名后再删除原主域名',
+  [PORTAL_ERROR_CODES.siteCodeInvalidOrDuplicate]:
+    '站点编码格式不合法或已被其他站点占用，请调整后重试',
+  [PORTAL_ERROR_CODES.siteMaintenance]: '门户站点正在维护中，请稍后访问',
+  [PORTAL_ERROR_CODES.siteNotFound]: '门户站点不存在或域名未绑定',
+  [PORTAL_ERROR_CODES.tenantUnavailable]:
+    '站点所属租户不可用、已过期或未授权门户服务',
+  [PORTAL_ERROR_CODES.urlPolicyViolated]:
+    '链接协议不安全或尝试持久化临时预签名地址，仅允许站内 / 路径或 http(s):// 链接',
 };
 
 /** 结合门户业务错误码与底座错误提取工具，返回明确可读的中文提示。 */
@@ -319,7 +339,7 @@ export function formatPortalFileSize(bytes: null | number = 0): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-/** 校验门户 URL 安全性：允许空值（可选字段）、站内 `/` 路径或 `http(s)://`，禁止 `javascript:`/`data:`/`vbscript:`。 */
+/** 校验门户 URL 安全性：允许空值（可选字段）、站内 `/` 路径（禁协议相对 `//`）、锚点 `#` 或 `http(s)://`，禁止 `javascript:`/`data:`/`vbscript:`。 */
 export function validatePortalSafeUrl(
   url?: null | string,
   required = false,
@@ -331,7 +351,14 @@ export function validatePortalSafeUrl(
   if (/^(?:javascript|vbscript|data):/i.test(trimmed)) {
     return '禁止填写 javascript/data/vbscript 等不安全协议链接';
   }
-  if (trimmed.startsWith('/') || /^https?:\/\//i.test(trimmed)) {
+  if (trimmed.startsWith('//')) {
+    return '禁止填写协议相对链接（//），请使用站内 / 路径或完整 https:// 链接';
+  }
+  if (
+    trimmed.startsWith('/') ||
+    trimmed.startsWith('#') ||
+    /^https?:\/\//i.test(trimmed)
+  ) {
     return null;
   }
   return '链接仅支持站内相对路径（以 / 开头）或 http://、https:// 协议';
@@ -503,7 +530,7 @@ export function resolvePortalBlockTypeMeta(
   );
 }
 
-function resolveShowcaseCtaUrl(blockType: PortalBlockType): string {
+function resolveShowcaseCtaHref(blockType: PortalBlockType): string {
   if (blockType === 'products_showcase') {
     return '/products';
   }
@@ -513,7 +540,7 @@ function resolveShowcaseCtaUrl(blockType: PortalBlockType): string {
   return '/news';
 }
 
-/** 构造指定区块类型的默认多语种 `content` 结构。 */
+/** 构造指定区块类型的默认多语种 `content` 结构（1:1 对齐后端 `PortalBlockSchemaValidator`）。 */
 export function createDefaultPortalBlockContent(
   blockType: PortalBlockType,
 ): Record<string, unknown> {
@@ -522,15 +549,16 @@ export function createDefaultPortalBlockContent(
     case 'news_showcase':
     case 'products_showcase': {
       return {
-        ctaLabel: '查看全部',
-        ctaUrl: resolveShowcaseCtaUrl(blockType),
+        moreCta: {
+          href: resolveShowcaseCtaHref(blockType),
+          label: '查看全部',
+        },
       };
     }
     case 'cta_banner': {
       return {
         description: '',
-        primaryCta: { label: '预约演示', url: '/contact' },
-        secondaryCta: { label: '', url: '' },
+        primaryCta: { href: '/contact', label: '预约演示' },
       };
     }
     case 'faq': {
@@ -540,16 +568,17 @@ export function createDefaultPortalBlockContent(
     }
     case 'features': {
       return {
-        items: [{ description: '', icon: 'lucide:sparkles', title: '' }],
+        items: [
+          { description: '', href: '', icon: 'lucide:sparkles', title: '' },
+        ],
       };
     }
     case 'hero': {
       return {
-        backgroundImageKey: '',
         badge: '',
         description: '',
-        primaryCta: { label: '预约演示', url: '/contact' },
-        secondaryCta: { label: '产品文档', url: '/docs' },
+        primaryCta: { href: '/contact', label: '预约演示' },
+        secondaryCta: { href: '/docs', label: '产品文档' },
       };
     }
     case 'logo_wall': {
@@ -559,7 +588,9 @@ export function createDefaultPortalBlockContent(
     }
     case 'stats': {
       return {
-        items: [{ label: '企业客户', suffix: '+', value: '500' }],
+        items: [
+          { description: '', label: '企业客户', suffix: '+', value: '500' },
+        ],
       };
     }
     case 'testimonials': {
@@ -573,7 +604,7 @@ export function createDefaultPortalBlockContent(
   }
 }
 
-/** 构造指定区块类型的默认跨语种 `config` 结构。 */
+/** 构造指定区块类型的默认跨语种 `config` 结构（1:1 对齐后端 `config_json` 契约）。 */
 export function createDefaultPortalBlockConfig(
   blockType: PortalBlockType,
 ): Record<string, unknown> {
@@ -583,15 +614,63 @@ export function createDefaultPortalBlockConfig(
     blockType === 'news_showcase'
   ) {
     return {
+      itemIds: [],
       limit: 6,
-      selectedEntryIds: [],
-      sourceMode: 'AUTO_FEATURED',
+      mode: 'AUTO',
+    };
+  }
+  if (blockType === 'hero' || blockType === 'cta_banner') {
+    return {
+      backgroundImageKey: '',
+    };
+  }
+  if (blockType === 'features' || blockType === 'stats') {
+    return {
+      columns: 3,
     };
   }
   return {};
 }
 
-/** 校验指定区块的受控条目数上限与必填字段（与服务端 131016 规则对称）。 */
+function toTrimmedString(value: unknown): string {
+  if (typeof value === 'string') {
+    return value.trim();
+  }
+  if (
+    typeof value === 'number' ||
+    typeof value === 'boolean' ||
+    typeof value === 'bigint'
+  ) {
+    return String(value).trim();
+  }
+  return '';
+}
+
+function validateBlockCtaRecord(
+  cta: unknown,
+  fieldLabel: string,
+  required: boolean,
+): null | string {
+  if (cta === undefined || cta === null) {
+    return required ? `${fieldLabel} 为必填项，须填写按钮文案与跳转链接` : null;
+  }
+  if (typeof cta !== 'object' || Array.isArray(cta)) {
+    return `${fieldLabel} 格式非法，必须为包含 label 与 href 的对象`;
+  }
+  const record = cta as Record<string, unknown>;
+  const label = toTrimmedString(record.label);
+  const href = toTrimmedString(record.href);
+  if (!label && !href && !required) {
+    return null;
+  }
+  if (!label || !href) {
+    return `${fieldLabel} 必须同时包含非空文案（label）与跳转链接（href）`;
+  }
+  const urlErr = validatePortalSafeUrl(href, true);
+  return urlErr ? `${fieldLabel}${urlErr}` : null;
+}
+
+/** 校验单个语种区块的受控结构、条目上下限、必填字段与 URL 安全性（与后端 `131007` / `131022` 对称）。 */
 export function validatePortalBlockContent(
   blockType: PortalBlockType,
   content: Record<string, unknown>,
@@ -599,63 +678,155 @@ export function validatePortalBlockContent(
 ): null | string {
   const meta = resolvePortalBlockTypeMeta(blockType);
   if (
+    blockType === 'products_showcase' ||
+    blockType === 'cases_showcase' ||
+    blockType === 'news_showcase'
+  ) {
+    const limit = Number(config.limit ?? 6);
+    if (
+      !Number.isFinite(limit) ||
+      !Number.isInteger(limit) ||
+      (meta.maxItems && (limit < 1 || limit > meta.maxItems))
+    ) {
+      return `${meta.label} 展示数量（limit）须为 1 ~ ${meta.maxItems ?? 24} 之间的整数`;
+    }
+    if (config.itemIds !== undefined && !Array.isArray(config.itemIds)) {
+      return `${meta.label} 手选条目（itemIds）必须为数组`;
+    }
+    const itemIds = Array.isArray(config.itemIds) ? config.itemIds : [];
+    if (meta.maxItems && itemIds.length > meta.maxItems) {
+      return `${meta.label} 手动精选条目不可超过 ${meta.maxItems} 条`;
+    }
+    const moreErr = validateBlockCtaRecord(
+      content.moreCta,
+      '查看更多按钮（moreCta）',
+      false,
+    );
+    if (moreErr) {
+      return moreErr;
+    }
+    return null;
+  }
+
+  if (blockType === 'cta_banner') {
+    const primaryErr = validateBlockCtaRecord(
+      content.primaryCta,
+      '转化横幅主行动按钮（primaryCta）',
+      true,
+    );
+    if (primaryErr) {
+      return primaryErr;
+    }
+    return validateBlockCtaRecord(
+      content.secondaryCta,
+      '次行动按钮（secondaryCta）',
+      false,
+    );
+  }
+
+  if (blockType === 'hero') {
+    const primaryErr = validateBlockCtaRecord(
+      content.primaryCta,
+      '主行动按钮（primaryCta）',
+      false,
+    );
+    if (primaryErr) {
+      return primaryErr;
+    }
+    return validateBlockCtaRecord(
+      content.secondaryCta,
+      '次行动按钮（secondaryCta）',
+      false,
+    );
+  }
+
+  if (
     blockType === 'stats' ||
     blockType === 'features' ||
     blockType === 'logo_wall' ||
     blockType === 'testimonials' ||
     blockType === 'faq'
   ) {
+    if (
+      (blockType === 'stats' || blockType === 'features') &&
+      config.columns !== undefined
+    ) {
+      const columns = Number(config.columns);
+      if (
+        !Number.isFinite(columns) ||
+        !Number.isInteger(columns) ||
+        columns < 2 ||
+        columns > 6
+      ) {
+        return `${meta.label} 桌面网格列数须为 2 ~ 6 之间的整数`;
+      }
+    }
     const items = Array.isArray(content.items) ? content.items : [];
+    if (items.length === 0) {
+      return `${meta.label} 至少需要配置 1 项数据`;
+    }
     if (meta.maxItems && items.length > meta.maxItems) {
       return `${meta.label} 最多允许配置 ${meta.maxItems} 项，当前为 ${items.length} 项`;
     }
-  }
-  if (
-    blockType === 'products_showcase' ||
-    blockType === 'cases_showcase' ||
-    blockType === 'news_showcase'
-  ) {
-    const limit = Number(config.limit ?? 6);
-    if (meta.maxItems && (limit < 1 || limit > meta.maxItems)) {
-      return `${meta.label} 展示数量须在 1 ~ ${meta.maxItems} 之间`;
-    }
-    const selected = Array.isArray(config.selectedEntryIds)
-      ? config.selectedEntryIds
-      : [];
-    if (meta.maxItems && selected.length > meta.maxItems) {
-      return `${meta.label} 手动精选条目不可超过 ${meta.maxItems} 条`;
-    }
-  }
-  if (blockType === 'cta_banner') {
-    const primary = content.primaryCta as
-      | undefined
-      | { label?: string; url?: string };
-    if (!primary?.label?.trim() || !primary?.url?.trim()) {
-      return '转化横幅（cta_banner）必须填写主行动按钮文案与跳转链接';
-    }
-    const urlErr = validatePortalSafeUrl(primary.url, true);
-    if (urlErr) {
-      return `主行动按钮${urlErr}`;
-    }
-  }
-  if (blockType === 'hero') {
-    const primary = content.primaryCta as
-      | undefined
-      | { label?: string; url?: string };
-    if (primary?.url?.trim()) {
-      const urlErr = validatePortalSafeUrl(primary.url, false);
-      if (urlErr) {
-        return `主按钮${urlErr}`;
+    for (const [idx, rawItem] of items.entries()) {
+      if (!rawItem || typeof rawItem !== 'object' || Array.isArray(rawItem)) {
+        return `${meta.label} 第 ${idx + 1} 项数据结构非法`;
+      }
+      const row = rawItem as Record<string, unknown>;
+      if (
+        blockType === 'stats' &&
+        (!toTrimmedString(row.label) || !toTrimmedString(row.value))
+      ) {
+        return `${meta.label} 第 ${idx + 1} 项必须同时填写指标名称与数值`;
+      }
+      if (blockType === 'features' && !toTrimmedString(row.title)) {
+        return `${meta.label} 第 ${idx + 1} 项必须填写特性标题`;
+      }
+      if (
+        blockType === 'logo_wall' &&
+        !toTrimmedString(row.name) &&
+        !toTrimmedString(row.logoKey)
+      ) {
+        return `${meta.label} 第 ${idx + 1} 项至少需填写客户名称或上传 Logo`;
+      }
+      if (
+        blockType === 'testimonials' &&
+        (!toTrimmedString(row.quote) || !toTrimmedString(row.author))
+      ) {
+        return `${meta.label} 第 ${idx + 1} 项必须同时填写评价正文与评价人`;
+      }
+      if (
+        blockType === 'faq' &&
+        (!toTrimmedString(row.question) || !toTrimmedString(row.answer))
+      ) {
+        return `${meta.label} 第 ${idx + 1} 项必须同时填写问题与解答`;
+      }
+      const linkVal = toTrimmedString(row.href) || toTrimmedString(row.url);
+      if (linkVal) {
+        const urlErr = validatePortalSafeUrl(linkVal, false);
+        if (urlErr) {
+          return `${meta.label} 第 ${idx + 1} 项${urlErr}`;
+        }
       }
     }
-    const secondary = content.secondaryCta as
-      | undefined
-      | { label?: string; url?: string };
-    if (secondary?.url?.trim()) {
-      const urlErr = validatePortalSafeUrl(secondary.url, false);
-      if (urlErr) {
-        return `次按钮${urlErr}`;
-      }
+  }
+  return null;
+}
+
+/** 校验整份首页区块保存载荷（跨语种 `config` + 全部提交语种的 `translations`）。 */
+export function validatePortalBlockPayload(
+  blockType: PortalBlockType,
+  config: Record<string, unknown>,
+  translations: PortalBlockI18nVO[],
+): null | string {
+  if (translations.length === 0) {
+    return '请至少配置一种语种的区块内容';
+  }
+  for (const tr of translations) {
+    const localeLabel = tr.localeCode || '默认语种';
+    const err = validatePortalBlockContent(blockType, tr.content ?? {}, config);
+    if (err) {
+      return `[${localeLabel}] ${err}`;
     }
   }
   return null;

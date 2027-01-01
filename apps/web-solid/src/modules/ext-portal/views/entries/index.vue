@@ -65,17 +65,17 @@ const { hasAccessByCodes } = useAccess();
 
 const extensionEnabled = computed(() => authStore.hasExtension('portal'));
 const canList = computed(() => hasAccessByCodes([PORTAL_PERMS.entryList]));
-const canAdd = computed(() => hasAccessByCodes([PORTAL_PERMS.entryAdd]));
-const canEdit = computed(() => hasAccessByCodes([PORTAL_PERMS.entryEdit]));
+const canAdd = computed(() => hasAccessByCodes([PORTAL_PERMS.entryCreate]));
+const canEdit = computed(() => hasAccessByCodes([PORTAL_PERMS.entryUpdate]));
 const canPublish = computed(() =>
   hasAccessByCodes([PORTAL_PERMS.entryPublish]),
 );
-const canRemove = computed(() => hasAccessByCodes([PORTAL_PERMS.entryRemove]));
+const canRemove = computed(() => hasAccessByCodes([PORTAL_PERMS.entryDelete]));
 const canManageCategories = computed(() =>
-  hasAccessByCodes([PORTAL_PERMS.entryCategoryManage]),
+  hasAccessByCodes([PORTAL_PERMS.categoryManage]),
 );
 const canPreview = computed(() =>
-  hasAccessByCodes([PORTAL_PERMS.blockPreview]),
+  hasAccessByCodes([PORTAL_PERMS.previewCreate, PORTAL_PERMS.entryUpdate]),
 );
 
 const activeType = ref<PortalGeneralEntryType>('PRODUCT');
@@ -151,6 +151,13 @@ const columns = [
 ];
 
 async function fetchSiteLocales(): Promise<void> {
+  if (
+    !extensionEnabled.value ||
+    !canList.value ||
+    !hasAccessByCodes([PORTAL_PERMS.siteView])
+  ) {
+    return;
+  }
   try {
     const site = await getPortalSiteApi();
     defaultLocale.value = site.defaultLocale || 'zh-CN';
@@ -162,7 +169,11 @@ async function fetchSiteLocales(): Promise<void> {
 }
 
 async function fetchCategories(): Promise<void> {
-  if (!currentTypeMeta.value.supportsCategory) {
+  if (
+    !extensionEnabled.value ||
+    !canList.value ||
+    !currentTypeMeta.value.supportsCategory
+  ) {
     categories.value = [];
     return;
   }

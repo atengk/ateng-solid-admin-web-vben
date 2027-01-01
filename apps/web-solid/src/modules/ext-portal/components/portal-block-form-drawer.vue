@@ -30,19 +30,18 @@ import {
   updatePortalBlockApi,
 } from '../api/portal';
 import {
-  createDefaultPortalBlockConfig,
-  createDefaultPortalBlockContent,
   PORTAL_BLOCK_TYPE_LIST,
   resolvePortalBlockTypeMeta,
   resolvePortalErrorMessage,
-  validatePortalBlockContent,
+  validatePortalBlockPayload,
 } from '../portal-helper';
 import PortalMediaUploader from './portal-media-uploader.vue';
 
 /**
  * VBen 门户 10 类受控首页结构化区块新增/编辑抽屉：
- * 严禁自由 HTML/CSS 注入，按区块类型渲染强类型结构化字段与多语种译文，
- * 并在提交前严格校验白名单条目上限与 `cta_banner.primaryCta` 必填约束。
+ * 严禁自由 HTML/CSS 注入，1:1 对齐后端 `PortalBlockSchemaValidator` 强类型契约：
+ * - 跨语种 `config`：`hero`/`cta_banner` 承载 `backgroundImageKey`、三类橱窗承载 `mode`/`limit`/`itemIds`、`stats`/`features` 承载 `columns`；
+ * - 单语种 `content`：全部 CTA 统一 `{ label, href }`（空可选 CTA 提交前自动剔除）、列表型区块强类型数组与预览图回显隔离持久化。
  *
  * @author Ateng
  * @since 2026-12-31
@@ -69,12 +68,61 @@ const emit = defineEmits<{
   'update:open': [value: boolean];
 }>();
 
-interface EditableBlockTranslation {
-  content: Record<string, unknown>;
-  localeCode: string;
-  subtitle: string;
+interface CtaDraft {
+  href: string;
+  label: string;
+}
+
+interface StatItemDraft {
+  description: string;
+  label: string;
+  suffix: string;
+  value: string;
+}
+
+interface FeatureItemDraft {
+  description: string;
+  href: string;
+  icon: string;
   title: string;
 }
+
+interface LogoItemDraft {
+  logoKey: string;
+  logoPreviewUrl: string;
+  name: string;
+  url: string;
+}
+
+interface TestimonialItemDraft {
+  author: string;
+  company: string;
+  quote: string;
+  role: string;
+}
+
+interface FaqItemDraft {
+  answer: string;
+  question: string;
+}
+
+interface LocaleBlockDraft {
+  badge: string;
+  description: string;
+  faqItems: FaqItemDraft[];
+  featureItems: FeatureItemDraft[];
+  localeCode: string;
+  logoItems: LogoItemDraft[];
+  moreCta: CtaDraft;
+  primaryCta: CtaDraft;
+  secondaryCta: CtaDraft;
+  statsItems: StatItemDraft[];
+  subtitle: string;
+  testimonialItems: TestimonialItemDraft[];
+  title: string;
+}
+
+const BLOCK_CODE_PATTERN = /^[a-z0-9][a-z0-9_-]{1,63}$/;
 
 const isEditMode = computed(() => props.mode === 'edit');
 const drawerTitle = computed(() =>
@@ -88,22 +136,32 @@ const entryLoading = ref(false);
 const entryOptions = ref<Array<{ label: string; value: string }>>([]);
 
 const form = reactive<{
+  backgroundImageKey: string;
+  backgroundImageUrl: string;
   blockCode: string;
   blockType: PortalBlockType;
-  config: Record<string, unknown>;
+  columns: number;
   enabled: boolean;
   pageKey: string;
+  showcaseItemIds: string[];
+  showcaseLimit: number;
+  showcaseMode: 'AUTO' | 'MANUAL';
   sort: number;
-  translations: Record<string, EditableBlockTranslation>;
 }>({
+  backgroundImageKey: '',
+  backgroundImageUrl: '',
   blockCode: '',
   blockType: 'hero',
-  config: {},
+  columns: 3,
   enabled: true,
   pageKey: 'HOME',
+  showcaseItemIds: [],
+  showcaseLimit: 6,
+  showcaseMode: 'AUTO',
   sort: 10,
-  translations: {},
 });
+
+const localeDrafts = ref<LocaleBlockDraft[]>([]);
 
 const locales = computed(() => {
   const list =
@@ -126,78 +184,225 @@ const isShowcaseType = computed(
     form.blockType === 'news_showcase',
 );
 
+const isListBlockType = computed(
+  () =>
+    form.blockType === 'stats' ||
+    form.blockType === 'features' ||
+    form.blockType === 'logo_wall' ||
+    form.blockType === 'testimonials' ||
+    form.blockType === 'faq',
+);
+
+const activeDraft = computed<LocaleBlockDraft | undefined>(() =>
+  localeDrafts.value.find((item) => item.localeCode === activeLocale.value),
+);
+
 const blockTypeSelectOptions = PORTAL_BLOCK_TYPE_LIST.map((item) => ({
   label: item.label,
   value: item.type,
 }));
 
-const sourceModeOptions = [
-  { label: '自动推荐（精选优先）', value: 'AUTO_FEATURED' },
-  { label: '手动指定条目', value: 'MANUAL' },
+const showcaseModeOptions = [
+  { label: '自动拉取精选/最新 (AUTO)', value: 'AUTO' },
+  { label: '手动精选条目 (MANUAL)', value: 'MANUAL' },
 ];
 
-function ensureTranslation(localeCode: string): EditableBlockTranslation {
-  if (!form.translations[localeCode]) {
-    form.translations[localeCode] = {
-      content: createDefaultPortalBlockContent(form.blockType),
-      localeCode,
-      subtitle: '',
-      title: '',
-    };
+const currentListLength = computed(() => {
+  const draft = activeDraft.value;
+  if (!draft) {
+    return 0;
   }
-  return form.translations[localeCode];
+  switch (form.blockType) {
+    case 'faq': {
+      return draft.faqItems.length;
+    }
+    case 'features': {
+      return draft.featureItems.length;
+    }
+    case 'logo_wall': {
+      return draft.logoItems.length;
+    }
+    case 'stats': {
+      return draft.statsItems.length;
+    }
+    case 'testimonials': {
+      return draft.testimonialItems.length;
+    }
+    default: {
+      return 0;
+    }
+  }
+});
+
+/* ==================== 1. 草稿构造与详情回显 ==================== */
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
 }
 
-const currentTranslation = computed(() =>
-  ensureTranslation(activeLocale.value),
-);
-
-function getArrayItems(
-  content: Record<string, unknown>,
-): Array<Record<string, string>> {
-  if (!Array.isArray(content.items)) {
-    content.items = [];
-  }
-  return content.items as Array<Record<string, string>>;
+function parseCta(raw: unknown): CtaDraft {
+  const rec = asRecord(raw);
+  return {
+    href: String(rec.href ?? ''),
+    label: String(rec.label ?? ''),
+  };
 }
 
-function getCtaObject(
-  content: Record<string, unknown>,
-  key: 'primaryCta' | 'secondaryCta',
-): { label: string; url: string } {
-  const existing = content[key];
-  if (!existing || typeof existing !== 'object' || Array.isArray(existing)) {
-    content[key] = { label: '', url: '' };
+function createEmptyLocaleDraft(localeCode: string): LocaleBlockDraft {
+  return {
+    badge: '',
+    description: '',
+    faqItems: [{ answer: '', question: '' }],
+    featureItems: [{ description: '', href: '', icon: '', title: '' }],
+    localeCode,
+    logoItems: [{ logoKey: '', logoPreviewUrl: '', name: '', url: '' }],
+    moreCta: { href: '', label: '' },
+    primaryCta: { href: '', label: '' },
+    secondaryCta: { href: '', label: '' },
+    statsItems: [{ description: '', label: '', suffix: '', value: '' }],
+    subtitle: '',
+    testimonialItems: [{ author: '', company: '', quote: '', role: '' }],
+    title: '',
+  };
+}
+
+function applyTranslationToDraft(
+  localeCode: string,
+  tr?: PortalBlockI18nVO,
+): LocaleBlockDraft {
+  const draft = createEmptyLocaleDraft(localeCode);
+  if (!tr) {
+    return draft;
   }
-  return content[key] as { label: string; url: string };
+  draft.title = tr.title ?? '';
+  draft.subtitle = tr.subtitle ?? '';
+  const content = asRecord(tr.content);
+  draft.badge = String(content.badge ?? '');
+  draft.description = String(content.description ?? '');
+  draft.primaryCta = parseCta(content.primaryCta);
+  draft.secondaryCta = parseCta(content.secondaryCta);
+  draft.moreCta = parseCta(content.moreCta);
+
+  const rawItems = Array.isArray(content.items) ? content.items : [];
+  if (rawItems.length > 0) {
+    switch (form.blockType) {
+      case 'faq': {
+        draft.faqItems = rawItems.map((item) => {
+          const rec = asRecord(item);
+          return {
+            answer: String(rec.answer ?? ''),
+            question: String(rec.question ?? ''),
+          };
+        });
+        break;
+      }
+      case 'features': {
+        draft.featureItems = rawItems.map((item) => {
+          const rec = asRecord(item);
+          return {
+            description: String(rec.description ?? ''),
+            href: String(rec.href ?? ''),
+            icon: String(rec.icon ?? ''),
+            title: String(rec.title ?? ''),
+          };
+        });
+        break;
+      }
+      case 'logo_wall': {
+        draft.logoItems = rawItems.map((item) => {
+          const rec = asRecord(item);
+          return {
+            logoKey: String(rec.logoKey ?? ''),
+            logoPreviewUrl: String(rec.logoUrl ?? ''),
+            name: String(rec.name ?? ''),
+            url: String(rec.url ?? ''),
+          };
+        });
+        break;
+      }
+      case 'stats': {
+        draft.statsItems = rawItems.map((item) => {
+          const rec = asRecord(item);
+          return {
+            description: String(rec.description ?? ''),
+            label: String(rec.label ?? ''),
+            suffix: String(rec.suffix ?? ''),
+            value: String(rec.value ?? ''),
+          };
+        });
+        break;
+      }
+      case 'testimonials': {
+        draft.testimonialItems = rawItems.map((item) => {
+          const rec = asRecord(item);
+          return {
+            author: String(rec.author ?? ''),
+            company: String(rec.company ?? ''),
+            quote: String(rec.quote ?? ''),
+            role: String(rec.role ?? ''),
+          };
+        });
+        break;
+      }
+      default: {
+        break;
+      }
+    }
+  }
+  return draft;
 }
 
 function addBlockArrayItem(): void {
-  const items = getArrayItems(currentTranslation.value.content);
+  const draft = activeDraft.value;
+  if (!draft) {
+    return;
+  }
   const maxItems = currentBlockMeta.value.maxItems;
-  if (maxItems && items.length >= maxItems) {
+  if (maxItems && currentListLength.value >= maxItems) {
     message.warning(`该区块最多允许配置 ${maxItems} 项`);
     return;
   }
   switch (form.blockType) {
     case 'faq': {
-      items.push({ answer: '', question: '' });
+      draft.faqItems.push({ answer: '', question: '' });
       break;
     }
     case 'features': {
-      items.push({ description: '', icon: 'lucide:sparkles', title: '' });
+      draft.featureItems.push({
+        description: '',
+        href: '',
+        icon: '',
+        title: '',
+      });
       break;
     }
     case 'logo_wall': {
-      items.push({ logoKey: '', name: '', url: '' });
+      draft.logoItems.push({
+        logoKey: '',
+        logoPreviewUrl: '',
+        name: '',
+        url: '',
+      });
       break;
     }
     case 'stats': {
-      items.push({ label: '', suffix: '', value: '' });
+      draft.statsItems.push({
+        description: '',
+        label: '',
+        suffix: '',
+        value: '',
+      });
       break;
     }
     case 'testimonials': {
-      items.push({ author: '', company: '', quote: '', role: '' });
+      draft.testimonialItems.push({
+        author: '',
+        company: '',
+        quote: '',
+        role: '',
+      });
       break;
     }
     default: {
@@ -207,8 +412,35 @@ function addBlockArrayItem(): void {
 }
 
 function removeBlockArrayItem(index: number): void {
-  const items = getArrayItems(currentTranslation.value.content);
-  items.splice(index, 1);
+  const draft = activeDraft.value;
+  if (!draft) {
+    return;
+  }
+  switch (form.blockType) {
+    case 'faq': {
+      draft.faqItems.splice(index, 1);
+      break;
+    }
+    case 'features': {
+      draft.featureItems.splice(index, 1);
+      break;
+    }
+    case 'logo_wall': {
+      draft.logoItems.splice(index, 1);
+      break;
+    }
+    case 'stats': {
+      draft.statsItems.splice(index, 1);
+      break;
+    }
+    case 'testimonials': {
+      draft.testimonialItems.splice(index, 1);
+      break;
+    }
+    default: {
+      break;
+    }
+  }
 }
 
 function resolveShowcaseEntryType(blockType: PortalBlockType): string {
@@ -223,6 +455,7 @@ function resolveShowcaseEntryType(blockType: PortalBlockType): string {
 
 async function loadShowcaseEntries(): Promise<void> {
   if (!isShowcaseType.value) {
+    entryOptions.value = [];
     return;
   }
   const entryType = resolveShowcaseEntryType(form.blockType);
@@ -232,9 +465,12 @@ async function loadShowcaseEntries(): Promise<void> {
       current: 1,
       entryType,
       size: 50,
+      status: 'PUBLISHED',
     });
     entryOptions.value = page.records.map((item) => ({
-      label: `${item.defaultTitle || item.slug} (${item.slug})`,
+      label: item.defaultTitle
+        ? `${item.defaultTitle} (${item.slug})`
+        : item.slug,
       value: item.id,
     }));
   } catch {
@@ -249,19 +485,20 @@ function handleBlockTypeChange(nextType: unknown): void {
     return;
   }
   form.blockType = nextType as PortalBlockType;
-  form.config = createDefaultPortalBlockConfig(form.blockType);
-  for (const locale of locales.value) {
-    const prev = form.translations[locale];
-    form.translations[locale] = {
-      content: createDefaultPortalBlockContent(form.blockType),
-      localeCode: locale,
-      subtitle: prev?.subtitle ?? '',
-      title: prev?.title ?? '',
-    };
-  }
-  if (isShowcaseType.value) {
-    void loadShowcaseEntries();
-  }
+  form.backgroundImageKey = '';
+  form.backgroundImageUrl = '';
+  form.showcaseMode = 'AUTO';
+  form.showcaseLimit = 6;
+  form.showcaseItemIds = [];
+  form.columns = 3;
+  localeDrafts.value = locales.value.map((locale) => {
+    const prev = localeDrafts.value.find((item) => item.localeCode === locale);
+    const next = createEmptyLocaleDraft(locale);
+    next.title = prev?.title ?? '';
+    next.subtitle = prev?.subtitle ?? '';
+    return next;
+  });
+  void loadShowcaseEntries();
 }
 
 function resetForm(): void {
@@ -272,17 +509,17 @@ function resetForm(): void {
   form.pageKey = 'HOME';
   form.sort = 10;
   form.enabled = true;
-  form.config = createDefaultPortalBlockConfig('hero');
-  form.translations = {};
-  for (const locale of locales.value) {
-    form.translations[locale] = {
-      content: createDefaultPortalBlockContent('hero'),
-      localeCode: locale,
-      subtitle: '',
-      title: '',
-    };
-  }
+  form.backgroundImageKey = '';
+  form.backgroundImageUrl = '';
+  form.showcaseMode = 'AUTO';
+  form.showcaseLimit = 6;
+  form.showcaseItemIds = [];
+  form.columns = 3;
+  localeDrafts.value = locales.value.map((locale) =>
+    createEmptyLocaleDraft(locale),
+  );
   activeLocale.value = props.defaultLocale || locales.value[0] || 'zh-CN';
+  entryOptions.value = [];
 }
 
 function applyBlock(block: PortalBlockAdminVO): void {
@@ -291,29 +528,189 @@ function applyBlock(block: PortalBlockAdminVO): void {
   form.pageKey = block.pageKey || 'HOME';
   form.sort = Number(block.sort ?? 10);
   form.enabled = block.enabled === 1;
-  form.config = {
-    ...createDefaultPortalBlockConfig(form.blockType),
-    ...block.config,
-  };
-  form.translations = {};
-  for (const locale of locales.value) {
-    const matched = block.translations.find(
-      (item) => item.localeCode === locale,
-    );
-    form.translations[locale] = {
-      content: {
-        ...createDefaultPortalBlockContent(form.blockType),
-        ...matched?.content,
-      },
-      localeCode: locale,
-      subtitle: matched?.subtitle ?? '',
-      title: matched?.title ?? '',
-    };
+
+  const cfg = asRecord(block.config);
+  form.backgroundImageKey = String(cfg.backgroundImageKey ?? '');
+  form.backgroundImageUrl = String(cfg.backgroundImageUrl ?? '');
+  form.showcaseMode =
+    String(cfg.mode ?? 'AUTO').toUpperCase() === 'MANUAL' ? 'MANUAL' : 'AUTO';
+  form.showcaseLimit = Number(cfg.limit ?? 6) || 6;
+  form.showcaseItemIds = Array.isArray(cfg.itemIds)
+    ? cfg.itemIds.map(String)
+    : [];
+  form.columns = Number(cfg.columns ?? 3) || 3;
+
+  const mapByLocale = new Map<string, PortalBlockI18nVO>();
+  for (const tr of block.translations) {
+    mapByLocale.set(tr.localeCode, tr);
   }
-  activeLocale.value = props.defaultLocale || locales.value[0] || 'zh-CN';
+  const mergedLocales = [...new Set([...locales.value, ...mapByLocale.keys()])];
+  localeDrafts.value = mergedLocales.map((locale) =>
+    applyTranslationToDraft(locale, mapByLocale.get(locale)),
+  );
+  activeLocale.value = props.defaultLocale || mergedLocales[0] || 'zh-CN';
   if (isShowcaseType.value) {
     void loadShowcaseEntries();
   }
+}
+
+/* ==================== 2. 载荷装配与提交 ==================== */
+
+function buildConfigPayload(): Record<string, unknown> {
+  const cfg: Record<string, unknown> = {};
+  if (form.blockType === 'hero' || form.blockType === 'cta_banner') {
+    if (form.backgroundImageKey.trim()) {
+      cfg.backgroundImageKey = form.backgroundImageKey.trim();
+    }
+  } else if (isShowcaseType.value) {
+    cfg.mode = form.showcaseMode;
+    cfg.limit = form.showcaseLimit;
+    if (form.showcaseMode === 'MANUAL') {
+      cfg.itemIds = [...form.showcaseItemIds];
+    }
+  } else if (form.blockType === 'features' || form.blockType === 'stats') {
+    cfg.columns = form.columns;
+  }
+  return cfg;
+}
+
+function buildCtaOrUndefined(
+  cta: CtaDraft,
+): undefined | { href: string; label: string } {
+  const label = cta.label.trim();
+  const href = cta.href.trim();
+  if (!label && !href) {
+    return undefined;
+  }
+  return { href, label };
+}
+
+function buildTranslationsPayload(): PortalBlockI18nVO[] {
+  const result: PortalBlockI18nVO[] = [];
+  for (const draft of localeDrafts.value) {
+    const isDefault = draft.localeCode === props.defaultLocale;
+    const content: Record<string, unknown> = {};
+
+    if (form.blockType === 'hero' || form.blockType === 'cta_banner') {
+      if (form.blockType === 'hero' && draft.badge.trim()) {
+        content.badge = draft.badge.trim();
+      }
+      if (draft.description.trim()) {
+        content.description = draft.description.trim();
+      }
+      const primary = buildCtaOrUndefined(draft.primaryCta);
+      const secondary = buildCtaOrUndefined(draft.secondaryCta);
+      if (primary) {
+        content.primaryCta = primary;
+      }
+      if (secondary) {
+        content.secondaryCta = secondary;
+      }
+    } else if (isShowcaseType.value) {
+      const more = buildCtaOrUndefined(draft.moreCta);
+      if (more) {
+        content.moreCta = more;
+      }
+    } else if (form.blockType === 'stats') {
+      const items = draft.statsItems
+        .filter(
+          (item) =>
+            item.label.trim() ||
+            item.value.trim() ||
+            item.suffix.trim() ||
+            item.description.trim(),
+        )
+        .map((item) => ({
+          ...(item.description.trim()
+            ? { description: item.description.trim() }
+            : {}),
+          label: item.label.trim(),
+          ...(item.suffix.trim() ? { suffix: item.suffix.trim() } : {}),
+          value: item.value.trim(),
+        }));
+      if (items.length > 0 || isDefault) {
+        content.items = items;
+      }
+    } else if (form.blockType === 'features') {
+      const items = draft.featureItems
+        .filter(
+          (item) =>
+            item.title.trim() ||
+            item.description.trim() ||
+            item.icon.trim() ||
+            item.href.trim(),
+        )
+        .map((item) => ({
+          ...(item.description.trim()
+            ? { description: item.description.trim() }
+            : {}),
+          ...(item.href.trim() ? { href: item.href.trim() } : {}),
+          ...(item.icon.trim() ? { icon: item.icon.trim() } : {}),
+          title: item.title.trim(),
+        }));
+      if (items.length > 0 || isDefault) {
+        content.items = items;
+      }
+    } else if (form.blockType === 'logo_wall') {
+      const items = draft.logoItems
+        .filter(
+          (item) => item.name.trim() || item.logoKey.trim() || item.url.trim(),
+        )
+        .map((item) => ({
+          ...(item.logoKey.trim() ? { logoKey: item.logoKey.trim() } : {}),
+          name: item.name.trim(),
+          ...(item.url.trim() ? { url: item.url.trim() } : {}),
+        }));
+      if (items.length > 0 || isDefault) {
+        content.items = items;
+      }
+    } else if (form.blockType === 'testimonials') {
+      const items = draft.testimonialItems
+        .filter(
+          (item) =>
+            item.quote.trim() ||
+            item.author.trim() ||
+            item.role.trim() ||
+            item.company.trim(),
+        )
+        .map((item) => ({
+          author: item.author.trim(),
+          ...(item.company.trim() ? { company: item.company.trim() } : {}),
+          quote: item.quote.trim(),
+          ...(item.role.trim() ? { role: item.role.trim() } : {}),
+        }));
+      if (items.length > 0 || isDefault) {
+        content.items = items;
+      }
+    } else if (form.blockType === 'faq') {
+      const items = draft.faqItems
+        .filter((item) => item.question.trim() || item.answer.trim())
+        .map((item) => ({
+          answer: item.answer.trim(),
+          question: item.question.trim(),
+        }));
+      if (items.length > 0 || isDefault) {
+        content.items = items;
+      }
+    }
+
+    const hasAnyLocaleContent = Boolean(
+      draft.title.trim() ||
+      draft.subtitle.trim() ||
+      Object.keys(content).length > 0,
+    );
+    if (!isDefault && !hasAnyLocaleContent) {
+      continue;
+    }
+
+    result.push({
+      content,
+      localeCode: draft.localeCode,
+      subtitle: draft.subtitle.trim() || null,
+      title: draft.title.trim() || null,
+    });
+  }
+  return result;
 }
 
 async function handleSubmit(): Promise<void> {
@@ -326,32 +723,28 @@ async function handleSubmit(): Promise<void> {
     submitError.value = '请输入区块编码（如 home-hero-main）';
     return;
   }
+  if (!BLOCK_CODE_PATTERN.test(blockCode)) {
+    submitError.value =
+      '区块编码仅支持小写字母、数字、下划线或连字符（2~64 位）';
+    return;
+  }
 
-  const defaultTr = ensureTranslation(props.defaultLocale);
-  const schemaErr = validatePortalBlockContent(
+  const config = buildConfigPayload();
+  const translations = buildTranslationsPayload();
+  const schemaErr = validatePortalBlockPayload(
     form.blockType,
-    defaultTr.content,
-    form.config,
+    config,
+    translations,
   );
   if (schemaErr) {
     submitError.value = schemaErr;
     return;
   }
 
-  const translations: PortalBlockI18nVO[] = locales.value.map((locale) => {
-    const tr = ensureTranslation(locale);
-    return {
-      content: tr.content,
-      localeCode: locale,
-      subtitle: tr.subtitle.trim() || null,
-      title: tr.title.trim() || null,
-    };
-  });
-
   const payload: PortalBlockSaveRequest = {
     blockCode,
     blockType: form.blockType,
-    config: form.config,
+    config,
     enabled: form.enabled ? 1 : 0,
     pageKey: form.pageKey || 'HOME',
     sort: form.sort,
@@ -485,7 +878,24 @@ watch(
         </div>
       </div>
 
-      <!-- Showcase 跨语种选品配置 -->
+      <!-- hero / cta_banner 跨语种背景主图（config.backgroundImageKey） -->
+      <div
+        v-if="form.blockType === 'hero' || form.blockType === 'cta_banner'"
+        class="border-border bg-muted/25 flex flex-col gap-2 rounded-md border p-3"
+      >
+        <span class="text-foreground text-xs font-semibold">
+          背景主图（跨语种共享，持久化 objectKey）
+        </span>
+        <PortalMediaUploader
+          v-model="form.backgroundImageKey"
+          v-model:preview-url="form.backgroundImageUrl"
+          alt="区块背景图"
+          folder="block"
+          test-id="portal-block-bg-uploader"
+        />
+      </div>
+
+      <!-- Showcase 跨语种选品配置（config.mode / config.limit / config.itemIds） -->
       <div
         v-if="isShowcaseType"
         class="border-border bg-muted/25 flex flex-col gap-3 rounded-md border p-3"
@@ -495,11 +905,13 @@ watch(
         </div>
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div class="flex flex-col gap-1">
-            <span class="text-foreground text-xs font-medium">取数策略</span>
+            <span class="text-foreground text-xs font-medium">
+              内容拉取模式
+            </span>
             <Select
-              :options="sourceModeOptions"
-              :value="String(form.config.sourceMode || 'AUTO_FEATURED')"
-              @change="(val) => (form.config.sourceMode = String(val))"
+              v-model:value="form.showcaseMode"
+              data-testid="portal-block-showcase-mode"
+              :options="showcaseModeOptions"
             />
           </div>
           <div class="flex flex-col gap-1">
@@ -507,59 +919,69 @@ watch(
               最多展示条数（1 ~ {{ currentBlockMeta.maxItems || 24 }}）
             </span>
             <InputNumber
+              v-model:value="form.showcaseLimit"
               class="w-full"
+              data-testid="portal-block-showcase-limit"
               :max="currentBlockMeta.maxItems || 24"
               :min="1"
-              :value="Number(form.config.limit ?? 6)"
-              @change="(val) => (form.config.limit = Number(val ?? 6))"
             />
           </div>
         </div>
-        <div
-          v-if="form.config.sourceMode === 'MANUAL'"
-          class="flex flex-col gap-1"
-        >
+        <div v-if="form.showcaseMode === 'MANUAL'" class="flex flex-col gap-1">
           <span class="text-foreground text-xs font-medium">
-            手动精选条目（多选）
+            手选已发布条目（多选）
           </span>
           <Select
+            v-model:value="form.showcaseItemIds"
+            allow-clear
+            data-testid="portal-block-showcase-items"
             :loading="entryLoading"
             mode="multiple"
             :options="entryOptions"
-            placeholder="选择要固定展示的内容条目"
-            :value="
-              Array.isArray(form.config.selectedEntryIds)
-                ? (form.config.selectedEntryIds as string[])
-                : []
-            "
-            @change="
-              (vals) =>
-                (form.config.selectedEntryIds = Array.isArray(vals)
-                  ? vals.map(String)
-                  : [])
-            "
+            placeholder="选择要置入首页橱窗的已发布条目"
           />
         </div>
+      </div>
+
+      <!-- features / stats 桌面网格列数（config.columns） -->
+      <div
+        v-if="form.blockType === 'features' || form.blockType === 'stats'"
+        class="border-border bg-muted/25 flex items-center justify-between gap-3 rounded-md border p-3"
+      >
+        <span class="text-foreground text-xs font-semibold">
+          桌面网格列数（跨语种共享，2 ~ 6 列）
+        </span>
+        <InputNumber
+          v-model:value="form.columns"
+          class="w-28"
+          data-testid="portal-block-columns"
+          :max="6"
+          :min="2"
+        />
       </div>
 
       <!-- 多语种受控内容表单 -->
       <div class="border-border rounded-md border p-3">
         <Tabs v-model:active-key="activeLocale" size="small">
           <TabPane
-            v-for="locale in locales"
-            :key="locale"
-            :tab="locale === props.defaultLocale ? `${locale} (默认)` : locale"
+            v-for="draft in localeDrafts"
+            :key="draft.localeCode"
+            :tab="
+              draft.localeCode === props.defaultLocale
+                ? `${draft.localeCode} (默认)`
+                : draft.localeCode
+            "
           />
         </Tabs>
 
-        <div class="mt-2 flex flex-col gap-3">
+        <div v-if="activeDraft" class="mt-2 flex flex-col gap-3">
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div class="flex flex-col gap-1">
               <label class="text-foreground text-xs font-medium">
                 区块主标题
               </label>
               <Input
-                v-model:value="currentTranslation.title"
+                v-model:value="activeDraft.title"
                 allow-clear
                 data-testid="portal-block-title-input"
                 placeholder="例如：面向企业的下一代云原生平台"
@@ -570,7 +992,7 @@ watch(
                 区块副标题
               </label>
               <Input
-                v-model:value="currentTranslation.subtitle"
+                v-model:value="activeDraft.subtitle"
                 allow-clear
                 placeholder="例如：安全可控、多租户隔离、开箱即用"
               />
@@ -583,42 +1005,22 @@ watch(
           >
             <div v-if="form.blockType === 'hero'" class="flex flex-col gap-1">
               <label class="text-foreground text-xs font-medium">
-                顶部徽标文案
+                顶部徽标文案（选填）
               </label>
               <Input
-                :value="String(currentTranslation.content.badge ?? '')"
+                v-model:value="activeDraft.badge"
                 placeholder="例如：全新 2.0 架构发布"
-                @update:value="(v) => (currentTranslation.content.badge = v)"
               />
             </div>
 
             <div class="flex flex-col gap-1">
               <label class="text-foreground text-xs font-medium">
-                描述文案
+                描述文案（选填）
               </label>
               <TextArea
+                v-model:value="activeDraft.description"
                 :rows="2"
-                :value="String(currentTranslation.content.description ?? '')"
                 placeholder="补充展示在标题下方的引导文案"
-                @update:value="
-                  (v) => (currentTranslation.content.description = v)
-                "
-              />
-            </div>
-
-            <div v-if="form.blockType === 'hero'" class="flex flex-col gap-1">
-              <span class="text-foreground text-xs font-medium">
-                首屏配图 / 背景图
-              </span>
-              <PortalMediaUploader
-                folder="block"
-                :model-value="
-                  String(currentTranslation.content.backgroundImageKey ?? '')
-                "
-                test-id="portal-block-hero-bg"
-                @update:model-value="
-                  (v) => (currentTranslation.content.backgroundImageKey = v)
-                "
               />
             </div>
 
@@ -634,23 +1036,14 @@ watch(
                   </span>
                 </label>
                 <Input
+                  v-model:value="activeDraft.primaryCta.label"
                   data-testid="portal-block-primary-cta-label"
-                  :value="
-                    getCtaObject(currentTranslation.content, 'primaryCta').label
-                  "
                   placeholder="例如：立即预约演示"
-                  @update:value="
-                    (v) =>
-                      (getCtaObject(
-                        currentTranslation.content,
-                        'primaryCta',
-                      ).label = v)
-                  "
                 />
               </div>
               <div class="flex flex-col gap-1">
                 <label class="text-foreground text-xs font-medium">
-                  主行动按钮链接
+                  主行动按钮链接 (href)
                   <span
                     v-if="form.blockType === 'cta_banner'"
                     class="text-destructive"
@@ -659,18 +1052,9 @@ watch(
                   </span>
                 </label>
                 <Input
-                  data-testid="portal-block-primary-cta-url"
-                  :value="
-                    getCtaObject(currentTranslation.content, 'primaryCta').url
-                  "
+                  v-model:value="activeDraft.primaryCta.href"
+                  data-testid="portal-block-primary-cta-href"
                   placeholder="/contact 或 https://..."
-                  @update:value="
-                    (v) =>
-                      (getCtaObject(
-                        currentTranslation.content,
-                        'primaryCta',
-                      ).url = v)
-                  "
                 />
               </div>
               <div class="flex flex-col gap-1">
@@ -678,75 +1062,55 @@ watch(
                   次行动按钮文案（选填）
                 </label>
                 <Input
-                  :value="
-                    getCtaObject(currentTranslation.content, 'secondaryCta')
-                      .label
-                  "
+                  v-model:value="activeDraft.secondaryCta.label"
+                  data-testid="portal-block-secondary-cta-label"
                   placeholder="例如：查看技术文档"
-                  @update:value="
-                    (v) =>
-                      (getCtaObject(
-                        currentTranslation.content,
-                        'secondaryCta',
-                      ).label = v)
-                  "
                 />
               </div>
               <div class="flex flex-col gap-1">
                 <label class="text-foreground text-xs font-medium">
-                  次行动按钮链接（选填）
+                  次行动按钮链接 (href，选填)
                 </label>
                 <Input
-                  :value="
-                    getCtaObject(currentTranslation.content, 'secondaryCta').url
-                  "
+                  v-model:value="activeDraft.secondaryCta.href"
+                  data-testid="portal-block-secondary-cta-href"
                   placeholder="/docs"
-                  @update:value="
-                    (v) =>
-                      (getCtaObject(
-                        currentTranslation.content,
-                        'secondaryCta',
-                      ).url = v)
-                  "
                 />
               </div>
             </div>
           </template>
 
-          <!-- showcase 区块更多链接 -->
+          <!-- showcase 区块更多链接（content.moreCta: { label, href }） -->
           <template v-else-if="isShowcaseType">
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div class="flex flex-col gap-1">
                 <label class="text-foreground text-xs font-medium">
-                  “更多”入口文案
+                  查看更多按钮文案（选填）
                 </label>
                 <Input
-                  :value="String(currentTranslation.content.ctaLabel ?? '')"
-                  placeholder="查看全部"
-                  @update:value="
-                    (v) => (currentTranslation.content.ctaLabel = v)
-                  "
+                  v-model:value="activeDraft.moreCta.label"
+                  data-testid="portal-block-more-cta-label"
+                  placeholder="例如：查看全部方案"
                 />
               </div>
               <div class="flex flex-col gap-1">
                 <label class="text-foreground text-xs font-medium">
-                  “更多”跳转路径
+                  查看更多链接 (href，选填)
                 </label>
                 <Input
-                  :value="String(currentTranslation.content.ctaUrl ?? '')"
-                  placeholder="/products"
-                  @update:value="(v) => (currentTranslation.content.ctaUrl = v)"
+                  v-model:value="activeDraft.moreCta.href"
+                  data-testid="portal-block-more-cta-href"
+                  placeholder="例如：/products"
                 />
               </div>
             </div>
           </template>
 
           <!-- 列表型区块：stats / features / logo_wall / testimonials / faq -->
-          <template v-else>
+          <template v-else-if="isListBlockType">
             <div class="flex items-center justify-between">
               <span class="text-foreground text-xs font-medium">
-                结构化条目列表（当前
-                {{ getArrayItems(currentTranslation.content).length }} / 上限
+                结构化条目列表（当前 {{ currentListLength }} / 上限
                 {{ currentBlockMeta.maxItems || 12 }}）
               </span>
               <Button
@@ -762,15 +1126,16 @@ watch(
               </Button>
             </div>
 
-            <div class="flex flex-col gap-2">
+            <!-- stats 指标卡 -->
+            <div v-if="form.blockType === 'stats'" class="flex flex-col gap-2">
               <div
-                v-for="(item, idx) in getArrayItems(currentTranslation.content)"
+                v-for="(item, idx) in activeDraft.statsItems"
                 :key="idx"
                 class="border-border bg-muted/20 flex flex-col gap-2 rounded-md border p-2.5"
               >
                 <div class="flex items-center justify-between text-xs">
                   <span class="text-muted-foreground font-medium">
-                    条目 #{{ idx + 1 }}
+                    指标 #{{ idx + 1 }}
                   </span>
                   <Button
                     danger
@@ -782,92 +1147,179 @@ watch(
                     删除
                   </Button>
                 </div>
-
-                <div
-                  v-if="form.blockType === 'stats'"
-                  class="grid grid-cols-3 gap-2"
-                >
+                <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  <Input v-model:value="item.label" placeholder="指标名称*" />
                   <Input
                     v-model:value="item.value"
-                    placeholder="数值（如 99.99）"
+                    placeholder="核心数值*（如 99.99）"
                   />
                   <Input
                     v-model:value="item.suffix"
                     placeholder="后缀（如 % / +）"
                   />
-                  <Input v-model:value="item.label" placeholder="指标名称" />
                 </div>
+                <Input
+                  v-model:value="item.description"
+                  placeholder="补充说明（选填）"
+                />
+              </div>
+            </div>
 
-                <div
-                  v-else-if="form.blockType === 'features'"
-                  class="flex flex-col gap-2"
-                >
-                  <div class="grid grid-cols-2 gap-2">
-                    <Input v-model:value="item.title" placeholder="特性标题" />
-                    <Input
-                      v-model:value="item.icon"
-                      placeholder="图标标识（如 lucide:shield）"
-                    />
-                  </div>
-                  <TextArea
-                    v-model:value="item.description"
-                    :rows="2"
-                    placeholder="特性详细说明"
+            <!-- features 特性卡 -->
+            <div
+              v-else-if="form.blockType === 'features'"
+              class="flex flex-col gap-2"
+            >
+              <div
+                v-for="(item, idx) in activeDraft.featureItems"
+                :key="idx"
+                class="border-border bg-muted/20 flex flex-col gap-2 rounded-md border p-2.5"
+              >
+                <div class="flex items-center justify-between text-xs">
+                  <span class="text-muted-foreground font-medium">
+                    特性 #{{ idx + 1 }}
+                  </span>
+                  <Button
+                    danger
+                    html-type="button"
+                    size="small"
+                    type="link"
+                    @click="removeBlockArrayItem(idx)"
+                  >
+                    删除
+                  </Button>
+                </div>
+                <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  <Input v-model:value="item.title" placeholder="特性标题*" />
+                  <Input
+                    v-model:value="item.icon"
+                    placeholder="图标标识（如 lucide:shield）"
+                  />
+                  <Input
+                    v-model:value="item.href"
+                    placeholder="跳转链接 href（选填）"
                   />
                 </div>
+                <TextArea
+                  v-model:value="item.description"
+                  :rows="2"
+                  placeholder="特性详细说明"
+                />
+              </div>
+            </div>
 
-                <div
-                  v-else-if="form.blockType === 'logo_wall'"
-                  class="flex flex-col gap-2"
-                >
-                  <div class="grid grid-cols-2 gap-2">
-                    <Input
-                      v-model:value="item.name"
-                      placeholder="客户 / 伙伴名称"
-                    />
-                    <Input
-                      v-model:value="item.url"
-                      placeholder="官网链接（选填）"
-                    />
-                  </div>
-                  <PortalMediaUploader
-                    v-model="item.logoKey"
-                    compact
-                    folder="block"
-                    :test-id="`portal-block-logo-${idx}`"
+            <!-- logo_wall 客户 Logo 墙 -->
+            <div
+              v-else-if="form.blockType === 'logo_wall'"
+              class="flex flex-col gap-2"
+            >
+              <div
+                v-for="(item, idx) in activeDraft.logoItems"
+                :key="idx"
+                class="border-border bg-muted/20 flex flex-col gap-2 rounded-md border p-2.5"
+              >
+                <div class="flex items-center justify-between text-xs">
+                  <span class="text-muted-foreground font-medium">
+                    合作客户 #{{ idx + 1 }}
+                  </span>
+                  <Button
+                    danger
+                    html-type="button"
+                    size="small"
+                    type="link"
+                    @click="removeBlockArrayItem(idx)"
+                  >
+                    删除
+                  </Button>
+                </div>
+                <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <Input
+                    v-model:value="item.name"
+                    placeholder="客户 / 伙伴名称"
+                  />
+                  <Input
+                    v-model:value="item.url"
+                    placeholder="官网链接（选填）"
                   />
                 </div>
+                <PortalMediaUploader
+                  v-model="item.logoKey"
+                  v-model:preview-url="item.logoPreviewUrl"
+                  alt="客户 Logo"
+                  compact
+                  folder="block"
+                  :test-id="`portal-block-logo-${idx}`"
+                />
+              </div>
+            </div>
 
-                <div
-                  v-else-if="form.blockType === 'testimonials'"
-                  class="flex flex-col gap-2"
-                >
-                  <div class="grid grid-cols-3 gap-2">
-                    <Input v-model:value="item.author" placeholder="评价人" />
-                    <Input v-model:value="item.role" placeholder="职位" />
-                    <Input
-                      v-model:value="item.company"
-                      placeholder="所属企业"
-                    />
-                  </div>
-                  <TextArea
-                    v-model:value="item.quote"
-                    :rows="2"
-                    placeholder="客户评价正文"
-                  />
+            <!-- testimonials 客户证言 -->
+            <div
+              v-else-if="form.blockType === 'testimonials'"
+              class="flex flex-col gap-2"
+            >
+              <div
+                v-for="(item, idx) in activeDraft.testimonialItems"
+                :key="idx"
+                class="border-border bg-muted/20 flex flex-col gap-2 rounded-md border p-2.5"
+              >
+                <div class="flex items-center justify-between text-xs">
+                  <span class="text-muted-foreground font-medium">
+                    客户证言 #{{ idx + 1 }}
+                  </span>
+                  <Button
+                    danger
+                    html-type="button"
+                    size="small"
+                    type="link"
+                    @click="removeBlockArrayItem(idx)"
+                  >
+                    删除
+                  </Button>
                 </div>
+                <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  <Input v-model:value="item.author" placeholder="评价人*" />
+                  <Input v-model:value="item.role" placeholder="职位" />
+                  <Input v-model:value="item.company" placeholder="所属企业" />
+                </div>
+                <TextArea
+                  v-model:value="item.quote"
+                  :rows="2"
+                  placeholder="客户评价正文*"
+                />
+              </div>
+            </div>
 
-                <div
-                  v-else-if="form.blockType === 'faq'"
-                  class="flex flex-col gap-2"
-                >
-                  <Input v-model:value="item.question" placeholder="常见问题" />
-                  <TextArea
-                    v-model:value="item.answer"
-                    :rows="2"
-                    placeholder="标准解答"
-                  />
+            <!-- faq 常见问题 -->
+            <div
+              v-else-if="form.blockType === 'faq'"
+              class="flex flex-col gap-2"
+            >
+              <div
+                v-for="(item, idx) in activeDraft.faqItems"
+                :key="idx"
+                class="border-border bg-muted/20 flex flex-col gap-2 rounded-md border p-2.5"
+              >
+                <div class="flex items-center justify-between text-xs">
+                  <span class="text-muted-foreground font-medium">
+                    问答 #{{ idx + 1 }}
+                  </span>
+                  <Button
+                    danger
+                    html-type="button"
+                    size="small"
+                    type="link"
+                    @click="removeBlockArrayItem(idx)"
+                  >
+                    删除
+                  </Button>
                 </div>
+                <Input v-model:value="item.question" placeholder="常见问题*" />
+                <TextArea
+                  v-model:value="item.answer"
+                  :rows="2"
+                  placeholder="标准解答*"
+                />
               </div>
             </div>
           </template>

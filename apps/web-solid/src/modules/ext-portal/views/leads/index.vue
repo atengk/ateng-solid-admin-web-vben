@@ -56,8 +56,7 @@ const extensionEnabled = computed(() => authStore.hasExtension('portal'));
 const canList = computed(() => hasAccessByCodes([PORTAL_PERMS.leadList]));
 const canDetail = computed(() => hasAccessByCodes([PORTAL_PERMS.leadDetail]));
 const canFollow = computed(() => hasAccessByCodes([PORTAL_PERMS.leadFollow]));
-const canAssign = computed(() => hasAccessByCodes([PORTAL_PERMS.leadAssign]));
-const canRemove = computed(() => hasAccessByCodes([PORTAL_PERMS.leadRemove]));
+const canRemove = computed(() => hasAccessByCodes([PORTAL_PERMS.leadDelete]));
 const canExport = computed(() => hasAccessByCodes([PORTAL_PERMS.leadExport]));
 
 const loading = ref(false);
@@ -141,6 +140,10 @@ function buildQueryParams() {
 }
 
 async function fetchRecipients(): Promise<void> {
+  if (!extensionEnabled.value || !canList.value) {
+    recipients.value = [];
+    return;
+  }
   try {
     recipients.value = await listPortalRecipientsApi('', 50);
   } catch {
@@ -501,7 +504,7 @@ onMounted(() => {
 
     <PortalLeadDetailDrawer
       v-model:open="detailDrawerOpen"
-      :can-assign="canAssign"
+      :can-assign="canFollow"
       :can-follow="canFollow"
       :lead-id="activeLeadId"
       @updated="fetchLeads"

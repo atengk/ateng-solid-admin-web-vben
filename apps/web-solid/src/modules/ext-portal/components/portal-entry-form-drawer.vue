@@ -29,6 +29,8 @@ import {
 import {
   createPortalEntryApi,
   createPortalPreviewTokenApi,
+  getPortalDownloadPageApi,
+  getPortalEntryPageApi,
   updatePortalEntryApi,
 } from '../api/portal';
 import {
@@ -42,8 +44,8 @@ import PortalMediaUploader from './portal-media-uploader.vue';
 
 /**
  * VBen 门户统一内容（产品/案例/新闻/公告/单页）多语种编辑抽屉：
- * 集成双栏安全 Markdown 编辑器、封面图 5MB 上传、分类型扩展字段
- * 与单篇内容 `ptk_` 10 分钟只读草稿预览签发。
+ * 集成双栏安全 Markdown 编辑器、封面图 5MB 上传、分类型跨语种关联多选（`extra`）、
+ * 本地化扩展结构（`extraI18n`）与单篇内容 `ptk_` 10 分钟只读草稿预览签发。
  *
  * @author Ateng
  * @since 2026-12-31
@@ -76,44 +78,64 @@ const emit = defineEmits<{
   'update:open': [value: boolean];
 }>();
 
+interface KeyValuePairDraft {
+  label: string;
+  value: string;
+}
+
 interface EditableEntryTranslation {
+  author: string;
+  clientName: string;
   contentMd: string;
-  extraI18n: Record<string, string>;
+  industry: string;
   localeCode: string;
+  metrics: KeyValuePairDraft[];
   seoDescription: string;
   seoKeywords: string;
   seoTitle: string;
+  source: string;
+  specs: KeyValuePairDraft[];
   summary: string;
+  tagsText: string;
   title: string;
 }
 
 const isEditMode = computed(() => props.mode === 'edit');
 const saving = ref(false);
 const previewing = ref(false);
+const relationsLoading = ref(false);
 const submitError = ref('');
 const activeLocale = ref('zh-CN');
+
+const relatedCaseOptions = ref<Array<{ label: string; value: string }>>([]);
+const relatedDownloadOptions = ref<Array<{ label: string; value: string }>>([]);
+const relatedProductOptions = ref<Array<{ label: string; value: string }>>([]);
 
 const form = reactive<{
   categoryId: null | string;
   coverKey: string;
   coverUrl: string;
-  extra: Record<string, string>;
   isFeatured: boolean;
   isPinned: boolean;
+  relatedCaseIds: string[];
+  relatedDownloadIds: string[];
+  relatedProductIds: string[];
   slug: string;
   sort: number;
-  translations: Record<string, EditableEntryTranslation>;
 }>({
   categoryId: null,
   coverKey: '',
   coverUrl: '',
-  extra: {},
   isFeatured: false,
   isPinned: false,
+  relatedCaseIds: [],
+  relatedDownloadIds: [],
+  relatedProductIds: [],
   slug: '',
   sort: 10,
-  translations: {},
 });
+
+const localeDrafts = ref<EditableEntryTranslation[]>([]);
 
 const locales = computed(() => {
   const list =
@@ -147,31 +169,129 @@ const categoryOptions = computed(() =>
   ),
 );
 
-const noticeLevelOptions = [
-  { label: '常规通知 (INFO)', value: 'INFO' },
-  { label: '重要提醒 (WARNING)', value: 'WARNING' },
-  { label: '紧急公告 (URGENT)', value: 'URGENT' },
-];
+const activeDraft = computed<EditableEntryTranslation | undefined>(() =>
+  localeDrafts.value.find((item) => item.localeCode === activeLocale.value),
+);
 
-function ensureTranslation(localeCode: string): EditableEntryTranslation {
-  if (!form.translations[localeCode]) {
-    form.translations[localeCode] = {
-      contentMd: '',
-      extraI18n: {},
-      localeCode,
-      seoDescription: '',
-      seoKeywords: '',
-      seoTitle: '',
-      summary: '',
-      title: '',
-    };
-  }
-  return form.translations[localeCode];
+/* ==================== 1. 草稿构造、关联拉取与详情回显 ==================== */
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
 }
 
-const currentTranslation = computed(() =>
-  ensureTranslation(activeLocale.value),
-);
+function parsePairs(raw: unknown): KeyValuePairDraft[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  return raw.map((item) => {
+    const rec = asRecord(item);
+    return {
+      label: String(rec.label ?? rec.name ?? ''),
+      value: String(rec.value ?? ''),
+    };
+  });
+}
+
+function createEmptyTranslation(localeCode: string): EditableEntryTranslation {
+  return {
+    author: '',
+    clientName: '',
+    contentMd: '',
+    industry: '',
+    localeCode,
+    metrics: [],
+    seoDescription: '',
+    seoKeywords: '',
+    seoTitle: '',
+    source: '',
+    specs: [],
+    summary: '',
+    tagsText: '',
+    title: '',
+  };
+}
+
+function applyTranslation(
+  localeCode: string,
+  tr?: PortalEntryI18nVO,
+): EditableEntryTranslation {
+  const draft = createEmptyTranslation(localeCode);
+  if (!tr) {
+    return draft;
+  }
+  draft.title = tr.title ?? '';
+  draft.summary = tr.summary ?? '';
+  draft.contentMd = tr.contentMd ?? '';
+  draft.seoTitle = tr.seoTitle ?? '';
+  draft.seoDescription = tr.seoDescription ?? '';
+  draft.seoKeywords = tr.seoKeywords ?? '';
+
+  const ext = asRecord(tr.extraI18n);
+  draft.specs = parsePairs(ext.specs);
+  draft.clientName = String(ext.clientName ?? ext.companyName ?? '');
+  draft.industry = String(ext.industry ?? '');
+  draft.metrics = parsePairs(ext.metrics);
+  draft.source = String(ext.source ?? '');
+  draft.author = String(ext.author ?? '');
+  if (Array.isArray(ext.tags)) {
+    draft.tagsText = ext.tags.map(String).join(', ');
+  }
+  return draft;
+}
+
+async function loadRelationOptions(): Promise<void> {
+  if (props.entryType === 'PRODUCT') {
+    relationsLoading.value = true;
+    try {
+      const [caseRes, downloadRes] = await Promise.allSettled([
+        getPortalEntryPageApi({ current: 1, entryType: 'CASE', size: 50 }),
+        getPortalDownloadPageApi({ current: 1, size: 50 }),
+      ]);
+      relatedCaseOptions.value =
+        caseRes.status === 'fulfilled'
+          ? caseRes.value.records.map((row) => ({
+              label: row.defaultTitle || row.slug,
+              value: row.id,
+            }))
+          : [];
+      relatedDownloadOptions.value =
+        downloadRes.status === 'fulfilled'
+          ? downloadRes.value.records.map((row) => ({
+              label: row.defaultTitle || row.fileName,
+              value: row.id,
+            }))
+          : [];
+    } finally {
+      relationsLoading.value = false;
+    }
+    return;
+  }
+
+  if (props.entryType === 'CASE') {
+    relationsLoading.value = true;
+    try {
+      const [prodRes] = await Promise.allSettled([
+        getPortalEntryPageApi({ current: 1, entryType: 'PRODUCT', size: 50 }),
+      ]);
+      relatedProductOptions.value =
+        prodRes.status === 'fulfilled'
+          ? prodRes.value.records.map((row) => ({
+              label: row.defaultTitle || row.slug,
+              value: row.id,
+            }))
+          : [];
+    } finally {
+      relationsLoading.value = false;
+    }
+    return;
+  }
+
+  relatedCaseOptions.value = [];
+  relatedDownloadOptions.value = [];
+  relatedProductOptions.value = [];
+}
 
 function resetForm(): void {
   saving.value = false;
@@ -183,11 +303,12 @@ function resetForm(): void {
   form.sort = 10;
   form.isFeatured = false;
   form.isPinned = false;
-  form.extra = props.entryType === 'NOTICE' ? { noticeLevel: 'INFO' } : {};
-  form.translations = {};
-  for (const locale of locales.value) {
-    ensureTranslation(locale);
-  }
+  form.relatedCaseIds = [];
+  form.relatedDownloadIds = [];
+  form.relatedProductIds = [];
+  localeDrafts.value = locales.value.map((locale) =>
+    createEmptyTranslation(locale),
+  );
   activeLocale.value = props.defaultLocale || locales.value[0] || 'zh-CN';
 }
 
@@ -199,37 +320,92 @@ function applyEntry(entry: PortalEntryAdminVO): void {
   form.sort = Number(entry.sort ?? 10);
   form.isFeatured = entry.isFeatured === 1;
   form.isPinned = entry.isPinned === 1;
-  form.extra = {};
-  if (entry.extra) {
-    for (const [key, val] of Object.entries(entry.extra)) {
-      form.extra[key] = Array.isArray(val) ? val.join(',') : String(val ?? '');
+
+  const extra = asRecord(entry.extra);
+  form.relatedCaseIds = Array.isArray(extra.relatedCaseIds)
+    ? extra.relatedCaseIds.map(String)
+    : [];
+  form.relatedDownloadIds = Array.isArray(extra.relatedDownloadIds)
+    ? extra.relatedDownloadIds.map(String)
+    : [];
+  form.relatedProductIds = Array.isArray(extra.relatedProductIds)
+    ? extra.relatedProductIds.map(String)
+    : [];
+
+  const mapByLocale = new Map<string, PortalEntryI18nVO>();
+  for (const tr of entry.translations) {
+    mapByLocale.set(tr.localeCode, tr);
+  }
+  const mergedLocales = [...new Set([...locales.value, ...mapByLocale.keys()])];
+  localeDrafts.value = mergedLocales.map((locale) =>
+    applyTranslation(locale, mapByLocale.get(locale)),
+  );
+  activeLocale.value = props.defaultLocale || mergedLocales[0] || 'zh-CN';
+}
+
+/* ==================== 2. 载荷装配、提交与草稿预览 ==================== */
+
+function buildExtraPayload(): null | Record<string, unknown> {
+  const extra: Record<string, unknown> = {};
+  if (props.entryType === 'PRODUCT') {
+    if (form.relatedCaseIds.length > 0) {
+      extra.relatedCaseIds = [...form.relatedCaseIds];
+    }
+    if (form.relatedDownloadIds.length > 0) {
+      extra.relatedDownloadIds = [...form.relatedDownloadIds];
+    }
+  } else if (props.entryType === 'CASE' && form.relatedProductIds.length > 0) {
+    extra.relatedProductIds = [...form.relatedProductIds];
+  }
+  return Object.keys(extra).length > 0 ? extra : null;
+}
+
+function buildLocaleExtraI18n(
+  draft: EditableEntryTranslation,
+): null | Record<string, unknown> {
+  const ext: Record<string, unknown> = {};
+  if (props.entryType === 'PRODUCT') {
+    const specs = draft.specs
+      .filter((item) => item.label.trim() && item.value.trim())
+      .map((item) => ({
+        label: item.label.trim(),
+        value: item.value.trim(),
+      }));
+    if (specs.length > 0) {
+      ext.specs = specs;
+    }
+  } else if (props.entryType === 'CASE') {
+    if (draft.clientName.trim()) {
+      ext.clientName = draft.clientName.trim();
+    }
+    if (draft.industry.trim()) {
+      ext.industry = draft.industry.trim();
+    }
+    const metrics = draft.metrics
+      .filter((item) => item.label.trim() && item.value.trim())
+      .map((item) => ({
+        label: item.label.trim(),
+        value: item.value.trim(),
+      }));
+    if (metrics.length > 0) {
+      ext.metrics = metrics;
+    }
+  } else if (props.entryType === 'NEWS' || props.entryType === 'NOTICE') {
+    if (draft.source.trim()) {
+      ext.source = draft.source.trim();
+    }
+    if (draft.author.trim()) {
+      ext.author = draft.author.trim();
+    }
+    const tags = draft.tagsText
+      .split(/[,，]/)
+      .map((item) => item.trim())
+      .filter(Boolean);
+    if (tags.length > 0) {
+      ext.tags = tags;
     }
   }
-  form.translations = {};
-  for (const locale of locales.value) {
-    const matched = entry.translations.find(
-      (item) => item.localeCode === locale,
-    );
-    const extraI18n: Record<string, string> = {};
-    if (matched?.extraI18n) {
-      for (const [key, val] of Object.entries(matched.extraI18n)) {
-        extraI18n[key] = Array.isArray(val)
-          ? val.join('\n')
-          : String(val ?? '');
-      }
-    }
-    form.translations[locale] = {
-      contentMd: matched?.contentMd ?? '',
-      extraI18n,
-      localeCode: locale,
-      seoDescription: matched?.seoDescription ?? '',
-      seoKeywords: matched?.seoKeywords ?? '',
-      seoTitle: matched?.seoTitle ?? '',
-      summary: matched?.summary ?? '',
-      title: matched?.title ?? '',
-    };
-  }
-  activeLocale.value = props.defaultLocale || locales.value[0] || 'zh-CN';
+  return Object.keys(ext).length > 0 ? ext : null;
 }
 
 async function handleSubmit(): Promise<void> {
@@ -242,56 +418,37 @@ async function handleSubmit(): Promise<void> {
     submitError.value = slugErr;
     return;
   }
-  const defaultTr = ensureTranslation(props.defaultLocale);
-  if (!defaultTr.title.trim()) {
+
+  const translations: PortalEntryI18nVO[] = [];
+  for (const draft of localeDrafts.value) {
+    const title = draft.title.trim();
+    const extraI18n = buildLocaleExtraI18n(draft);
+    const hasAnyContent = Boolean(
+      title || draft.summary.trim() || draft.contentMd.trim() || extraI18n,
+    );
+    if (!hasAnyContent) {
+      continue;
+    }
+    if (!title) {
+      submitError.value = `请补全 ${draft.localeCode} 语种的标题`;
+      return;
+    }
+    translations.push({
+      contentMd: draft.contentMd,
+      extraI18n,
+      localeCode: draft.localeCode,
+      seoDescription: draft.seoDescription.trim() || null,
+      seoKeywords: draft.seoKeywords.trim() || null,
+      seoTitle: draft.seoTitle.trim() || null,
+      summary: draft.summary.trim() || null,
+      title,
+    });
+  }
+
+  if (translations.length === 0) {
     submitError.value = `请填写默认语种（${props.defaultLocale}）标题`;
     return;
   }
-
-  const extraPayload: Record<string, unknown> = {};
-  for (const [key, val] of Object.entries(form.extra)) {
-    const trimmed = val?.trim();
-    if (!trimmed) {
-      continue;
-    }
-    extraPayload[key] =
-      key === 'relatedDocIds' || key === 'relatedDownloadIds'
-        ? trimmed
-            .split(',')
-            .map((item) => item.trim())
-            .filter(Boolean)
-        : trimmed;
-  }
-
-  const translations: PortalEntryI18nVO[] = locales.value
-    .map((locale) => {
-      const tr = ensureTranslation(locale);
-      const extraI18n: Record<string, unknown> = {};
-      for (const [key, val] of Object.entries(tr.extraI18n)) {
-        const trimmed = val?.trim();
-        if (!trimmed) {
-          continue;
-        }
-        extraI18n[key] =
-          key === 'highlights'
-            ? trimmed
-                .split('\n')
-                .map((line) => line.trim())
-                .filter(Boolean)
-            : trimmed;
-      }
-      return {
-        contentMd: tr.contentMd,
-        extraI18n: Object.keys(extraI18n).length > 0 ? extraI18n : null,
-        localeCode: locale,
-        seoDescription: tr.seoDescription.trim() || null,
-        seoKeywords: tr.seoKeywords.trim() || null,
-        seoTitle: tr.seoTitle.trim() || null,
-        summary: tr.summary.trim() || null,
-        title: tr.title.trim(),
-      };
-    })
-    .filter((item) => item.localeCode === props.defaultLocale || item.title);
 
   const payload: PortalEntrySaveRequest = {
     categoryId: entryTypeMeta.value.supportsCategory
@@ -299,7 +456,7 @@ async function handleSubmit(): Promise<void> {
       : null,
     coverKey: form.coverKey.trim() || null,
     entryType: props.entryType,
-    extra: Object.keys(extraPayload).length > 0 ? extraPayload : null,
+    extra: buildExtraPayload(),
     isFeatured: form.isFeatured ? 1 : 0,
     isPinned: form.isPinned ? 1 : 0,
     slug: form.slug.trim(),
@@ -354,6 +511,7 @@ watch(
     if (isEditMode.value && props.entry) {
       applyEntry(props.entry);
     }
+    void loadRelationOptions();
   },
   { immediate: true },
 );
@@ -437,80 +595,80 @@ watch(
         />
       </div>
 
-      <!-- 类型专属跨语种扩展属性 -->
+      <!-- 跨语种关联推荐（PRODUCT / CASE 主表 extra） -->
       <div
         v-if="props.entryType === 'PRODUCT'"
         class="border-border bg-muted/20 grid grid-cols-1 gap-3 rounded-md border p-3 sm:grid-cols-2"
       >
         <div class="flex flex-col gap-1">
           <label class="text-foreground text-xs font-medium">
-            关联帮助文档 ID（逗号分隔）
+            关联客户案例（跨语种共享）
           </label>
-          <Input
-            v-model:value="form.extra.relatedDocIds"
-            placeholder="可选，如 7001,7002"
+          <Select
+            v-model:value="form.relatedCaseIds"
+            allow-clear
+            data-testid="portal-entry-related-cases"
+            :loading="relationsLoading"
+            mode="multiple"
+            :options="relatedCaseOptions"
+            placeholder="选择与该产品关联的标杆客户案例"
           />
         </div>
         <div class="flex flex-col gap-1">
           <label class="text-foreground text-xs font-medium">
-            关联资料下载 ID（逗号分隔）
+            关联公开资料（跨语种共享）
           </label>
-          <Input
-            v-model:value="form.extra.relatedDownloadIds"
-            placeholder="可选，如 8001,8002"
+          <Select
+            v-model:value="form.relatedDownloadIds"
+            allow-clear
+            data-testid="portal-entry-related-downloads"
+            :loading="relationsLoading"
+            mode="multiple"
+            :options="relatedDownloadOptions"
+            placeholder="选择与该产品关联的公开资料下载"
           />
         </div>
       </div>
 
       <div
         v-else-if="props.entryType === 'CASE'"
-        class="border-border bg-muted/20 grid grid-cols-1 gap-3 rounded-md border p-3 sm:grid-cols-2"
-      >
-        <div class="flex flex-col gap-1">
-          <label class="text-foreground text-xs font-medium">客户名称</label>
-          <Input
-            v-model:value="form.extra.customerName"
-            placeholder="例如：某大型制造集团"
-          />
-        </div>
-        <div class="flex flex-col gap-1">
-          <label class="text-foreground text-xs font-medium">所属行业</label>
-          <Input
-            v-model:value="form.extra.industry"
-            placeholder="例如：智能制造 / 金融科技"
-          />
-        </div>
-      </div>
-
-      <div
-        v-else-if="props.entryType === 'NOTICE'"
         class="border-border bg-muted/20 flex flex-col gap-1 rounded-md border p-3"
       >
-        <label class="text-foreground text-xs font-medium">公告级别</label>
+        <label class="text-foreground text-xs font-medium">
+          关联产品方案（跨语种共享）
+        </label>
         <Select
-          v-model:value="form.extra.noticeLevel"
-          class="max-w-xs"
-          :options="noticeLevelOptions"
+          v-model:value="form.relatedProductIds"
+          allow-clear
+          data-testid="portal-entry-related-products"
+          :loading="relationsLoading"
+          mode="multiple"
+          :options="relatedProductOptions"
+          placeholder="选择该案例采用的核心产品方案"
         />
       </div>
 
-      <!-- 多语种正文与 SEO -->
+      <!-- 多语种正文、本地化扩展（extraI18n）与 SEO -->
       <div class="border-border rounded-md border p-3">
         <Tabs v-model:active-key="activeLocale" size="small">
           <TabPane
-            v-for="locale in locales"
-            :key="locale"
-            :tab="locale === props.defaultLocale ? `${locale} (默认)` : locale"
+            v-for="draft in localeDrafts"
+            :key="draft.localeCode"
+            :tab="
+              draft.localeCode === props.defaultLocale
+                ? `${draft.localeCode} (默认)`
+                : draft.localeCode
+            "
           />
         </Tabs>
 
-        <div class="mt-2 flex flex-col gap-3">
+        <div v-if="activeDraft" class="mt-2 flex flex-col gap-3">
           <div class="flex flex-col gap-1">
             <label class="text-foreground text-xs font-medium">
-              内容标题（{{ activeLocale }}）
+              内容标题（{{ activeDraft.localeCode }}）
             </label>
             <Input
-              v-model:value="currentTranslation.title"
+              v-model:value="activeDraft.title"
               allow-clear
               data-testid="portal-entry-title-input"
               placeholder="输入面向访客展示的主标题"
@@ -520,34 +678,166 @@ watch(
           <div class="flex flex-col gap-1">
             <label class="text-foreground text-xs font-medium">内容摘要</label>
             <TextArea
-              v-model:value="currentTranslation.summary"
+              v-model:value="activeDraft.summary"
               :rows="2"
               placeholder="用于在列表卡片与搜索结果展示的简短导语"
             />
           </div>
 
+          <!-- PRODUCT 本地化规格参数表（extraI18n.specs） -->
           <div
             v-if="props.entryType === 'PRODUCT'"
-            class="grid grid-cols-1 gap-3 sm:grid-cols-2"
+            class="border-border bg-muted/15 flex flex-col gap-2 rounded-md border p-3"
+          >
+            <div class="flex items-center justify-between">
+              <span class="text-foreground text-xs font-medium">
+                产品规格参数表（{{ activeDraft.localeCode }}）
+              </span>
+              <Button
+                data-testid="portal-entry-add-spec-btn"
+                html-type="button"
+                size="small"
+                @click="activeDraft.specs.push({ label: '', value: '' })"
+              >
+                <template #icon>
+                  <IconifyIcon class="size-3.5" icon="lucide:plus" />
+                </template>
+                新增规格行
+              </Button>
+            </div>
+            <div
+              v-for="(row, idx) in activeDraft.specs"
+              :key="idx"
+              class="flex items-center gap-2"
+            >
+              <Input
+                v-model:value="row.label"
+                :data-testid="`portal-entry-spec-label-${idx}`"
+                placeholder="参数项（如 部署方式）"
+              />
+              <Input
+                v-model:value="row.value"
+                :data-testid="`portal-entry-spec-value-${idx}`"
+                placeholder="参数值（如 私有化/SaaS）"
+              />
+              <Button
+                danger
+                html-type="button"
+                size="small"
+                type="link"
+                @click="activeDraft.specs.splice(idx, 1)"
+              >
+                删除
+              </Button>
+            </div>
+          </div>
+
+          <!-- CASE 本地化客户名、行业与量化成果指标（extraI18n.clientName / industry / metrics） -->
+          <div
+            v-else-if="props.entryType === 'CASE'"
+            class="border-border bg-muted/15 flex flex-col gap-3 rounded-md border p-3"
+          >
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div class="flex flex-col gap-1">
+                <label class="text-foreground text-xs font-medium">
+                  标杆客户名称（{{ activeDraft.localeCode }}）
+                </label>
+                <Input
+                  v-model:value="activeDraft.clientName"
+                  data-testid="portal-entry-client-name"
+                  placeholder="例如：某头部制造集团"
+                />
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="text-foreground text-xs font-medium">
+                  所属行业（{{ activeDraft.localeCode }}）
+                </label>
+                <Input
+                  v-model:value="activeDraft.industry"
+                  data-testid="portal-entry-industry"
+                  placeholder="例如：先进制造 / 金融科技"
+                />
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-2">
+              <div class="flex items-center justify-between">
+                <span class="text-foreground text-xs font-medium">
+                  量化成果指标卡（{{ activeDraft.localeCode }}）
+                </span>
+                <Button
+                  data-testid="portal-entry-add-metric-btn"
+                  html-type="button"
+                  size="small"
+                  @click="activeDraft.metrics.push({ label: '', value: '' })"
+                >
+                  <template #icon>
+                    <IconifyIcon class="size-3.5" icon="lucide:plus" />
+                  </template>
+                  新增指标卡
+                </Button>
+              </div>
+              <div
+                v-for="(row, idx) in activeDraft.metrics"
+                :key="idx"
+                class="flex items-center gap-2"
+              >
+                <Input
+                  v-model:value="row.label"
+                  :data-testid="`portal-entry-metric-label-${idx}`"
+                  placeholder="指标名（如 交付提效）"
+                />
+                <Input
+                  v-model:value="row.value"
+                  :data-testid="`portal-entry-metric-value-${idx}`"
+                  placeholder="指标值（如 +65%）"
+                />
+                <Button
+                  danger
+                  html-type="button"
+                  size="small"
+                  type="link"
+                  @click="activeDraft.metrics.splice(idx, 1)"
+                >
+                  删除
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          <!-- NEWS / NOTICE 本地化来源、作者与标签（extraI18n.source / author / tags） -->
+          <div
+            v-else-if="
+              props.entryType === 'NEWS' || props.entryType === 'NOTICE'
+            "
+            class="border-border bg-muted/15 grid grid-cols-1 gap-3 rounded-md border p-3 sm:grid-cols-3"
           >
             <div class="flex flex-col gap-1">
               <label class="text-foreground text-xs font-medium">
-                核心卖点（每行一条）
+                文章来源
               </label>
-              <TextArea
-                v-model:value="currentTranslation.extraI18n.highlights"
-                :rows="3"
-                placeholder="多租户数据隔离&#10;支持私有化部署"
+              <Input
+                v-model:value="activeDraft.source"
+                data-testid="portal-entry-source"
+                placeholder="例如：品牌中心"
+              />
+            </div>
+            <div class="flex flex-col gap-1">
+              <label class="text-foreground text-xs font-medium">作者</label>
+              <Input
+                v-model:value="activeDraft.author"
+                data-testid="portal-entry-author"
+                placeholder="例如：技术委员会"
               />
             </div>
             <div class="flex flex-col gap-1">
               <label class="text-foreground text-xs font-medium">
-                定价 / 交付说明
+                标签（逗号分隔）
               </label>
-              <TextArea
-                v-model:value="currentTranslation.extraI18n.pricingHint"
-                :rows="3"
-                placeholder="按企业节点订阅，支持源码级买断"
+              <Input
+                v-model:value="activeDraft.tagsText"
+                data-testid="portal-entry-tags"
+                placeholder="例如：发版, 架构升级"
               />
             </div>
           </div>
@@ -557,7 +847,7 @@ watch(
               Markdown 正文（双栏实时安全预览）
             </span>
             <PortalMarkdownEditor
-              v-model="currentTranslation.contentMd"
+              v-model="activeDraft.contentMd"
               folder="entry"
               :min-height="320"
               test-id="portal-entry-md-editor"
@@ -570,7 +860,7 @@ watch(
                 SEO 标题
               </label>
               <Input
-                v-model:value="currentTranslation.seoTitle"
+                v-model:value="activeDraft.seoTitle"
                 placeholder="留空默认使用内容标题"
               />
             </div>
@@ -579,7 +869,7 @@ watch(
                 SEO 关键词
               </label>
               <Input
-                v-model:value="currentTranslation.seoKeywords"
+                v-model:value="activeDraft.seoKeywords"
                 placeholder="多个关键词用逗号分隔"
               />
             </div>
@@ -588,7 +878,7 @@ watch(
                 SEO 描述
               </label>
               <Input
-                v-model:value="currentTranslation.seoDescription"
+                v-model:value="activeDraft.seoDescription"
                 placeholder="搜索引擎摘要描述"
               />
             </div>

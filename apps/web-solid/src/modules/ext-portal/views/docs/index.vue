@@ -68,15 +68,15 @@ const { hasAccessByCodes } = useAccess();
 
 const extensionEnabled = computed(() => authStore.hasExtension('portal'));
 const canList = computed(() => hasAccessByCodes([PORTAL_PERMS.docList]));
-const canAdd = computed(() => hasAccessByCodes([PORTAL_PERMS.docAdd]));
-const canEdit = computed(() => hasAccessByCodes([PORTAL_PERMS.docEdit]));
+const canAdd = computed(() => hasAccessByCodes([PORTAL_PERMS.docCreate]));
+const canEdit = computed(() => hasAccessByCodes([PORTAL_PERMS.docUpdate]));
 const canPublish = computed(() => hasAccessByCodes([PORTAL_PERMS.docPublish]));
-const canRemove = computed(() => hasAccessByCodes([PORTAL_PERMS.docRemove]));
+const canRemove = computed(() => hasAccessByCodes([PORTAL_PERMS.docDelete]));
 const canManageDirs = computed(() =>
-  hasAccessByCodes([PORTAL_PERMS.docCategoryManage]),
+  hasAccessByCodes([PORTAL_PERMS.categoryManage]),
 );
 const canPreview = computed(() =>
-  hasAccessByCodes([PORTAL_PERMS.blockPreview]),
+  hasAccessByCodes([PORTAL_PERMS.previewCreate, PORTAL_PERMS.docUpdate]),
 );
 
 interface FlatTreeSection {
@@ -212,6 +212,13 @@ function applyDocDetail(detail: PortalEntryAdminVO): void {
 }
 
 async function fetchSiteLocales(): Promise<void> {
+  if (
+    !extensionEnabled.value ||
+    !canList.value ||
+    !hasAccessByCodes([PORTAL_PERMS.siteView])
+  ) {
+    return;
+  }
   try {
     const site = await getPortalSiteApi();
     defaultLocale.value = site.defaultLocale || 'zh-CN';

@@ -24,21 +24,29 @@ import { initStores, useAccessStore } from '@vben/stores';
 import { message } from 'antdv-next';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createPageResult, requestClient } from '#/api';
+import { AdminApiError, createPageResult, requestClient } from '#/api';
 import { normalizeViewComponentPath } from '#/extensions';
 import { setupI18n } from '#/locales';
 import { useAuthStore, useTenantStore } from '#/store';
 
 import { uploadPortalDownloadStreamApi } from '../api/portal';
+import PortalBlockFormDrawer from '../components/portal-block-form-drawer.vue';
+import PortalEntryFormDrawer from '../components/portal-entry-form-drawer.vue';
 import PortalMarkdownEditor from '../components/portal-markdown-editor.vue';
 import extPortalDescriptor from '../index';
 import {
+  createDefaultPortalBlockConfig,
+  createDefaultPortalBlockContent,
   PORTAL_DOWNLOAD_MAX_BYTES,
+  PORTAL_ERROR_CODES,
+  PORTAL_ERROR_TIPS,
   PORTAL_IMAGE_MAX_BYTES,
   PORTAL_PERMS,
   renderSafePortalMarkdownFragment,
   renderSafePortalMarkdownHtml,
+  resolvePortalErrorMessage,
   validatePortalBlockContent,
+  validatePortalBlockPayload,
   validatePortalDownloadFile,
   validatePortalImageFile,
   validatePortalSafeUrl,
@@ -166,7 +174,7 @@ function createSampleBlocks(): PortalBlockAdminVO[] {
       translations: [
         {
           content: {
-            primaryCta: { label: '预约演示', url: '/contact' },
+            primaryCta: { href: '/contact', label: '预约演示' },
           },
           localeCode: 'zh-CN',
           subtitle: '企业级开源底座',
@@ -373,6 +381,7 @@ async function mountWithVben(
     enabledExtensions?: string[];
     permissions?: string[];
     props?: Record<string, unknown>;
+    roles?: string[];
   } = {},
 ) {
   const router = createRouter({
@@ -398,6 +407,9 @@ async function mountWithVben(
   authStore.profile = createProfile({
     enabledExtensions: options.enabledExtensions ?? ['portal'],
     permissions: options.permissions ?? ALL_PORTAL_PERMS,
+    roles:
+      options.roles ??
+      (options.permissions ? ['portal_operator'] : ['super_admin']),
   });
 
   const tenantStore = useTenantStore();
@@ -505,8 +517,22 @@ describe('ext-portal VBen 门户运营后台与安全守卫（#463）', () => {
     expect(validatePortalDownloadFile(validPdf)).toBeNull();
 
     expect(validatePortalSafeUrl('javascript:alert(1)', true)).not.toBeNull();
+    expect(validatePortalSafeUrl('//evil.example.com', true)).not.toBeNull();
     expect(validatePortalSafeUrl('/products', true)).toBeNull();
     expect(validatePortalSafeUrl('https://example.com', true)).toBeNull();
+
+    expect(createDefaultPortalBlockConfig('products_showcase')).toEqual({
+      itemIds: [],
+      limit: 6,
+      mode: 'AUTO',
+    });
+    expect(createDefaultPortalBlockConfig('hero')).toEqual({
+      backgroundImageKey: '',
+    });
+    expect(createDefaultPortalBlockConfig('stats')).toEqual({ columns: 3 });
+    expect(createDefaultPortalBlockContent('products_showcase')).toEqual({
+      moreCta: { href: '/products', label: '查看全部' },
+    });
 
     expect(
       validatePortalBlockContent(
@@ -517,9 +543,56 @@ describe('ext-portal VBen 门户运营后台与安全守卫（#463）', () => {
         {},
       ),
     ).toContain('6');
+    expect(validatePortalBlockContent('stats', { items: [] }, {})).toContain(
+      '1',
+    );
     expect(
       validatePortalBlockContent('cta_banner', { primaryCta: {} }, {}),
     ).toContain('primaryCta');
+    expect(
+      validatePortalBlockContent(
+        'cta_banner',
+        { primaryCta: { label: '预约演示', url: '/contact' } },
+        {},
+      ),
+    ).toContain('href');
+    expect(
+      validatePortalBlockContent(
+        'cta_banner',
+        { primaryCta: { href: '/contact', label: '预约演示' } },
+        {},
+      ),
+    ).toBeNull();
+    expect(
+      validatePortalBlockContent(
+        'products_showcase',
+        { moreCta: { href: '/products', label: '查看全部' } },
+        { itemIds: ['9001'], limit: 6, mode: 'MANUAL' },
+      ),
+    ).toBeNull();
+    expect(
+      validatePortalBlockContent(
+        'products_showcase',
+        {},
+        {
+          itemIds: Array.from({ length: 25 }, (_, idx) => String(idx + 1)),
+          limit: 6,
+          mode: 'MANUAL',
+        },
+      ),
+    ).toContain('24');
+    expect(
+      validatePortalBlockPayload('faq', {}, [
+        {
+          content: { items: [{ answer: '解答', question: '问题' }] },
+          localeCode: 'zh-CN',
+        },
+        {
+          content: { items: [{ answer: '', question: 'Question' }] },
+          localeCode: 'en-US',
+        },
+      ]),
+    ).toContain('[en-US]');
 
     const xssMarkdown =
       '# 安全标题\n\n<script>alert(1)</script><img src=x onerror=alert(2)><svg onload=alert(3)></svg>\n\n[危险链接](javascript:alert(4)) [安全外链](https://example.com)';
@@ -861,5 +934,694 @@ describe('ext-portal VBen 门户运营后台与安全守卫（#463）', () => {
         ?.textContent,
     ).toContain('已电话确认下周二演示');
     leadsMounted.unmount();
+  });
+
+  it('权限码 1:1 对齐后端种子 70000~70605（30 项）且 6 大视图非超管按钮门控准确', async () => {
+    const expectedBackendPerms = [
+      'ext:portal:block:create',
+      'ext:portal:block:delete',
+      'ext:portal:block:list',
+      'ext:portal:block:publish',
+      'ext:portal:block:update',
+      'ext:portal:category:manage',
+      'ext:portal:doc:create',
+      'ext:portal:doc:delete',
+      'ext:portal:doc:list',
+      'ext:portal:doc:publish',
+      'ext:portal:doc:update',
+      'ext:portal:domain:manage',
+      'ext:portal:download:create',
+      'ext:portal:download:delete',
+      'ext:portal:download:list',
+      'ext:portal:download:update',
+      'ext:portal:entry:create',
+      'ext:portal:entry:delete',
+      'ext:portal:entry:list',
+      'ext:portal:entry:publish',
+      'ext:portal:entry:update',
+      'ext:portal:lead:delete',
+      'ext:portal:lead:detail',
+      'ext:portal:lead:export',
+      'ext:portal:lead:follow',
+      'ext:portal:lead:list',
+      'ext:portal:nav:manage',
+      'ext:portal:preview:create',
+      'ext:portal:site:update',
+      'ext:portal:site:view',
+    ];
+    expect(Object.values(PORTAL_PERMS).toSorted()).toEqual(
+      expectedBackendPerms,
+    );
+
+    vi.spyOn(requestClient, 'get').mockImplementation(async (url) => {
+      if (url === '/admin/ext/portal/site') return createSampleSite();
+      if (url === '/admin/ext/portal/domains') return createSampleDomains();
+      if (url === '/admin/ext/portal/navs') return [];
+      if (url === '/admin/ext/portal/recipients') return [];
+      if (url === '/admin/ext/portal/blocks') return createSampleBlocks();
+      if (url === '/admin/ext/portal/categories') return [];
+      if (url === '/admin/ext/portal/entries/page') {
+        return createPageResult([createSampleEntry()], 1);
+      }
+      if (url === '/admin/ext/portal/docs/tree') return createSampleDocTree();
+      if (url === '/admin/ext/portal/downloads/page') {
+        return createPageResult([createSampleDownload()], 1);
+      }
+      if (url === '/admin/ext/portal/leads/page') {
+        return createPageResult([createSampleLeadRow()], 1);
+      }
+      if (url === '/admin/ext/portal/leads/90071992547470601') {
+        return createSampleLeadDetail();
+      }
+      return [];
+    });
+
+    // 1. 站点视图：仅 site:view 时隐藏保存与新增域名按钮
+    const siteReadOnly = await mountWithVben(ExtPortalSiteView, {
+      permissions: [PORTAL_PERMS.siteView],
+    });
+    expect(
+      siteReadOnly.container.querySelector(
+        '[data-testid="portal-site-save-btn"]',
+      ),
+    ).toBeNull();
+    siteReadOnly.unmount();
+
+    // 2. 区块视图：仅 block:list + block:update 时开放编辑/排序/预览，隐藏新增/发布/删除
+    const blocksUpdateOnly = await mountWithVben(ExtPortalBlocksView, {
+      permissions: [PORTAL_PERMS.blockList, PORTAL_PERMS.blockUpdate],
+    });
+    expect(
+      blocksUpdateOnly.container.querySelector(
+        '[data-testid="portal-blocks-add-btn"]',
+      ),
+    ).toBeNull();
+    expect(
+      blocksUpdateOnly.container.querySelector(
+        '[data-testid="portal-block-down-90071992547470201"]',
+      ),
+    ).not.toBeNull();
+    expect(
+      blocksUpdateOnly.container.querySelector(
+        '[data-testid="portal-blocks-preview-btn"]',
+      ),
+    ).not.toBeNull();
+    expect(
+      blocksUpdateOnly.container.querySelector(
+        '[data-testid="portal-block-publish-90071992547470201"]',
+      ),
+    ).toBeNull();
+    blocksUpdateOnly.unmount();
+
+    // 3. 内容与帮助文档视图：统一由 ext:portal:category:manage 管控分类/目录按钮
+    const entriesWithCategory = await mountWithVben(ExtPortalEntriesView, {
+      permissions: [PORTAL_PERMS.entryList, PORTAL_PERMS.categoryManage],
+    });
+    expect(
+      entriesWithCategory.container.querySelector(
+        '[data-testid="portal-entries-category-btn"]',
+      ),
+    ).not.toBeNull();
+    expect(
+      entriesWithCategory.container.querySelector(
+        '[data-testid="portal-entries-add-btn"]',
+      ),
+    ).toBeNull();
+    entriesWithCategory.unmount();
+
+    const docsWithCategory = await mountWithVben(ExtPortalDocsView, {
+      permissions: [PORTAL_PERMS.docList, PORTAL_PERMS.categoryManage],
+    });
+    expect(
+      docsWithCategory.container.querySelector(
+        '[data-testid="portal-docs-manage-dirs-btn"]',
+      ),
+    ).not.toBeNull();
+    expect(
+      docsWithCategory.container.querySelector(
+        '[data-testid="portal-docs-create-btn"]',
+      ),
+    ).toBeNull();
+    docsWithCategory.unmount();
+
+    // 4. 资料下载视图：仅有 download:update 不得展示分类管理按钮，仅 category:manage 可见
+    const downloadsWithoutCategory = await mountWithVben(
+      ExtPortalDownloadsView,
+      {
+        permissions: [PORTAL_PERMS.downloadList, PORTAL_PERMS.downloadUpdate],
+      },
+    );
+    expect(
+      downloadsWithoutCategory.container.querySelector(
+        '[data-testid="portal-downloads-category-btn"]',
+      ),
+    ).toBeNull();
+    downloadsWithoutCategory.unmount();
+
+    const downloadsWithCategory = await mountWithVben(ExtPortalDownloadsView, {
+      permissions: [PORTAL_PERMS.downloadList, PORTAL_PERMS.categoryManage],
+    });
+    expect(
+      downloadsWithCategory.container.querySelector(
+        '[data-testid="portal-downloads-category-btn"]',
+      ),
+    ).not.toBeNull();
+    downloadsWithCategory.unmount();
+
+    // 5. 商机留资视图：仅 lead:list + lead:detail + lead:follow 即可同时使用状态流转与指派跟进人
+    const leadsFollowOnly = await mountWithVben(ExtPortalLeadsView, {
+      permissions: [
+        PORTAL_PERMS.leadList,
+        PORTAL_PERMS.leadDetail,
+        PORTAL_PERMS.leadFollow,
+      ],
+    });
+    expect(
+      leadsFollowOnly.container.querySelector(
+        '[data-testid="portal-leads-export-btn"]',
+      ),
+    ).toBeNull();
+    leadsFollowOnly.container
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="portal-lead-detail-90071992547470601"]',
+      )
+      ?.click();
+    await flushUi(6);
+    expect(
+      document.body.querySelector('[data-testid="portal-lead-follow-status"]'),
+    ).not.toBeNull();
+    expect(
+      document.body.querySelector(
+        '[data-testid="portal-lead-follow-assignee"]',
+      ),
+    ).not.toBeNull();
+    leadsFollowOnly.unmount();
+  });
+
+  it('业务错误码 1:1 对齐后端 ExtPortalResultCode 131001~131024（24 项）与中文提示映射', () => {
+    const expectedCodeMap: Record<keyof typeof PORTAL_ERROR_CODES, number> = {
+      blockSchemaInvalid: 131_007,
+      categoryInUse: 131_008,
+      domainInvalidOrOccupied: 131_005,
+      downloadNotFound: 131_019,
+      entryNotFound: 131_010,
+      entryPublishStateInvalid: 131_011,
+      entrySlugDuplicate: 131_009,
+      leadAssigneeInvalid: 131_017,
+      leadCaptchaInvalid: 131_012,
+      leadContactRateLimited: 131_015,
+      leadContactRequired: 131_014,
+      leadDisabled: 131_013,
+      leadStateInvalid: 131_016,
+      localeNotEnabled: 131_004,
+      mediaSizeExceeded: 131_021,
+      mediaTypeNotAllowed: 131_020,
+      navConstraintViolated: 131_023,
+      previewTokenInvalid: 131_018,
+      primaryDomainDeleteForbidden: 131_006,
+      siteCodeInvalidOrDuplicate: 131_024,
+      siteMaintenance: 131_002,
+      siteNotFound: 131_001,
+      tenantUnavailable: 131_003,
+      urlPolicyViolated: 131_022,
+    };
+    expect(PORTAL_ERROR_CODES).toEqual(expectedCodeMap);
+
+    const sortedCodes = Object.values(PORTAL_ERROR_CODES).toSorted(
+      (a, b) => a - b,
+    );
+    expect(sortedCodes).toEqual(
+      Array.from({ length: 24 }, (_, idx) => 131_001 + idx),
+    );
+
+    for (const code of sortedCodes) {
+      expect(PORTAL_ERROR_TIPS[code]).toBeTruthy();
+      const apiErr = new AdminApiError({ code, msg: 'raw backend error' });
+      expect(resolvePortalErrorMessage(apiErr, '兜底文案')).toBe(
+        PORTAL_ERROR_TIPS[code],
+      );
+    }
+  });
+
+  it('首页区块抽屉：hero / products_showcase 回显与提交载荷 1:1 对齐后端契约，cta_banner 拦截缺 href', async () => {
+    const getSpy = vi.spyOn(requestClient, 'get').mockResolvedValue(
+      createPageResult(
+        [
+          {
+            ...createSampleEntry(),
+            id: '90071992547470301',
+            status: 'PUBLISHED',
+          },
+        ],
+        1,
+      ),
+    );
+    const putSpy = vi
+      .spyOn(requestClient, 'put')
+      .mockResolvedValue(createSampleBlocks()[0]);
+    const postSpy = vi
+      .spyOn(requestClient, 'post')
+      .mockResolvedValue(createSampleBlocks()[0]);
+
+    // 1. hero 编辑回显：背景图存 config.backgroundImageKey，主 CTA 使用 href，空次 CTA 提交时自动剔除
+    const heroBlock: PortalBlockAdminVO = {
+      blockCode: 'home-hero-main',
+      blockType: 'hero',
+      config: {
+        backgroundImageKey: 'portal/block/hero-bg.png',
+        backgroundImageUrl: 'https://cdn.example.com/portal/block/hero-bg.png',
+      },
+      createTime: '2026-12-30 10:00:00',
+      enabled: 1,
+      id: '90071992547470201',
+      pageKey: 'HOME',
+      siteId: '90071992547470101',
+      sort: 10,
+      status: 'DRAFT',
+      translations: [
+        {
+          content: {
+            primaryCta: { href: '/contact', label: '预约演示' },
+          },
+          localeCode: 'zh-CN',
+          subtitle: '企业级开源底座',
+          title: '下一代多租户应用架构',
+        },
+      ],
+      updateTime: '2026-12-30 10:00:00',
+    };
+
+    const heroDrawer = await mountWithVben(PortalBlockFormDrawer, {
+      props: {
+        block: heroBlock,
+        defaultLocale: 'zh-CN',
+        enabledLocales: ['zh-CN', 'en-US'],
+        mode: 'edit',
+        open: true,
+      },
+    });
+    const ctaHrefInput = document.body.querySelector<HTMLInputElement>(
+      '[data-testid="portal-block-primary-cta-href"]',
+    );
+    expect(ctaHrefInput?.value).toBe('/contact');
+
+    document.body
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="portal-block-submit-btn"]',
+      )
+      ?.click();
+    await flushUi(5);
+
+    expect(putSpy).toHaveBeenCalledWith(
+      '/admin/ext/portal/blocks/90071992547470201',
+      expect.objectContaining({
+        blockCode: 'home-hero-main',
+        blockType: 'hero',
+        config: { backgroundImageKey: 'portal/block/hero-bg.png' },
+        translations: [
+          expect.objectContaining({
+            content: {
+              primaryCta: { href: '/contact', label: '预约演示' },
+            },
+            localeCode: 'zh-CN',
+          }),
+        ],
+      }),
+      expect.any(Object),
+    );
+    heroDrawer.unmount();
+
+    // 2. products_showcase 编辑回显：使用 config.mode / limit / itemIds 与 content.moreCta
+    putSpy.mockClear();
+    const showcaseBlock: PortalBlockAdminVO = {
+      ...heroBlock,
+      blockCode: 'home-products-showcase',
+      blockType: 'products_showcase',
+      config: {
+        itemIds: ['90071992547470301'],
+        limit: 4,
+        mode: 'MANUAL',
+      },
+      id: '90071992547470203',
+      translations: [
+        {
+          content: {
+            moreCta: { href: '/products', label: '查看全部方案' },
+          },
+          localeCode: 'zh-CN',
+          subtitle: '企业核心产品矩阵',
+          title: '产品方案',
+        },
+      ],
+    };
+
+    const showcaseDrawer = await mountWithVben(PortalBlockFormDrawer, {
+      props: {
+        block: showcaseBlock,
+        defaultLocale: 'zh-CN',
+        enabledLocales: ['zh-CN', 'en-US'],
+        mode: 'edit',
+        open: true,
+      },
+    });
+    expect(getSpy).toHaveBeenCalledWith(
+      '/admin/ext/portal/entries/page',
+      expect.objectContaining({
+        params: expect.objectContaining({
+          entryType: 'PRODUCT',
+          status: 'PUBLISHED',
+        }),
+      }),
+    );
+    expect(
+      document.body.querySelector<HTMLInputElement>(
+        '[data-testid="portal-block-more-cta-href"]',
+      )?.value,
+    ).toBe('/products');
+
+    document.body
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="portal-block-submit-btn"]',
+      )
+      ?.click();
+    await flushUi(5);
+
+    expect(putSpy).toHaveBeenCalledWith(
+      '/admin/ext/portal/blocks/90071992547470203',
+      expect.objectContaining({
+        blockCode: 'home-products-showcase',
+        blockType: 'products_showcase',
+        config: {
+          itemIds: ['90071992547470301'],
+          limit: 4,
+          mode: 'MANUAL',
+        },
+        translations: [
+          expect.objectContaining({
+            content: {
+              moreCta: { href: '/products', label: '查看全部方案' },
+            },
+            localeCode: 'zh-CN',
+          }),
+        ],
+      }),
+      expect.any(Object),
+    );
+    showcaseDrawer.unmount();
+
+    // 3. cta_banner 缺少 primaryCta.href 时前置拦截且不发请求
+    const invalidCtaBlock: PortalBlockAdminVO = {
+      ...heroBlock,
+      blockCode: 'home-cta-bottom',
+      blockType: 'cta_banner',
+      config: {},
+      id: '90071992547470204',
+      translations: [
+        {
+          content: {
+            primaryCta: { href: '', label: '立即咨询' },
+          },
+          localeCode: 'zh-CN',
+          subtitle: null,
+          title: '立即开启',
+        },
+      ],
+    };
+    const ctaDrawer = await mountWithVben(PortalBlockFormDrawer, {
+      props: {
+        block: invalidCtaBlock,
+        defaultLocale: 'zh-CN',
+        enabledLocales: ['zh-CN'],
+        mode: 'edit',
+        open: true,
+      },
+    });
+    putSpy.mockClear();
+    document.body
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="portal-block-submit-btn"]',
+      )
+      ?.click();
+    await flushUi(4);
+    expect(
+      document.body.querySelector('[data-testid="portal-block-form-error"]')
+        ?.textContent,
+    ).toContain('primaryCta');
+    expect(putSpy).not.toHaveBeenCalled();
+    expect(postSpy).not.toHaveBeenCalled();
+    ctaDrawer.unmount();
+  });
+
+  it('内容抽屉：PRODUCT / CASE / NEWS 的跨语种 extra 关联与本地化 extraI18n 双向回显和提交对称', async () => {
+    vi.spyOn(requestClient, 'get').mockImplementation(async (url) => {
+      if (url === '/admin/ext/portal/entries/page') {
+        return createPageResult([createSampleEntry()], 1);
+      }
+      if (url === '/admin/ext/portal/downloads/page') {
+        return createPageResult([createSampleDownload()], 1);
+      }
+      return [];
+    });
+    const putSpy = vi
+      .spyOn(requestClient, 'put')
+      .mockResolvedValue(createSampleEntry());
+
+    // 1. PRODUCT：extra.relatedCaseIds + extra.relatedDownloadIds + extraI18n.specs
+    const productEntry: PortalEntryAdminVO = {
+      ...createSampleEntry(),
+      entryType: 'PRODUCT',
+      extra: {
+        relatedCaseIds: ['90071992547470311'],
+        relatedDownloadIds: ['90071992547470501'],
+      },
+      id: '90071992547470301',
+      translations: [
+        {
+          contentMd: '# 产品正文',
+          extraI18n: {
+            specs: [{ label: '部署方式', value: '私有化 / SaaS' }],
+          },
+          localeCode: 'zh-CN',
+          seoDescription: null,
+          seoKeywords: null,
+          seoTitle: null,
+          summary: '核心产品摘要',
+          title: 'Ateng Solid 平台',
+        },
+      ],
+    };
+
+    const prodDrawer = await mountWithVben(PortalEntryFormDrawer, {
+      props: {
+        defaultLocale: 'zh-CN',
+        enabledLocales: ['zh-CN', 'en-US'],
+        entry: productEntry,
+        entryType: 'PRODUCT',
+        mode: 'edit',
+        open: true,
+      },
+    });
+    expect(
+      document.body.querySelector<HTMLInputElement>(
+        '[data-testid="portal-entry-spec-label-0"]',
+      )?.value,
+    ).toBe('部署方式');
+    expect(
+      document.body.querySelector<HTMLInputElement>(
+        '[data-testid="portal-entry-spec-value-0"]',
+      )?.value,
+    ).toBe('私有化 / SaaS');
+
+    document.body
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="portal-entry-submit-btn"]',
+      )
+      ?.click();
+    await flushUi(5);
+    expect(putSpy).toHaveBeenCalledWith(
+      '/admin/ext/portal/entries/90071992547470301',
+      expect.objectContaining({
+        entryType: 'PRODUCT',
+        extra: {
+          relatedCaseIds: ['90071992547470311'],
+          relatedDownloadIds: ['90071992547470501'],
+        },
+        translations: [
+          expect.objectContaining({
+            extraI18n: {
+              specs: [{ label: '部署方式', value: '私有化 / SaaS' }],
+            },
+            localeCode: 'zh-CN',
+          }),
+        ],
+      }),
+      expect.any(Object),
+    );
+    prodDrawer.unmount();
+
+    // 2. CASE：extra.relatedProductIds + extraI18n.clientName / industry / metrics
+    putSpy.mockClear();
+    const caseEntry: PortalEntryAdminVO = {
+      ...createSampleEntry(),
+      entryType: 'CASE',
+      extra: {
+        relatedProductIds: ['90071992547470301'],
+      },
+      id: '90071992547470311',
+      slug: 'smart-factory-case',
+      translations: [
+        {
+          contentMd: '# 案例正文',
+          extraI18n: {
+            clientName: '星海制造集团',
+            industry: '智能制造',
+            metrics: [{ label: '交付提效', value: '+65%' }],
+          },
+          localeCode: 'zh-CN',
+          seoDescription: null,
+          seoKeywords: null,
+          seoTitle: null,
+          summary: '制造标杆案例',
+          title: '星海制造数字化升级',
+        },
+      ],
+    };
+
+    const caseDrawer = await mountWithVben(PortalEntryFormDrawer, {
+      props: {
+        defaultLocale: 'zh-CN',
+        enabledLocales: ['zh-CN', 'en-US'],
+        entry: caseEntry,
+        entryType: 'CASE',
+        mode: 'edit',
+        open: true,
+      },
+    });
+    expect(
+      document.body.querySelector<HTMLInputElement>(
+        '[data-testid="portal-entry-client-name"]',
+      )?.value,
+    ).toBe('星海制造集团');
+    expect(
+      document.body.querySelector<HTMLInputElement>(
+        '[data-testid="portal-entry-industry"]',
+      )?.value,
+    ).toBe('智能制造');
+    expect(
+      document.body.querySelector<HTMLInputElement>(
+        '[data-testid="portal-entry-metric-label-0"]',
+      )?.value,
+    ).toBe('交付提效');
+    expect(
+      document.body.querySelector<HTMLInputElement>(
+        '[data-testid="portal-entry-metric-value-0"]',
+      )?.value,
+    ).toBe('+65%');
+
+    document.body
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="portal-entry-submit-btn"]',
+      )
+      ?.click();
+    await flushUi(5);
+    expect(putSpy).toHaveBeenCalledWith(
+      '/admin/ext/portal/entries/90071992547470311',
+      expect.objectContaining({
+        entryType: 'CASE',
+        extra: {
+          relatedProductIds: ['90071992547470301'],
+        },
+        translations: [
+          expect.objectContaining({
+            extraI18n: {
+              clientName: '星海制造集团',
+              industry: '智能制造',
+              metrics: [{ label: '交付提效', value: '+65%' }],
+            },
+            localeCode: 'zh-CN',
+          }),
+        ],
+      }),
+      expect.any(Object),
+    );
+    caseDrawer.unmount();
+
+    // 3. NEWS：extraI18n.source / author / tags 数组双向转换
+    putSpy.mockClear();
+    const newsEntry: PortalEntryAdminVO = {
+      ...createSampleEntry(),
+      entryType: 'NEWS',
+      extra: null,
+      id: '90071992547470321',
+      slug: 'solid-v2-release',
+      translations: [
+        {
+          contentMd: '# 发版新闻正文',
+          extraI18n: {
+            author: '技术委员会',
+            source: '品牌中心',
+            tags: ['发版', '架构升级'],
+          },
+          localeCode: 'zh-CN',
+          seoDescription: null,
+          seoKeywords: null,
+          seoTitle: null,
+          summary: '全新架构发布',
+          title: 'Ateng Solid 2.0 正式发布',
+        },
+      ],
+    };
+
+    const newsDrawer = await mountWithVben(PortalEntryFormDrawer, {
+      props: {
+        defaultLocale: 'zh-CN',
+        enabledLocales: ['zh-CN'],
+        entry: newsEntry,
+        entryType: 'NEWS',
+        mode: 'edit',
+        open: true,
+      },
+    });
+    expect(
+      document.body.querySelector<HTMLInputElement>(
+        '[data-testid="portal-entry-source"]',
+      )?.value,
+    ).toBe('品牌中心');
+    expect(
+      document.body.querySelector<HTMLInputElement>(
+        '[data-testid="portal-entry-author"]',
+      )?.value,
+    ).toBe('技术委员会');
+    expect(
+      document.body.querySelector<HTMLInputElement>(
+        '[data-testid="portal-entry-tags"]',
+      )?.value,
+    ).toBe('发版, 架构升级');
+
+    document.body
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="portal-entry-submit-btn"]',
+      )
+      ?.click();
+    await flushUi(5);
+    expect(putSpy).toHaveBeenCalledWith(
+      '/admin/ext/portal/entries/90071992547470321',
+      expect.objectContaining({
+        entryType: 'NEWS',
+        extra: null,
+        translations: [
+          expect.objectContaining({
+            extraI18n: {
+              author: '技术委员会',
+              source: '品牌中心',
+              tags: ['发版', '架构升级'],
+            },
+            localeCode: 'zh-CN',
+          }),
+        ],
+      }),
+      expect.any(Object),
+    );
+    newsDrawer.unmount();
   });
 });
