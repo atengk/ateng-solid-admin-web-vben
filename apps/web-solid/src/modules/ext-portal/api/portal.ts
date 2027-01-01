@@ -576,6 +576,11 @@ function formatBatchIds(ids: string[]): string {
     .join(',');
 }
 
+function toNonNegativeNumber(value: unknown): number {
+  const num = Number(value ?? 0);
+  return Number.isFinite(num) && num > 0 ? num : 0;
+}
+
 function toBinaryFlag(
   value: unknown,
   fallback: PortalBinaryFlag = 0,
@@ -811,11 +816,11 @@ function normalizeDownload(raw: PortalDownloadAdminVO): PortalDownloadAdminVO {
     coverUrl: raw.coverUrl ?? null,
     createTime: raw.createTime ?? null,
     defaultTitle: raw.defaultTitle ?? null,
-    downloadCount: raw.downloadCount ?? 0,
+    downloadCount: toNonNegativeNumber(raw.downloadCount),
     fileExt: raw.fileExt ?? '',
     fileKey: raw.fileKey ?? '',
     fileName: raw.fileName ?? '',
-    fileSize: raw.fileSize ?? 0,
+    fileSize: toNonNegativeNumber(raw.fileSize),
     id: toStringId(raw.id),
     sort: raw.sort ?? 0,
     status: toBinaryFlag(raw.status, 1),

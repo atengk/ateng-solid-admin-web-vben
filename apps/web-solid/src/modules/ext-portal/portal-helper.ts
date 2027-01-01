@@ -325,18 +325,21 @@ export function resolveLocalizedText(
   return '';
 }
 
-/** 格式化文件体积（B / KB / MB）。 */
-export function formatPortalFileSize(bytes: null | number = 0): string {
-  if (!bytes || !Number.isFinite(bytes) || bytes <= 0) {
+/** 格式化文件体积（B / KB / MB，兼容后端 Long 序列化为字符串）。 */
+export function formatPortalFileSize(
+  bytes: null | number | string = 0,
+): string {
+  const size = Number(bytes ?? 0);
+  if (!Number.isFinite(size) || size <= 0) {
     return '0 B';
   }
-  if (bytes < 1024) {
-    return `${bytes} B`;
+  if (size < 1024) {
+    return `${size} B`;
   }
-  if (bytes < 1024 * 1024) {
-    return `${(bytes / 1024).toFixed(1)} KB`;
+  if (size < 1024 * 1024) {
+    return `${(size / 1024).toFixed(1)} KB`;
   }
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  return `${(size / (1024 * 1024)).toFixed(2)} MB`;
 }
 
 /** 校验门户 URL 安全性：允许空值（可选字段）、站内 `/` 路径（禁协议相对 `//`）、锚点 `#` 或 `http(s)://`，禁止 `javascript:`/`data:`/`vbscript:`。 */
